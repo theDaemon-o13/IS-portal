@@ -30,6 +30,8 @@ export type DutyTemplates = Res<'/api/v1/duty/templates', 'get'>;
 export type ShiftTypes = Res<'/api/v1/duty/shift-types', 'get'>;
 export type ShiftType = ShiftTypes['items'][number];
 export type RefillResult = Res<'/api/v1/duty/schedules/{id}/refill', 'post'>;
+export type ImportPreview = Res<'/api/v1/duty/import/preview', 'post'>;
+export type ImportBody = Body<'/api/v1/duty/import', 'post'>;
 
 export const dkeys = {
   all: ['duty'] as const,
@@ -71,6 +73,8 @@ export const dutyApi = {
     request<Res<'/api/v1/duty/schedules/{id}/approve', 'post'>>('POST', `${base}/schedules/${id}/approve`, body),
   scan: (id: string, version: number, fileId: string) => request<Schedule>('POST', `${base}/schedules/${id}/scan`, { version, fileId }),
   revise: (id: string, version: number) => request<Schedule>('POST', `${base}/schedules/${id}/revise`, { version }),
+  importPreview: (fileId: string) => request<ImportPreview>('POST', `${base}/import/preview`, { fileId }),
+  importApply: (body: ImportBody) => request<Schedule>('POST', `${base}/import`, body),
   settings: () => request<DutySettings>('GET', `${base}/settings`),
   setForm: (body: Body<'/api/v1/duty/settings/form', 'put'>) => request<DutySettings>('PUT', `${base}/settings/form`, body),
   setRules: (body: Body<'/api/v1/duty/settings/rules', 'put'>) => request<DutySettings>('PUT', `${base}/settings/rules`, body),

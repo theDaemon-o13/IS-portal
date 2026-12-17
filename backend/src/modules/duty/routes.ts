@@ -4,10 +4,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
+import type { FileStore } from '../../lib/file-store.js';
 import { dutyFormSchema, dutyRulesSchema } from '../../lib/duty-settings.js';
 import { ErrorResponse } from '../../plugins/errors.js';
 import { requireAllPerms, requirePerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
+import * as imp from './import.service.js';
 import { dutyNow, mySchedule } from './now.js';
 import * as svc from './service.js';
 import * as settings from './settings.js';
@@ -88,7 +90,7 @@ const WizardIn = z.object({
 });
 const Signatures = { approverTitle: z.string().max(300), approverName: z.string().max(200), preparedByName: z.string().max(200) };
 
-export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }> = async (app, { db, store }) => {
   const view = requirePerm('ib.work');
   const manage = requireAllPerms(['ib.work', 'duty.manage']);
   const actor = (request: Parameters<typeof actorOf>[0]): svc.DutyActor => ({ ...actorOf(request), perms: request.user?.permissions ?? new Set<string>() });
@@ -214,6 +216,45 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       response: { 201: Schedule, ...errors },
     },
   }, async (request, reply) => reply.status(201).send(await svc.createSchedule(db, actor(request), request.body)));
+
+  // ---------------------------------------------------------------- импорт утверждённой формы (.xlsx)
+
+  const ImportRow = z.object({
+    line: z.number().int(), formName: z.string(), formPosition: z.string(), nights: z.array(z.number().int()), days: z.array(z.number().int()),
+    match: z.string().nullable(), suggestions: z.array(z.object({ userId: z.string(), fullName: z.string() })),
+  });
+  app.post('/duty/import/preview', {
+    preHandler: manage,
+    schema: {
+      tags, summary: 'Импорт утверждённой формы, шаг 1: разбор файла (загружен через POST /files) и подсказки сопоставления ФИО',
+      body: z.object({ fileId: z.string().uuid() }),
+      response: {
+        200: z.object({
+          fileId: z.string(), fileName: z.string(), sheet: z.string(),
+          month: z.number().int().nullable(), year: z.number().int().nullable(), dayNumbers: z.array(z.number().int()),
+          period: z.object({ periodStart: z.string(), periodEnd: z.string() }).nullable(), overlap: z.string().nullable(),
+          rows: z.array(ImportRow), users: z.array(z.object({ id: z.string(), fullName: z.string() })),
+          approverTitle: z.string(), approverName: z.string(), preparedByName: z.string(), warnings: z.array(z.string()),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => imp.importPreview(db, store, actor(request), request.body.fileId));
+
+  app.post('/duty/import', {
+    preHandler: manage,
+    schema: {
+      tags, summary: 'Импорт, шаг 2: утверждённая версия 1 новой серии (imported). Все строки сопоставлены (400 UNMATCHED_MEMBERS), период не пересекается (409 PERIOD_OVERLAP)',
+      body: z.object({
+        fileId: z.string().uuid(),
+        year: z.number().int().min(2000).max(2100).nullable(), month: z.number().int().min(0).max(11).nullable(),
+        members: z.array(z.object({ line: z.number().int(), userId: z.string().uuid().nullable() })).max(60),
+        approvedOn: IsoDate,
+        ...Signatures,
+      }),
+      response: { 201: Schedule, ...errors },
+    },
+  }, async (request, reply) => reply.status(201).send(await imp.importApply(db, store, actor(request), request.body)));
 
   app.put('/duty/schedules/:id/cells', {
     preHandler: manage,

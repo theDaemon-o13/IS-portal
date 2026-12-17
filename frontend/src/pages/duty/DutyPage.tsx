@@ -11,6 +11,7 @@ import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../vulns/Dialogs';
 import { DutyByDays, DutyGrid } from './DutyGrid';
+import { ImportDialog } from './ImportDialog';
 import { NowCard } from './NowCard';
 import { StatusPanel } from './StatusPanel';
 import { dayMonth, ddmm, defaultSeries, fmtHours, plural, STATUS_LABEL } from './logic';
@@ -28,6 +29,7 @@ export function DutyPage() {
   const fallback = series.data ? defaultSeries(series.data.items, series.data.today)?.defaultId : undefined;
   const id = picked ?? fallback;
   const [view, setView] = useState<'grid' | 'days'>(narrow() ? 'days' : 'grid');
+  const [importing, setImporting] = useState(false);
 
   return (
     <>
@@ -36,7 +38,12 @@ export function DutyPage() {
           <h1>Дежурство SOC</h1>
           <p>График дежурств на месяц: портал сам проверяет, что каждые сутки закрыты, и считает часы. Для подписи выгружается утверждённая форма.</p>
         </div>
-        {manage && <div className="row"><Link className="btn" to="/duty/settings">Настройки раздела</Link></div>}
+        {manage && (
+          <div className="row">
+            <button className="btn" type="button" onClick={() => setImporting(true)}>Импортировать утверждённый</button>
+            <Link className="btn" to="/duty/settings">Настройки раздела</Link>
+          </div>
+        )}
       </div>
       <MyDuties data={my.data} />
       {series.isError && <p className="form-error">{series.error.message}</p>}
@@ -58,6 +65,7 @@ export function DutyPage() {
           <p>Графиков пока нет. {manage ? <>Создайте <Link to="/duty/new">новый график</Link> или импортируйте утверждённый файл — так январь продолжит цикл декабря.</> : 'График создаёт сотрудник с правом «Дежурство SOC: графики».'}</p>
         </section>
       )}
+      {importing && series.data && <ImportDialog today={series.data.today} onClose={() => setImporting(false)} onDone={(s) => { setImporting(false); setParams({ s: s.id }); }} />}
       {id && <ScheduleView key={id} id={id} view={view} setView={setView} onOpen={(sid) => setParams({ s: sid })} />}
     </>
   );

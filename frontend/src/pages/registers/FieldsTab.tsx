@@ -26,7 +26,8 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
   const regName = (id: string | null) => regs.data?.items.find((r) => r.id === id)?.name ?? 'реестр';
   // Для «Значения справочника» — обычные справочники значений (не статусы, правила почты и метки получателей).
   const catalogs = useQuery({ queryKey: ['settings', 'catalogs'], queryFn: settingsApi.catalogs });
-  const fieldCatalogs = (catalogs.data?.items ?? []).filter((c) => c.kind === 'values' && c.code !== 'notify_recipients');
+  // «Виды отсутствия» (1.15.0) — только для графика дежурств, полю реестра не нужны.
+  const fieldCatalogs = (catalogs.data?.items ?? []).filter((c) => c.kind === 'values' && c.code !== 'notify_recipients' && c.code !== 'duty_absence_kinds');
   const catalogName = (code: string | null) => catalogs.data?.items.find((c) => c.code === code)?.name ?? code ?? '';
 
   const invalidate = [rkeys.detail(reg.id), rkeys.records(reg.id), rkeys.list, rkeys.analytics(reg.id)];

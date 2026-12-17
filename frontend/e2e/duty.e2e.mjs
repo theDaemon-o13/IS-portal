@@ -71,21 +71,42 @@ after(async () => {
   ui?.close();
 });
 
+const FIXTURE = new URL('../../backend/test/fixtures/duty-form-2026-12.xlsx', import.meta.url).pathname;
+
 describe('Дежурство SOC', () => {
+  it('импорт утверждённой формы: декабрь 21–31 из файла, ФИО сопоставлены по подсказке, график сразу «Утверждён»', async () => {
+    await ui.goto(`/duty?n=${++navSeq}`);
+    await ui.click($.button('Импортировать утверждённый'), 'импорт');
+    await ui.setFiles('.modal input[type=file]', [FIXTURE]);
+    await ui.waitFor(`document.querySelector('[data-testid=import-preview]')?.textContent.includes('21.12.2026–31.12.2026')`, 'предпросмотр импорта');
+    const matched = await ui.evaluate(`[...document.querySelectorAll('.di-rows select')].map((s) => s.value)`);
+    assert.deepEqual(matched, users.map((u) => u.id), 'все четыре строки сопоставлены по подсказке');
+    const mark = ui.mark();
+    await ui.click($.button('Импортировать', `document.querySelector('.modal')`), 'импортировать');
+    const req = await ui.request(mark, 'POST', '/api/v1/duty/import');
+    assert.equal(req.status, 201);
+    await ui.waitFor(`document.querySelector('.duty-status')?.textContent.includes('Утверждён') && document.querySelector('.duty-status').textContent.includes('импортирован')`, 'утверждён, импортирован');
+    await ui.waitFor(`[...document.querySelectorAll('.duty-tabs [role=tab]')].some((t) => t.textContent.includes('Декабрь 2026 (с 21)'))`, 'вкладка декабря');
+  });
+
   it('мастер: четыре дежурных, цикл «Н, Д, —, —», предпросмотр без пробелов, черновик', async () => {
     await ui.goto(`/duty?n=${++navSeq}`);
     await ui.waitFor(`[...document.querySelectorAll('nav a')].some((a) => a.textContent.includes('Дежурство SOC'))`, 'пункт меню');
     await ui.click(`[...document.querySelectorAll('a')].find((a) => a.textContent.trim() === '+ Новый график' || a.textContent.includes('новый график'))`, 'новый график');
     await ui.waitFor(`location.pathname === '/duty/new' && !!document.querySelector('.dw-steps')`, 'мастер');
     assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.dw-step')].map((b) => b.textContent.replace(/^\\d+/, ''))`), ['Н', 'Д', '—', '—']);
-    // Список «Добавить дежурного» после выбора сбрасывается на подсказку — ждём строку дежурного, а не выбранное значение.
+    // Дежурные подставлены из декабря. Убрать последнего и вернуть его через «Добавить дежурного»: список после выбора
+    // сбрасывается на подсказку — ждём строку дежурного, а не выбранное значение.
+    await ui.waitFor(`document.querySelectorAll('.dw-members li').length === 4`, 'дежурные из декабря');
+    const last = users[3];
+    await ui.click(`document.querySelector('[aria-label^="Убрать: Пробный"]')`, 'убрать последнего');
+    await ui.waitFor(`document.querySelectorAll('.dw-members li').length === 3`, 'три дежурных');
     const addCb = `((el) => el?.matches('[role=combobox]') ? el : el?.closest('.ui-sel')?.querySelector(':scope > [role=combobox]'))(document.querySelector('[aria-label="Добавить дежурного"]'))`;
-    for (const [k, u] of users.entries()) {
-      await ui.click(addCb, 'открыть «Добавить дежурного»');
-      await ui.click(`document.getElementById(${addCb}.getAttribute('aria-controls'))?.querySelector('[role=option][data-value="${u.id}"]')`, `добавить ${u.fullName}`);
-      await ui.waitFor(`document.querySelectorAll('.dw-members li').length === ${k + 1}`, `строка ${u.fullName}`);
-    }
+    await ui.click(addCb, 'открыть «Добавить дежурного»');
+    await ui.click(`document.getElementById(${addCb}.getAttribute('aria-controls'))?.querySelector('[role=option][data-value="${last.id}"]')`, `добавить ${last.fullName}`);
     await ui.waitFor(`document.querySelectorAll('.dw-members li').length === 4`, 'четыре дежурных');
+    // Январь продолжает цикл импортированного декабря.
+    await ui.waitFor(`[...document.querySelectorAll('.dw-members li')].every((li) => li.textContent.includes('Цикл продолжен с графика за декабрь'))`, 'цикл продолжен');
     await ui.waitFor(`document.querySelector('[data-testid=wizard-checks]')?.textContent.includes('все сутки закрыты')`, 'предпросмотр без пробелов');
     // Отдых в цикле: ночь → день 24 ч, день → ночь 48 ч.
     const rests = await ui.text(`document.querySelector('.dw-rests')`);
@@ -123,8 +144,9 @@ describe('Дежурство SOC', () => {
     await ui.waitFor(`!${issues}.textContent.includes('Нет смены «Ночь» на ${ddmm}')`, 'пробел закрыт');
     await ui.waitFor(`!!document.querySelector('td.dg-half.on.manual')`, 'ручная ячейка обведена');
 
-    // Пустая половина «д» → вторая дневная смена в этот день.
-    const empty = `[...document.querySelectorAll('td.dg-half.d[data-r="0"]:not(.on):not(.abs)')].find((td) => document.querySelector('td.dg-half.on.d[data-d="' + td.dataset.d + '"]'))`;
+    // Свободный у строки день (ни ночи, ни дня), где дневная смена уже у другого: «д» → две дневные. В дату у человека
+    // одна смена — день, где у строки есть ночь, не годится: «д» заменил бы её.
+    const empty = `[...document.querySelectorAll('td.dg-half.d[data-r="0"]:not(.on):not(.abs)')].find((td) => !document.querySelector('td.dg-half.on[data-r="0"][data-d="' + td.dataset.d + '"]') && document.querySelector('td.dg-half.on.d[data-d="' + td.dataset.d + '"]'))`;
     const day = await ui.evaluate(`${empty}.dataset.testid.slice(5, 15)`);
     await ui.evaluate(`${empty}.focus()`);
     mark = ui.mark();
@@ -140,7 +162,7 @@ describe('Дежурство SOC', () => {
   it('«По дням»: на каждый день ночь и день с дежурным', async () => {
     await ui.click(`[...document.querySelectorAll('.seg button')].find((b) => b.textContent === 'По дням')`, 'по дням');
     await ui.waitFor(`document.querySelectorAll('.duty-days li').length > 0`, 'вид по дням');
-    assert.equal(await ui.evaluate(`document.querySelectorAll('.duty-days .dd-shift.bad').length`), 0);
+    assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.duty-days .dd-shift.bad')].map((x) => x.closest('li').querySelector('.dd-date').textContent + ': ' + x.textContent)`), []);
     await ui.click(`[...document.querySelectorAll('.seg button')].find((b) => b.textContent === 'Сетка')`, 'сетка');
   });
 });

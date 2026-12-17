@@ -124,3 +124,8 @@
   .dw-m-act{grid-column:2 / -1}
   .dw-sig{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Импорт утверждённой формы. */
+.di-body{display:grid;gap:10px;min-width:0}
+.di-rows td{vertical-align:middle}
+.di-rows .inp{min-width:220px}
