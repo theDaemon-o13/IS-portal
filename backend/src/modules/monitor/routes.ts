@@ -7,6 +7,7 @@ import { requireAllPerms, requireAnyPerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
 import type { DashboardCache } from '../dashboard/cache.js';
 import { Kpi, WidgetData } from '../dashboard/routes.js';
+import { monitorDuty } from '../duty/now.js';
 import { DutyNow } from '../duty/routes.js';
 import * as slides from './slides.service.js';
 
@@ -70,7 +71,8 @@ export const monitorRoutes: FastifyPluginAsyncZod<{ db: Db; cache: DashboardCach
     },
   }, async () => {
     const { value, computedAt } = await cache.get('monitor', () => slides.monitorScreen(db));
-    return { ...value, computedAt };
+    // Полоса «Дежурный SOC» (1.15.0) — мимо кэша: смена и правила видны сразу, запросы лёгкие.
+    return { ...value, computedAt, duty: await monitorDuty(db) };
   });
 
   // ------------------------------------------------------------ настройка слайдов (settings.manage, ADR-0019)

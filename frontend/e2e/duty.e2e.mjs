@@ -264,6 +264,43 @@ describe('Дежурство SOC', () => {
     await loginAs(LOGIN, PASSWORD);
   });
 
+  it('настройки раздела: порог отдыха, шаблон ротации, смены SOC; полоса монитора выключается', async () => {
+    await ui.goto(`/duty/settings?n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('[aria-label="Порог отдыха, часов"]')`, 'правила');
+    // Шаблон «Сутки через трое»: Н, Д, —, —, — .
+    await ui.type(`document.querySelector('[aria-label="Название шаблона"]')`, 'Сутки через трое');
+    const add = $.button('+ день', `document.querySelector('[aria-label="Шаблоны ротации"]')`);
+    for (let i = 0; i < 5; i++) await ui.click(add, '+ день');
+    await ui.click(`document.querySelector('[aria-label="День 1: отдых"]')`, 'день 1 → ночь');
+    await ui.click(`document.querySelector('[aria-label="День 2: отдых"]')`, 'день 2 → ночь');
+    await ui.click(`document.querySelector('[aria-label="День 2: Ночь"]')`, 'день 2 → день');
+    let m = ui.mark();
+    await ui.click($.button('Добавить шаблон'), 'добавить шаблон');
+    assert.equal((await ui.request(m, 'POST', '/api/v1/duty/templates')).status, 201);
+    await ui.waitFor(`[...document.querySelectorAll('.ds-templates li')].some((li) => li.textContent.includes('Сутки через трое') && li.textContent.includes('night · day · — · — · —'))`, 'шаблон в списке');
+    // Полоса монитора — выключить и вернуть.
+    await ui.click(`[...document.querySelectorAll('[aria-label="Правила"] .chk')].find((l) => l.textContent.includes('Полоса'))`, 'полоса монитора');
+    m = ui.mark();
+    await ui.click($.button('Сохранить правила'), 'сохранить правила');
+    const saved = await ui.request(m, 'PUT', '/api/v1/duty/settings/rules');
+    assert.equal(saved.status, 200);
+    assert.equal((await ui.response(saved)).rules.monitor, false);
+    await ui.goto(`/monitor?n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('.mon-foot span')?.textContent`, 'монитор загружен');
+    assert.equal(await ui.evaluate(`!!document.querySelector('[data-testid=monitor-duty]')`), false);
+    await ui.goto(`/duty/settings?n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('[aria-label="Правила"] .chk input')`, 'правила');
+    await ui.click(`[...document.querySelectorAll('[aria-label="Правила"] .chk')].find((l) => l.textContent.includes('Полоса'))`, 'полоса монитора');
+    m = ui.mark();
+    await ui.click($.button('Сохранить правила'), 'сохранить правила');
+    assert.equal((await ui.request(m, 'PUT', '/api/v1/duty/settings/rules')).status, 200);
+    // «Смены SOC»: у ночной смены — 12 ч, ночных 8; время используемой смены не правится.
+    await ui.waitFor(`[...document.querySelectorAll('.ds-shifts tbody tr')].some((r) => r.textContent.includes('Ночь') && r.textContent.includes('22:00–10:00'))`, 'смены');
+    await ui.click(`[...document.querySelectorAll('.ds-shifts tbody tr')].find((r) => r.textContent.includes('22:00–10:00')).querySelector('button')`, 'изменить ночь');
+    assert.equal(await ui.evaluate(`document.querySelector('[aria-label="Начало смены"]').disabled`), true);
+    await ui.click($.button('Отмена', `document.querySelector('.ds-shift-form')`), 'отмена');
+  });
+
   it('дашборд и монитор: «Дежурный SOC» — кто на смене или «Нет утверждённого графика на сегодня»', async () => {
     const line = /Нет утверждённого графика на сегодня| до \d\d:\d\d/;
     await ui.goto(`/?n=${++navSeq}`);

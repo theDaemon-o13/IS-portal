@@ -8,7 +8,6 @@ import type { Values } from '../../lib/register-values.js';
 import { todayIso } from '../../lib/today.js';
 import { auditSettings, type Actor } from '../settings/common.js';
 import { computeKpis, KPI_KEYS, systemRegister, widgetData, type Kpi, type KpiKey, type WidgetData } from '../dashboard/service.js';
-import { monitorDuty } from '../duty/now.js';
 import { VULN_REGISTER_KEY } from '../vulns/definition.js';
 import { documentItems, evidenceItems, riskItems, taskItems, vulnsBlock, type MonitorData, type MonitorItem } from './service.js';
 
@@ -169,8 +168,7 @@ export async function monitorScreen(db: Db) {
   const out = [];
   for (const s of slides) out.push({ ...s, ...(await slideData(db, s.kind, s.filter, kpis)) });
   const signature = slides.map((s) => `${s.id}:${s.version}`).join('|');
-  // Полоса «Дежурный SOC» (1.15.0): поверх любого слайда; null — выключена в правилах раздела.
-  return { signature, slides: out, duty: await monitorDuty(db) };
+  return { signature, slides: out };
 }
 
 export async function previewSlide(db: Db, input: SlideInput) {
