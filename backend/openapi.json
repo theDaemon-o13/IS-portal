@@ -213998,6 +213998,45 @@
                     "periodEnd": {
                       "type": "string"
                     },
+                    "shifts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "letter": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string"
+                          },
+                          "endsAt": {
+                            "type": "string"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "letter",
+                          "name",
+                          "startsAt",
+                          "endsAt",
+                          "required"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "previous": {
                       "anyOf": [
                         {
@@ -214141,6 +214180,7 @@
                   "required": [
                     "periodStart",
                     "periodEnd",
+                    "shifts",
                     "previous",
                     "members",
                     "signatures",
@@ -214647,13 +214687,49 @@
                         "issues"
                       ],
                       "additionalProperties": false
+                    },
+                    "rests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "to": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "hours": {
+                            "type": "number"
+                          },
+                          "short": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "hours",
+                          "short"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "minRestHours": {
+                      "type": "number"
                     }
                   },
                   "required": [
                     "members",
                     "previous",
                     "preview",
-                    "checks"
+                    "checks",
+                    "rests",
+                    "minRestHours"
                   ],
                   "additionalProperties": false
                 }

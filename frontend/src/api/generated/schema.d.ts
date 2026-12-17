@@ -66673,6 +66673,15 @@ export interface paths {
                         "application/json": {
                             periodStart: string;
                             periodEnd: string;
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
                             previous: {
                                 id: string;
                                 label: string;
@@ -66879,6 +66888,13 @@ export interface paths {
                                     message: string;
                                 }[];
                             };
+                            rests: {
+                                from: number;
+                                to: number;
+                                hours: number;
+                                short: boolean;
+                            }[];
+                            minRestHours: number;
                         };
                     };
                 };

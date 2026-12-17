@@ -167,6 +167,8 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       response: {
         200: z.object({
           periodStart: z.string(), periodEnd: z.string(),
+          /** Действующие смены: шаги ротации — по code, предпросмотр — по id. */
+          shifts: z.array(z.object({ id: z.string(), code: z.string(), letter: z.string(), name: z.string(), startsAt: z.string(), endsAt: z.string(), required: z.boolean() })),
           previous: z.object({ id: z.string(), label: z.string(), monthLabel: z.string(), templateId: z.string().nullable() }).nullable(),
           members: z.array(z.object({ userId: z.string(), formName: z.string(), formPosition: z.string() })),
           signatures: z.object(Signatures),
@@ -190,6 +192,9 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
           previous: z.object({ id: z.string(), monthLabel: z.string() }).nullable(),
           preview: z.object({ dates: z.array(z.string()), cells: z.array(Cell) }),
           checks: z.object({ blocking: z.number().int(), warnings: z.number().int(), gapDays: z.number().int(), issues: z.array(Issue) }),
+          /** Отдых между сменами шаблона по кругу: from, to — номера шагов; short — меньше порога. */
+          rests: z.array(z.object({ from: z.number().int(), to: z.number().int(), hours: z.number(), short: z.boolean() })),
+          minRestHours: z.number(),
         }),
         ...errors,
       },

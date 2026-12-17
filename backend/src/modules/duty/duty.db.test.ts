@@ -140,6 +140,10 @@ describe('Дежурство SOC: мастер и сетка', () => {
       });
       expect(pv.members.every((m) => m.origin === 'continued')).toBe(true);
       expect(pv.checks).toMatchObject({ blocking: 0, warnings: 0 });
+      // Отдых в цикле — по интервалам смен, по кругу: ночь → день 24 ч, день → ночь 48 ч.
+      expect(pv.rests).toEqual([{ from: 0, to: 1, hours: 24, short: false }, { from: 1, to: 0, hours: 48, short: false }]);
+      expect(pv.minRestHours).toBe(24);
+      expect(defaults.shifts.map((x) => `${x.letter} ${x.startsAt}–${x.endsAt}`)).toEqual(['Н 22:00–10:00', 'Д 10:00–22:00']);
 
       const jan = await svc.createSchedule(tx, c.actor, createInput(c, '2027-01-01', '2027-01-31'));
       expect(jan.checks.warnings).toBe(0);

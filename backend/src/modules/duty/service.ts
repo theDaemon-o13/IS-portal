@@ -6,7 +6,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { DUTY_ABSENCE_CATALOG } from '../../lib/catalogs.js';
 import { withTx, type Db } from '../../lib/db.js';
 import { readDutyForm, readDutyRules } from '../../lib/duty-settings.js';
-import { parseHm, timeColumnToMinutes } from '../../lib/duty-time.js';
+import { formatHm, parseHm, timeColumnToMinutes } from '../../lib/duty-time.js';
 import { AppError, badRequest, conflict, forbidden, notFound, versionConflict } from '../../lib/errors.js';
 import { addDaysIso, todayIso } from '../../lib/today.js';
 import { isWorkingDay, parseIsoDate } from '../../lib/working-days.js';
@@ -14,7 +14,7 @@ import { workUsersWhere } from '../../lib/work-users.js';
 import { loadWorkCalendar } from '../calendar/service.js';
 import { auditSettings, auditSettingsMany, type Actor, type SettingsAuditEntry } from '../settings/common.js';
 import { checkSchedule, normHours, replacementCandidates, shiftAt, type CheckInput, type CheckResult } from './checks.js';
-import { defaultPhase, generate, inferPhase, refillPlan, type GenMember } from './generator.js';
+import { defaultPhase, generate, inferPhase, refillPlan, templateRests, type GenMember } from './generator.js';
 import { cellKey, isAbsent, periodDates, type Absence, type Cell, type Shift, type Step } from './model.js';
 
 export const TEAM = 'soc';
@@ -476,12 +476,14 @@ export async function wizardDefaults(db: Db, periodStart?: string) {
   const start = periodStart ?? (latest ? addDaysIso(iso(latest.periodEnd), 1) : `${todayIso().slice(0, 7)}-01`);
   const prev = await previousEffective(db, start);
   const prevFull = prev ? await db.dutySchedule.findUniqueOrThrow({ where: { id: prev.id }, select: { approverTitle: true, approverName: true, preparedByName: true } }) : null;
-  const [form, users, templates] = await Promise.all([
+  const [form, users, templates, shifts] = await Promise.all([
     readDutyForm(db),
     db.user.findMany({ where: workUsersWhere(), select: { id: true, fullName: true, position: true }, orderBy: { fullName: 'asc' } }),
     db.dutyRotationTemplate.findMany({ where: { archivedAt: null }, orderBy: [{ systemKey: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }] }),
+    loadShifts(db),
   ]);
   return {
+    shifts: shifts.map((s) => ({ id: s.id, code: s.code, letter: s.letter, name: s.name, startsAt: formatHm(timeColumnToMinutes(s.startsAt)), endsAt: formatHm(timeColumnToMinutes(s.endsAt)), required: s.required })),
     periodStart: start,
     periodEnd: lastDayOfMonth(start),
     previous: prev ? { id: prev.id, label: periodLabel(iso(prev.periodStart), iso(prev.periodEnd)), monthLabel: monthLabel(iso(prev.periodStart)), templateId: prev.template?.id ?? null } : null,
@@ -535,6 +537,8 @@ export async function wizardPreview(db: Db, input: WizardInput) {
     previous: prev ? { id: prev.id, monthLabel: monthLabel(iso(prev.periodStart)) } : null,
     preview: { dates: dates.slice(0, 8), cells: cells.filter((c) => c.date <= (dates[Math.min(7, dates.length - 1)] ?? '')) },
     checks: { blocking: checks.blocking, warnings: checks.warnings, gapDays: checks.gapDays, issues: checks.issues.slice(0, 50) },
+    rests: templateRests(input.steps, shifts).map((r) => ({ ...r, short: r.hours < rules.value.minRestHours })),
+    minRestHours: rules.value.minRestHours,
   };
 }
 

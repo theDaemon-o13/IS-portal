@@ -1,7 +1,7 @@
 /* Дежурство SOC (1.15.0, docs/specs/duty.md, п. 7). Цвета — только токенами: ночь — синий, день — янтарный,
    отсутствие — серый. Буква есть всегда: цвет не единственный носитель смысла. */
 .duty-tabs{margin-bottom:12px}
-.duty-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis.duty-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 .duty-rot{font-weight:600;font-size:15px;min-width:0;overflow-wrap:anywhere}
 .duty-now-who{display:block;font-size:17px;min-width:0;overflow-wrap:anywhere}
 .duty-now-empty{font-weight:600;color:var(--muted)}
@@ -11,12 +11,14 @@
 .duty-sheet-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px 8px}
 .duty-sheet-h h2{margin:0 0 4px;font-size:17px}
 .duty-sheet-h .seg{width:auto;flex:none}
+.duty-sheet-h .seg button{white-space:nowrap;padding:4px 10px}
+.duty-sheet-h > .row{flex:none}
 .duty-legend{margin:0;max-width:820px}
 .duty-tail,.duty-norm{margin:6px 16px 0}
 .duty-norm{margin-bottom:14px}
 
 .duty-grid-wrap{overflow-x:auto;padding:0 16px 4px;min-width:0}
-.duty-grid{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
+.duty-grid{width:auto;border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
 .duty-grid th,.duty-grid td{padding:0;text-align:center;border-bottom:1px solid var(--line)}
 .duty-grid .dg-name{position:sticky;left:0;z-index:2;background:var(--card-bg);text-align:left;padding:4px 10px 4px 0;min-width:120px;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .duty-grid thead .dg-name{font-weight:500;color:var(--muted)}
@@ -37,7 +39,7 @@
 .dg-half.on.n{background:var(--blue-bg);color:var(--blue-text)}
 .dg-half.on.d{background:var(--amber-bg);color:var(--amber-text)}
 /* Ночь началась в 22:00 накануне: хвостик в предыдущий столбец. */
-.dg-half.on.n::before{content:"";position:absolute;left:-7px;top:9px;bottom:9px;width:7px;border-radius:3px 0 0 3px;background:var(--blue-bg);box-shadow:inset 2px 0 0 var(--blue)}
+.dg-half.on.n::before{content:"";position:absolute;left:-6px;top:12px;bottom:12px;width:6px;border-radius:3px 0 0 3px;background:var(--blue);opacity:.45}
 .dg-half.on.manual{box-shadow:inset 0 0 0 2px var(--accent)}
 .dg-half.abs{background:var(--fill-2);color:var(--muted);font-weight:600}
 .dg-tot{padding:0 8px;min-width:44px;color:var(--muted);font-weight:500}
@@ -75,10 +77,50 @@
 .duty-st.superseded{background:var(--fill-2);color:var(--faint-text)}
 .row.between{justify-content:space-between;align-items:center}
 
-@media (max-width:1180px){.duty-cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){.kpis.duty-cards{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){
   .duty-sheet-h{flex-direction:column}
   .duty-days li{grid-template-columns:minmax(0,1fr)}
   .dd-shift{grid-template-columns:22px minmax(0,1fr)}
   .dd-shift .dd-who{grid-column:2}
+}
+
+/* Мастер «Новый график». */
+.dw-sec{padding:14px 16px;margin-bottom:14px;display:grid;gap:10px;min-width:0}
+.dw-sec h2{margin:0;font-size:16px}
+.dw-sec p{margin:0}
+.dw-sec > .btn{justify-self:start}
+.dw-period .fd-label{max-width:200px}
+.dw-steps{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.dw-step{position:relative;display:inline-grid;place-items:center;width:40px;height:44px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--fill);font-weight:700;font-size:15px;color:var(--muted);cursor:pointer;padding-top:10px}
+.dw-step.n{background:var(--blue-bg);color:var(--blue-text)}
+.dw-step.d{background:var(--amber-bg);color:var(--amber-text)}
+.dw-step:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.dw-step-n{position:absolute;top:3px;font-size:9.5px;font-weight:500;color:var(--muted)}
+.dw-rests{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}
+.dw-rests li.warn{color:var(--amber-text);font-weight:600}
+.dw-members{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dw-members li{display:grid;grid-template-columns:18px minmax(160px,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding:10px;border-radius:var(--r-sm);background:var(--fill)}
+.dw-members li.dragging{opacity:.5}
+.dw-grip{cursor:grab;color:var(--muted);align-self:center;user-select:none}
+.dw-m-main{display:grid;gap:2px;min-width:0;align-self:center}
+.dw-m-main b{min-width:0;overflow-wrap:anywhere}
+.dw-m-act{display:flex;gap:4px;flex-wrap:wrap}
+.dw-add{max-width:360px}
+.dw-abs{flex-wrap:wrap}
+.dw-abs .inp{width:auto}
+.dw-sig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dw-preview .dg-half{width:34px;cursor:default}
+.dw-preview .dg-day{min-width:34px}
+.dw-preview .dg-half.on.n::before{display:none}
+.dw-summary{font-weight:600}
+.dw-summary.bad{color:var(--red-text)}
+.dw-summary.warn{color:var(--amber-text)}
+.dw-summary.ok{color:var(--green-text)}
+.duty-refill{margin:0;padding-left:18px;display:grid;gap:4px}
+@media (max-width:1180px){
+  .dw-members li{grid-template-columns:18px minmax(0,1fr) minmax(0,1fr)}
+  .dw-m-main{grid-column:2 / -1}
+  .dw-m-act{grid-column:2 / -1}
+  .dw-sig{grid-template-columns:minmax(0,1fr)}
 }

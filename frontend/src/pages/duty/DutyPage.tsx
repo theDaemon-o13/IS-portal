@@ -87,6 +87,7 @@ function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' 
   const [conflict, setConflict] = useState(false);
   const [absenceFor, setAbsenceFor] = useState<{ date: string; userId: string } | null>(null);
   const [replace, setReplace] = useState<DutyIssue | null>(null);
+  const [refill, setRefill] = useState(false);
 
   const apply = (s: Schedule) => {
     qc.setQueryData(dkeys.schedule(s.id), s);
@@ -160,9 +161,12 @@ function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' 
               {s.canEdit && ' Щелчок или клавиши Н, Д, О, Delete; стрелки — по половинам. Ручные правки обведены.'}
             </p>
           </div>
-          <div className="seg" role="group" aria-label="Вид">
-            <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}>Сетка</button>
-            <button type="button" aria-pressed={view === 'days'} onClick={() => setView('days')}>По дням</button>
+          <div className="row">
+            {s.canEdit && s.template && <button className="btn sm" type="button" onClick={() => setRefill(true)}>Перезаполнить по ротации</button>}
+            <div className="seg" role="group" aria-label="Вид">
+              <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}>Сетка</button>
+              <button type="button" aria-pressed={view === 'days'} onClick={() => setView('days')}>По дням</button>
+            </div>
           </div>
         </div>
         {view === 'grid'
@@ -221,6 +225,7 @@ function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' 
         </ul>
       </section>
 
+      {refill && <RefillDialog s={s} onClose={() => setRefill(false)} onDone={(x) => { apply(x); setRefill(false); }} onConflict={() => { setRefill(false); setConflict(true); }} />}
       {absenceFor && <AbsenceDialog s={s} initial={absenceFor} onClose={() => setAbsenceFor(null)} onDone={(x) => { apply(x); setAbsenceFor(null); }} onConflict={() => { setAbsenceFor(null); setConflict(true); }} />}
       {replace && <ReplaceDialog s={s} issue={replace} onClose={() => setReplace(null)} onPick={(userId) => {
         if (replace.shiftId) cell.mutate({ date: replace.date, userId, shiftId: replace.shiftId }, { onSuccess: () => toast('Смена поставлена') });
@@ -270,6 +275,38 @@ function AbsenceDialog({ s, initial, onClose, onDone, onConflict }: {
       </div>
       <label className="fd-label">Комментарий <input className="inp" value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} aria-label="Комментарий" /></label>
       {save.isError && <p className="form-error">{save.error.message}</p>}
+    </Modal>
+  );
+}
+
+/** «Перезаполнить по ротации»: сначала счёт изменений, применение — после подтверждения; ручные ячейки не трогаются. */
+function RefillDialog({ s, onClose, onDone, onConflict }: { s: Schedule; onClose: () => void; onDone: (s: Schedule) => void; onConflict: () => void }) {
+  const toast = useToast();
+  const plan = useQuery({ queryKey: ['duty', 'refill', s.id, s.version], queryFn: () => dutyApi.refill(s.id, false, s.version), gcTime: 0 });
+  const go = useMutation({
+    mutationFn: () => dutyApi.refill(s.id, true, s.version),
+    onSuccess: (r) => { if (r.schedule) { toast('Сетка перезаполнена по ротации'); onDone(r.schedule); } },
+    onError: (e) => (e instanceof ApiError && e.code === 'VERSION_CONFLICT' ? onConflict() : undefined),
+  });
+  const p = plan.data;
+  const none = p && !p.add && !p.change && !p.remove;
+  return (
+    <Modal title="Перезаполнить по ротации" sub={`Шаблон «${s.template?.name ?? ''}». Ручные правки сохранятся.`} onClose={onClose}
+      footer={<>
+        <button className="btn" type="button" onClick={onClose}>Отмена</button>
+        <button className="btn primary" type="button" disabled={!p || none || go.isPending} onClick={() => go.mutate()}>Перезаполнить</button>
+      </>}>
+      {plan.isPending && <p className="hint">Считаем изменения…</p>}
+      {plan.isError && <p className="form-error">{plan.error.message}</p>}
+      {p && (none
+        ? <p>Сетка уже совпадает с ротацией — менять нечего.</p>
+        : <ul className="duty-refill" data-testid="refill-plan">
+          <li>Добавится смен: <b>{p.add}</b></li>
+          <li>Изменится: <b>{p.change}</b></li>
+          <li>Снимется: <b>{p.remove}</b></li>
+          <li className="hint">Ручных ячеек сохранится: {p.manualKept}</li>
+        </ul>)}
+      {go.isError && !(go.error instanceof ApiError && go.error.code === 'VERSION_CONFLICT') && <p className="form-error">{go.error.message}</p>}
     </Modal>
   );
 }

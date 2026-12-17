@@ -1,0 +1,146 @@
+// Сквозной тест «Дежурство SOC» (1.15.0, ADR-0054): мастер нового графика → сетка с клавиатуры → «Подобрать замену» →
+// «По дням». Дежурные вымышленные («Тестов А.», «Примеров Б.», «Образцов В.», «Пробный Г.»), логины с меткой прогона.
+// Право duty.manage выдаётся роли «Супер-администратор» на время прогона и снимается в конце.
+//
+//   npm run test:e2e -- e2e/duty.e2e.mjs
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import { $, launchBrowser } from './browser.mjs';
+
+const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
+const LOGIN = process.env.E2E_LOGIN;
+const PASSWORD = process.env.E2E_PASSWORD;
+const RUN = `e2e${Date.now().toString(36)}`;
+const PEOPLE = [
+  ['Тестов Алексей Иванович', 'Тестов А.'],
+  ['Примеров Борис Петрович', 'Примеров Б.'],
+  ['Образцов Виктор Сергеевич', 'Образцов В.'],
+  ['Пробный Глеб Андреевич', 'Пробный Г.'],
+];
+
+let ui;
+let navSeq = 0;
+let superRole;
+let granted = false;
+let scheduleId;
+const users = [];
+
+async function call(method, path, body) {
+  return ui.evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify(body === undefined ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })})
+    .then(async (r) => ({ status: r.status, text: await r.text() }))`);
+}
+async function api(method, path, body) {
+  const res = await call(method, path, body);
+  assert.ok(res.status >= 200 && res.status < 300, `${method} ${path} → ${res.status} ${res.text}`);
+  return res.text ? JSON.parse(res.text) : null;
+}
+
+const issues = `document.querySelector('section[aria-label="Что исправить"]')`;
+const cellSel = (r, cls) => `document.querySelector('td.dg-half${cls}[data-r="${r}"]')`;
+
+before(async () => {
+  assert.ok(LOGIN && PASSWORD, 'Задайте E2E_LOGIN и E2E_PASSWORD');
+  ui = await launchBrowser({ baseUrl: BASE });
+  await ui.goto(`/login?n=${++navSeq}`);
+  await ui.type(`document.querySelector('input[name=username]')`, LOGIN);
+  await ui.type(`document.querySelector('input[name=password]')`, PASSWORD);
+  await ui.click(`document.querySelector('form button[type=submit]')`);
+  await ui.waitFor(`location.pathname !== '/login'`, 'вход');
+  const roles = (await api('GET', '/api/v1/roles')).items;
+  superRole = roles.find((r) => r.code === 'super_admin');
+  const staff = roles.find((r) => r.code === 'ib_staff');
+  assert.ok(superRole && staff, 'системные роли');
+  if (!superRole.permissions.includes('duty.manage')) {
+    await api('PUT', `/api/v1/roles/${superRole.id}/permissions/duty.manage`, { granted: true });
+    granted = true;
+  }
+  for (const [fullName] of PEOPLE) {
+    const r = await api('POST', '/api/v1/users', { login: `${RUN}.${users.length + 1}`, fullName, position: 'Тестовая должность', roleIds: [staff.id] });
+    users.push({ id: r.user.id, fullName });
+  }
+});
+
+after(async () => {
+  if (scheduleId) await call('POST', `/api/v1/duty/schedules/${scheduleId}/archive`, { version: (await api('GET', `/api/v1/duty/schedules/${scheduleId}`)).version });
+  const all = users.length ? (await api('GET', '/api/v1/users?limit=200')).items : [];
+  for (const u of users) {
+    const cur = all.find((x) => x.id === u.id);
+    if (cur) await call('POST', `/api/v1/users/${u.id}/disable`, { version: cur.version });
+  }
+  if (granted) await call('PUT', `/api/v1/roles/${superRole.id}/permissions/duty.manage`, { granted: false });
+  ui?.close();
+});
+
+describe('Дежурство SOC', () => {
+  it('мастер: четыре дежурных, цикл «Н, Д, —, —», предпросмотр без пробелов, черновик', async () => {
+    await ui.goto(`/duty?n=${++navSeq}`);
+    await ui.waitFor(`[...document.querySelectorAll('nav a')].some((a) => a.textContent.includes('Дежурство SOC'))`, 'пункт меню');
+    await ui.click(`[...document.querySelectorAll('a')].find((a) => a.textContent.trim() === '+ Новый график' || a.textContent.includes('новый график'))`, 'новый график');
+    await ui.waitFor(`location.pathname === '/duty/new' && !!document.querySelector('.dw-steps')`, 'мастер');
+    assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.dw-step')].map((b) => b.textContent.replace(/^\\d+/, ''))`), ['Н', 'Д', '—', '—']);
+    // Список «Добавить дежурного» после выбора сбрасывается на подсказку — ждём строку дежурного, а не выбранное значение.
+    const addCb = `((el) => el?.matches('[role=combobox]') ? el : el?.closest('.ui-sel')?.querySelector(':scope > [role=combobox]'))(document.querySelector('[aria-label="Добавить дежурного"]'))`;
+    for (const [k, u] of users.entries()) {
+      await ui.click(addCb, 'открыть «Добавить дежурного»');
+      await ui.click(`document.getElementById(${addCb}.getAttribute('aria-controls'))?.querySelector('[role=option][data-value="${u.id}"]')`, `добавить ${u.fullName}`);
+      await ui.waitFor(`document.querySelectorAll('.dw-members li').length === ${k + 1}`, `строка ${u.fullName}`);
+    }
+    await ui.waitFor(`document.querySelectorAll('.dw-members li').length === 4`, 'четыре дежурных');
+    await ui.waitFor(`document.querySelector('[data-testid=wizard-checks]')?.textContent.includes('все сутки закрыты')`, 'предпросмотр без пробелов');
+    // Отдых в цикле: ночь → день 24 ч, день → ночь 48 ч.
+    const rests = await ui.text(`document.querySelector('.dw-rests')`);
+    assert.match(rests, /отдых 24 ч/);
+    assert.match(rests, /отдых 48 ч/);
+    // «Ниже» меняет порядок строк.
+    await ui.click($.button('Ниже', `document.querySelector('.dw-members li')`), 'ниже');
+    await ui.waitFor(`document.querySelector('.dw-members li b')?.textContent === ${JSON.stringify(PEOPLE[1]?.[0])}`, 'порядок изменён');
+    await ui.waitFor(`document.querySelector('[data-testid=wizard-checks]')?.textContent.includes('все сутки закрыты')`, 'предпросмотр после перестановки');
+    const mark = ui.mark();
+    await ui.click($.button('Создать черновик'), 'создать черновик');
+    const req = await ui.request(mark, 'POST', '/api/v1/duty/schedules');
+    assert.equal(req.status, 201);
+    scheduleId = (await ui.response(req)).id;
+    await ui.waitFor(`location.pathname === '/duty' && !!document.querySelector('.duty-grid td.dg-half')`, 'сетка черновика');
+    assert.match(await ui.text(`document.querySelector('[data-testid=duty-check-card]')`), /Все сутки закрыты/);
+    assert.match(await ui.text(`document.querySelector('.duty-status')`), /Черновик/);
+  });
+
+  it('сетка: Delete снимает ночь → пробел → «Подобрать замену» закрывает его; «д» даёт две дневные, Delete убирает', async () => {
+    const night = cellSel(0, '.on.n');
+    const date = await ui.evaluate(`${night}.dataset.testid.slice(5, 15)`);
+    const ddmm = `${date.slice(8, 10)}.${date.slice(5, 7)}`;
+    await ui.evaluate(`${night}.focus()`);
+    let mark = ui.mark();
+    await ui.press('Delete');
+    await ui.request(mark, 'PUT', `/api/v1/duty/schedules/${scheduleId}/cells`);
+    await ui.waitFor(`${issues}.textContent.includes('Нет смены «Ночь» на ${ddmm}')`, 'пробел в «Что исправить»');
+    await ui.waitFor(`document.querySelector('[data-testid=duty-check-card]').classList.contains('bad')`, 'карточка проверки красная');
+    await ui.click($.button('Подобрать замену', issues), 'подобрать замену');
+    await ui.waitFor(`document.querySelectorAll('.duty-cand li').length > 0`, 'кандидаты');
+    mark = ui.mark();
+    await ui.click($.button('Поставить', `document.querySelector('.duty-cand')`), 'поставить');
+    await ui.request(mark, 'PUT', `/api/v1/duty/schedules/${scheduleId}/cells`);
+    await ui.waitFor(`!${issues}.textContent.includes('Нет смены «Ночь» на ${ddmm}')`, 'пробел закрыт');
+    await ui.waitFor(`!!document.querySelector('td.dg-half.on.manual')`, 'ручная ячейка обведена');
+
+    // Пустая половина «д» → вторая дневная смена в этот день.
+    const empty = `[...document.querySelectorAll('td.dg-half.d[data-r="0"]:not(.on):not(.abs)')].find((td) => document.querySelector('td.dg-half.on.d[data-d="' + td.dataset.d + '"]'))`;
+    const day = await ui.evaluate(`${empty}.dataset.testid.slice(5, 15)`);
+    await ui.evaluate(`${empty}.focus()`);
+    mark = ui.mark();
+    await ui.press('д');
+    await ui.request(mark, 'PUT', `/api/v1/duty/schedules/${scheduleId}/cells`);
+    await ui.waitFor(`${issues}.textContent.includes('Две и больше смены «День» ${day.slice(8, 10)}.${day.slice(5, 7)}')`, 'две дневные');
+    mark = ui.mark();
+    await ui.press('Delete');
+    await ui.request(mark, 'PUT', `/api/v1/duty/schedules/${scheduleId}/cells`);
+    await ui.waitFor(`!${issues}.textContent.includes('Две и больше смены')`, 'двойная снята');
+  });
+
+  it('«По дням»: на каждый день ночь и день с дежурным', async () => {
+    await ui.click(`[...document.querySelectorAll('.seg button')].find((b) => b.textContent === 'По дням')`, 'по дням');
+    await ui.waitFor(`document.querySelectorAll('.duty-days li').length > 0`, 'вид по дням');
+    assert.equal(await ui.evaluate(`document.querySelectorAll('.duty-days .dd-shift.bad').length`), 0);
+    await ui.click(`[...document.querySelectorAll('.seg button')].find((b) => b.textContent === 'Сетка')`, 'сетка');
+  });
+});

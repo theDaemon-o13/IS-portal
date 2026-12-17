@@ -342,7 +342,8 @@ export async function launchBrowser({ baseUrl, port = 9400 + Math.floor(Math.ran
         Minus: { key: '-', code: 'Minus', windowsVirtualKeyCode: 189, text: '-' },
         Delete: { key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 },
       };
-      const k = keys[key];
+      // Одиночный символ (буква смены «н», «д» в графике дежурств) — как ввод с клавиатуры.
+      const k = keys[key] ?? (key.length === 1 ? { key, text: key } : undefined);
       if (!k) throw new Error(`нет клавиши ${key}`);
       await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k, text: undefined });
