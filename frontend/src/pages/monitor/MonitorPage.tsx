@@ -208,6 +208,8 @@ export function MonitorPage({ me }: { me: Me }) {
       {!data && q.isPending && <div className="mon-offline mon-wait" role="status">Загрузка данных…</div>}
       {!data && q.isError && <div className="mon-offline" role="status">Нет связи с сервером портала · повторим через минуту</div>}
 
+      {data?.duty && <DutyBand d={data.duty} />}
+
       {shown && slide && cur ? (
         <SlideView key={`${slide.id}:${cur.page}`} slide={slide} page={cur.page} per={per} />
       ) : (
@@ -230,6 +232,25 @@ export function MonitorPage({ me }: { me: Me }) {
         <button type="button" aria-label="На весь экран" onClick={fullscreen}>{icons.full}</button>
         <button type="button" className="x" aria-label={me.kiosk ? 'Выйти' : 'Закрыть мониторинг'} onClick={close}>{icons.close}</button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Полоса «Дежурный SOC» (1.15.0, docs/specs/duty.md, п. 11): кто на смене и до скольких, кто следующий — поверх
+ * любого слайда, крупно. Нет утверждённого графика на сегодня — так и пишем. Выключается в правилах раздела.
+ */
+function DutyBand({ d }: { d: NonNullable<MonitorData['duty']> }) {
+  const next = d.next[0];
+  return (
+    <div className="mon-duty" data-testid="monitor-duty" aria-label="Дежурный SOC">
+      <span className="mon-duty-l">Дежурный SOC</span>
+      {d.current.length ? (
+        d.current.map((x) => <span key={x.userId + x.start} className="mon-duty-who"><b>{x.name}</b> {x.shift.name.toLowerCase()} до {x.endLocal.time}</span>)
+      ) : (
+        <span className="mon-duty-who">{d.hasSchedule ? 'сейчас смены нет' : 'Нет утверждённого графика на сегодня'}</span>
+      )}
+      {next && <span className="mon-duty-next">далее: {d.next.map((x) => x.name).join(', ')} — {next.shift.name.toLowerCase()} с {next.startLocal.time}</span>}
     </div>
   );
 }

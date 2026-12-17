@@ -32,6 +32,7 @@ import { INCIDENT_DATE_KEY, INCIDENT_REGISTER_KEY } from './incidents.js';
 import { AWARENESS_DEPT_WIDGET, AWARENESS_RETAKE_WIDGET, deptAverages, retakeWidget } from './awareness-widgets.js';
 import { AWARENESS_RESULTS_KEY } from '../awareness/definition.js';
 import { AWARENESS_NEXT_WIDGET, awarenessKpis, nextMailingWidget } from '../awareness-letters/dashboard.js';
+import { DUTY_NOW_WIDGET, dutyNowWidget } from '../duty/now.js';
 
 // ---------------------------------------------------------------- KPI
 
@@ -204,7 +205,9 @@ export async function listWidgets(db: Db): Promise<WidgetRef[]> {
   ] : [];
   // Учебные письма (1.9.0): «Ближайшая рассылка» со счётчиками — всегда (модуль есть у всех сотрудников ИБ).
   const letters: WidgetRef[] = [{ key: AWARENESS_NEXT_WIDGET, title: 'Ближайшая рассылка', kind: 'list', source: 'Осведомлённость', registerId: null }];
-  return [...basis, ...fromFields, ...awareness, ...letters, ...FIXED];
+  // Дежурство SOC (1.15.0): кто на смене сейчас и кто следующий — всегда.
+  const duty: WidgetRef[] = [{ key: DUTY_NOW_WIDGET, title: 'Дежурный SOC', kind: 'list', source: 'Дежурство SOC', registerId: null }];
+  return [...duty, ...basis, ...fromFields, ...awareness, ...letters, ...FIXED];
 }
 
 /** Нет действующего основания: канал открыт, а разрешения нет или оно истекло. */
@@ -408,6 +411,7 @@ export async function widgetData(db: Db, key: string): Promise<WidgetData> {
   if (basisReg) return basisWidget(db, basisReg);
   if (key === AWARENESS_RETAKE_WIDGET || key === AWARENESS_DEPT_WIDGET) return awarenessWidget(db, key);
   if (key === AWARENESS_NEXT_WIDGET) return nextMailingWidget(db, todayIso());
+  if (key === DUTY_NOW_WIDGET) return dutyNowWidget(db);
   const fixed = FIXED.find((w) => w.key === key);
   if (!fixed) throw notFound('Виджет');
   const rows = key === 'tasks.categories' ? await tasksByCategory(db) : key === 'documents.status' ? await documentsByStatus(db) : await evidenceByState(db);

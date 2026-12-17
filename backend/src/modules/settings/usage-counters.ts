@@ -79,3 +79,9 @@ formTemplateUsage.register('evidence_forms', async (db: Db, ids) => {
   for (const r of rows) if (r.templateId) add(out, r.templateId, r._count._all);
   return out;
 });
+
+// Дежурство SOC (1.15.0): вид отсутствия, который стоит в графиках, только архивируется.
+catalogItemUsage.register('duty_absences', async (db: Db, ids) => {
+  const rows = await db.dutyAbsence.groupBy({ by: ['kindId'], where: { kindId: { in: [...ids] } }, _count: { _all: true } });
+  return new Map(rows.map((r) => [r.kindId, r._count._all]));
+});

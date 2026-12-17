@@ -10,6 +10,7 @@ import { seedAwareness, seedAwarenessLayout, seedAwarenessLetters } from './awar
 import { seedAssets, seedComponentInstances } from './assets.js';
 import { seedDashboardLayouts } from './dashboard.js';
 import { seedDlp } from './dlp.js';
+import { seedDuty } from './duty.js';
 import { seedDocumentRoute, seedDocumentRouteV3, seedDocumentStageTasks, seedReviewTasksGrouped } from './documents.js';
 import { seedMonitorSlides } from './monitor.js';
 import { seedDocReaders, seedPermissionGrants, seedSystemRoles } from './rbac.js';
@@ -85,6 +86,7 @@ async function main() {
     await seedReviewTasksGrouped(tx);
     await seedDocumentStageTasks(tx);
     await seedSystemUser(tx);
+    await seedDuty(tx);
     // Одна транзакция на весь seed: перенос прежнего реестра уязвимостей (1.5.0) на десятках тысяч записей идёт
     // минуты — таймаут по умолчанию (5 с) откатил бы всё обновление.
   }, { timeout: 30 * 60_000, maxWait: 60_000 });

@@ -20,6 +20,7 @@ export const CATALOGS = [
   { code: 'system_types', name: 'Типы систем', description: 'Раздел «Уязвимости»: узлы групп — группа × тип систем (БД, серверы, рабочие станции …)', kind: 'values', hasColor: false },
   { code: 'document_types', name: 'Типы документов', description: 'Реестр внутренних документов ИБ', kind: 'values', hasColor: false },
   { code: 'notify_recipients', name: 'Получатели уведомлений', description: 'Метки получателей событий автоматизаций: пользователи портала и e-mail', kind: 'values', hasColor: false },
+  { code: 'duty_absence_kinds', name: 'Виды отсутствия', description: 'Дежурство SOC: отпуск, командировка, больничный — дата отсутствия закрыта для смен', kind: 'values', hasColor: false },
 ] as const satisfies readonly CatalogDef[];
 
 export type CatalogCode = (typeof CATALOGS)[number]['code'];
@@ -30,6 +31,8 @@ export const RECIPIENTS_CATALOG = 'notify_recipients';
 export const SYSTEMS_CATALOG = 'systems';
 /** Справочник типов документов: тип документа ссылается на значение по id. */
 export const DOCUMENT_TYPES_CATALOG = 'document_types';
+/** Виды отсутствия дежурных (1.15.0): отсутствие ссылается на значение по id. */
+export const DUTY_ABSENCE_CATALOG = 'duty_absence_kinds';
 /** Метка «Владелец системы»: участников нет, получатель — владелец системы записи. */
 export const SYSTEM_OWNER_KEY = 'system_owner';
 

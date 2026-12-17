@@ -57,6 +57,13 @@ const paths: Record<IconName, ReactElement> = {
     </>
   ),
   // Конверт: учебные письма (1.9.0).
+  duty: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+      <path d="M12 3.5v1.5M12 19v1.5" />
+    </>
+  ),
   mail: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

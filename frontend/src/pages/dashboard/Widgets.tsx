@@ -132,6 +132,22 @@ function ListWidget({ w }: { w: WidgetData }) {
 }
 
 /**
+ * «Дежурный SOC» (1.15.0, docs/specs/duty.md, п. 11): кто на смене и до скольких; ниже — кто следующий или
+ * «Нет утверждённого графика на сегодня». Без пустой карточки: строка есть всегда.
+ */
+function DutyNowWidget({ w }: { w: WidgetData }) {
+  const line = w.stats[0]?.label;
+  return (
+    <Link className="duty-w" to={w.link ?? '/duty'} data-testid="duty-now-widget" aria-label={`${w.title}: открыть график`}>
+      {w.items.map((i) => (
+        <div key={i.id} className="duty-w-who"><b>{i.title}</b><span className="m">{i.sub}</span></div>
+      ))}
+      {line && <div className={w.items.length ? 'm' : 'duty-w-empty'}>{line}</div>}
+    </Link>
+  );
+}
+
+/**
  * «Ближайшая рассылка» (1.9.0, docs/specs/awareness.md, раздел 20): строка ближайшей рассылки со ссылкой на задачу,
  * три этапа (просроченный — красным), счётчики «Отправлено писем за год» и «Рассылки с просрочкой». Вид — list.
  */
@@ -184,7 +200,7 @@ export function WidgetPanel({ w, bare = false }: { w: WidgetRef; bare?: boolean 
         {d && d.kind === 'timeline' && <Timeline rows={d.rows} />}
         {d && d.kind === 'deadline' && <Deadline w={d} />}
         {d && d.kind === 'basis' && <Basis w={d} />}
-        {d && d.kind === 'list' && (d.key === 'awareness.next' ? <NextMailingWidget w={d} /> : <ListWidget w={d} />)}
+        {d && d.kind === 'list' && (d.key === 'awareness.next' ? <NextMailingWidget w={d} /> : d.key === 'duty.now' ? <DutyNowWidget w={d} /> : <ListWidget w={d} />)}
       </div>
     </section>
   );

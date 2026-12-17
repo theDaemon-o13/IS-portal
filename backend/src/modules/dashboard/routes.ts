@@ -5,6 +5,7 @@ import { TONES } from '../../lib/tones.js';
 import { ErrorResponse } from '../../plugins/errors.js';
 import { requireAllPerms, requirePerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
+import { DUTY_NOW_WIDGET } from '../duty/now.js';
 import type { DashboardCache } from './cache.js';
 import * as layout from './layout.service.js';
 import { computeKpis, DASHBOARD_KPIS, KPI_KEYS, listWidgets, widgetData } from './service.js';
@@ -125,13 +126,15 @@ export const dashboardRoutes: FastifyPluginAsyncZod<{ db: Db; cache: DashboardCa
   app.get('/dashboard/widgets/:key', {
     preHandler: view,
     schema: {
-      tags, summary: 'Данные одного виджета или плитки (кэш 1 минута): field:<id>, tile:<id>, tasks.categories, documents.status, evidence.state',
+      tags, summary: 'Данные одного виджета или плитки (кэш 1 минута; duty.now — без кэша): field:<id>, tile:<id>, tasks.categories, documents.status, evidence.state',
       params: z.object({ key: z.string().max(64).regex(/^(field:|tile:|basis:)?[0-9a-z.-]+$/i) }),
       response: { 200: WidgetData, ...errors },
     },
   }, async (request) => {
     const { key } = request.params;
     const tileId = /^tile:([0-9a-f-]{36})$/i.exec(key)?.[1];
+    // «Дежурный SOC» (1.15.0) — мимо кэша: смена в 22:00 и 10:00 и утверждение графика видны сразу.
+    if (key === DUTY_NOW_WIDGET) return { ...(await widgetData(db, key)), computedAt: new Date().toISOString() };
     const { value, computedAt } = await cache.get(`widget:${key}`, () => (tileId ? tiles.tileData(db, tileId) : widgetData(db, key)));
     return { ...value, computedAt };
   });
