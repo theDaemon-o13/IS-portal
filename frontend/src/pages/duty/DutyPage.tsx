@@ -1,0 +1,297 @@
+// «Дежурство SOC» → «График месяца» (1.15.0, docs/specs/duty.md, п. 7). Вкладки по сериям, карточки «Сейчас на
+// смене», «Проверка графика», «Ротация», сетка с половинами дня или вид «По дням», «Что исправить» с подбором
+// замены, отсутствия, «Мои дежурства», плашка ознакомления. Открытая версия — в адресе (?s=).
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { ApiError, type Me } from '../../api/client';
+import { dkeys, dutyApi, type DutyIssue, type Schedule } from '../../api/duty';
+import { settingsApi } from '../../api/settings';
+import { Select } from '../../components/Select';
+import { useToast } from '../../components/Toast';
+import { Modal } from '../vulns/Dialogs';
+import { DutyByDays, DutyGrid } from './DutyGrid';
+import { NowCard } from './NowCard';
+import { StatusPanel } from './StatusPanel';
+import { dayMonth, ddmm, defaultSeries, fmtHours, plural, STATUS_LABEL } from './logic';
+import '../../styles/duty.css';
+
+const narrow = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches;
+
+export function DutyPage() {
+  const me = useOutletContext<Me>();
+  const manage = me.permissions.includes('duty.manage');
+  const [params, setParams] = useSearchParams();
+  const series = useQuery({ queryKey: dkeys.series, queryFn: dutyApi.series });
+  const my = useQuery({ queryKey: dkeys.my, queryFn: dutyApi.my });
+  const picked = params.get('s');
+  const fallback = series.data ? defaultSeries(series.data.items, series.data.today)?.defaultId : undefined;
+  const id = picked ?? fallback;
+  const [view, setView] = useState<'grid' | 'days'>(narrow() ? 'days' : 'grid');
+
+  return (
+    <>
+      <div className="head">
+        <div>
+          <h1>Дежурство SOC</h1>
+          <p>График дежурств на месяц: портал сам проверяет, что каждые сутки закрыты, и считает часы. Для подписи выгружается утверждённая форма.</p>
+        </div>
+        {manage && <div className="row"><Link className="btn" to="/duty/settings">Настройки раздела</Link></div>}
+      </div>
+      <MyDuties data={my.data} />
+      {series.isError && <p className="form-error">{series.error.message}</p>}
+      {series.data && (
+        <div className="tabs page-tabs duty-tabs" role="tablist" aria-label="Графики">
+          {series.data.items.map((x) => {
+            const sel = x.versions.some((v) => v.id === id);
+            return (
+              <button key={x.seriesId} type="button" role="tab" aria-selected={sel} onClick={() => setParams({ s: x.defaultId })}>
+                {x.monthLabel}{x.periodStart.endsWith('-01') ? '' : ` (с ${Number(x.periodStart.slice(8))})`} · {STATUS_LABEL[x.status]}
+              </button>
+            );
+          })}
+          {manage && <Link role="tab" aria-selected={false} to="/duty/new">+ Новый график</Link>}
+        </div>
+      )}
+      {series.data && series.data.items.length === 0 && (
+        <section className="panel pad">
+          <p>Графиков пока нет. {manage ? <>Создайте <Link to="/duty/new">новый график</Link> или импортируйте утверждённый файл — так январь продолжит цикл декабря.</> : 'График создаёт сотрудник с правом «Дежурство SOC: графики».'}</p>
+        </section>
+      )}
+      {id && <ScheduleView key={id} id={id} view={view} setView={setView} onOpen={(sid) => setParams({ s: sid })} />}
+    </>
+  );
+}
+
+function MyDuties({ data }: { data: Awaited<ReturnType<typeof dutyApi.my>> | undefined }) {
+  if (!data || (!data.upcoming.length && !data.pendingAck.length)) return null;
+  return (
+    <section className="panel duty-my" aria-label="Мои дежурства">
+      <h2>Мои дежурства</h2>
+      <ul>
+        {data.upcoming.slice(0, 5).map((u) => (
+          <li key={`${u.scheduleId}${u.start}`}>
+            <span className={`dd-l ${u.shift.letter === 'Н' ? 'n' : 'd'}`} aria-hidden="true">{u.shift.letter}</span>
+            <b>{u.shift.name}</b> {dayMonth(u.startLocal.date)} {u.startLocal.time} → {dayMonth(u.endLocal.date)} {u.endLocal.time}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' | 'days'; setView: (v: 'grid' | 'days') => void; onOpen: (id: string) => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: dkeys.schedule(id), queryFn: () => dutyApi.schedule(id) });
+  const [conflict, setConflict] = useState(false);
+  const [absenceFor, setAbsenceFor] = useState<{ date: string; userId: string } | null>(null);
+  const [replace, setReplace] = useState<DutyIssue | null>(null);
+
+  const apply = (s: Schedule) => {
+    qc.setQueryData(dkeys.schedule(s.id), s);
+    void qc.invalidateQueries({ queryKey: dkeys.series });
+  };
+  const onError = (e: Error) => {
+    if (e instanceof ApiError && e.status === 409 && e.code === 'VERSION_CONFLICT') setConflict(true);
+    else toast(e.message);
+  };
+  const cell = useMutation({
+    mutationFn: (v: { date: string; userId: string; shiftId: string | null }) => dutyApi.setCell(id, { ...v, version: q.data?.version ?? 0 }),
+    onSuccess: apply,
+    onError,
+  });
+  const ack = useMutation({ mutationFn: () => dutyApi.ack(id), onSuccess: (s) => { apply(s); void qc.invalidateQueries({ queryKey: dkeys.my }); toast('Отмечено: вы ознакомлены с графиком'); }, onError });
+  const removeAbsence = useMutation({
+    mutationFn: (absenceId: string) => dutyApi.removeAbsence(id, absenceId, q.data?.version ?? 0),
+    onSuccess: (s) => { apply(s); toast('Отсутствие снято'); },
+    onError,
+  });
+
+  useEffect(() => { setConflict(false); }, [q.data?.version]);
+
+  if (q.isPending) return <p className="hint">Загрузка…</p>;
+  if (q.isError) return <p className="form-error">{q.error.message}</p>;
+  const s = q.data;
+  const gaps = s.checks.issues.filter((i) => i.blocking);
+  const rests = s.checks.issues.filter((i) => !i.blocking);
+
+  return (
+    <>
+      {s.myAck && !s.myAck.at && (
+        <div className="note duty-ack" role="status">
+          <span>Ознакомьтесь с графиком на {s.monthLabel.toLowerCase()}{s.versionNo > 1 ? ` (версия ${s.versionNo})` : ''}.</span>
+          <button className="btn primary sm" type="button" disabled={ack.isPending} onClick={() => ack.mutate()}>Ознакомлен</button>
+        </div>
+      )}
+      {conflict && (
+        <div className="note duty-conflict" role="alert">
+          <span>График уже изменил другой пользователь.</span>
+          <button className="btn sm" type="button" onClick={() => { setConflict(false); void q.refetch(); }}>Перечитать</button>
+        </div>
+      )}
+      <div className="kpis duty-cards">
+        <NowCard />
+        <div className={`kpi${s.checks.blocking ? ' bad' : s.checks.warnings ? ' warn' : ''}`} data-testid="duty-check-card">
+          <span className="l">Проверка графика</span>
+          <span className="v">{s.checks.blocking ? `${s.checks.gapDays || s.checks.blocking}` : '✓'}</span>
+          <span className="src">
+            {s.checks.blocking
+              ? s.checks.gapDays ? `${plural(s.checks.gapDays, 'день', 'дня', 'дней')} без смены` : `${plural(s.checks.blocking, 'проблема', 'проблемы', 'проблем')}`
+              : 'Все сутки закрыты'}
+            {s.checks.warnings ? ` · отдых меньше нормы: ${s.checks.warnings}` : ''}
+          </span>
+        </div>
+        <div className="kpi">
+          <span className="l">Ротация</span>
+          <span className="duty-rot">{s.template?.name ?? (s.imported ? 'Импортирован из файла' : 'Своя ротация')}</span>
+          <span className="src">{s.previous ? `Предыдущий график: ${s.previous.label}` : 'Предыдущего графика нет'}</span>
+        </div>
+      </div>
+
+      <StatusPanel s={s} onApplied={apply} onOpen={onOpen} onConflict={() => setConflict(true)} />
+
+      <section className="panel duty-sheet" aria-label="График">
+        <div className="panel-h duty-sheet-h">
+          <div>
+            <h2>{s.label}{s.versionNo > 1 ? `, версия ${s.versionNo}` : ''}</h2>
+            <p className="hint duty-legend">
+              Как читать день: <b>н</b> — ночь, которая заканчивается в 10:00 этого числа (началась в 22:00 накануне), <b>д</b> — день 10:00–22:00, <b>О</b> — отсутствие.
+              {s.canEdit && ' Щелчок или клавиши Н, Д, О, Delete; стрелки — по половинам. Ручные правки обведены.'}
+            </p>
+          </div>
+          <div className="seg" role="group" aria-label="Вид">
+            <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}>Сетка</button>
+            <button type="button" aria-pressed={view === 'days'} onClick={() => setView('days')}>По дням</button>
+          </div>
+        </div>
+        {view === 'grid'
+          ? <DutyGrid s={s} busy={cell.isPending} actions={{
+            setCell: (date, userId, shiftId) => cell.mutate({ date, userId, shiftId }),
+            absence: (date, userId) => setAbsenceFor({ date, userId }),
+            notice: toast,
+          }} />
+          : <DutyByDays s={s} />}
+        <p className="hint duty-tail">22:00–24:00 {dayMonth(s.periodEnd)} закрывает ночь на {dayMonth(nextDay(s.periodEnd))} — она в следующем графике.</p>
+        <div className="duty-norm hint">
+          Норма периода по производственному календарю — ориентир: {fmtHours(s.checks.normHours)} ч (рабочие дни × 8 ч минус 1 ч перед праздником). Для сменного графика точная норма — при суммированном учёте.
+        </div>
+      </section>
+
+      <section className="panel duty-issues" aria-label="Что исправить">
+        <h2>Что исправить{s.status === 'draft' ? ' перед утверждением' : ''}</h2>
+        {!gaps.length && !rests.length && <p className="hint">Замечаний нет: все сутки закрыты, отдых не меньше нормы.</p>}
+        {gaps.length > 0 && (
+          <>
+            <h3>Пробел — блокирует отправку</h3>
+            <ul className="duty-issue-list">
+              {gaps.map((i) => (
+                <li key={`${i.kind}${i.date}${i.shiftId}${i.userIds.join()}`} className="bad">
+                  <span>{i.message}</span>
+                  {s.canEdit && i.kind === 'gap' && i.shiftId && <button className="btn sm" type="button" onClick={() => setReplace(i)}>Подобрать замену</button>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {rests.length > 0 && (
+          <>
+            <h3>Отдых — предупреждение</h3>
+            <ul className="duty-issue-list">
+              {rests.map((i) => <li key={`${i.date}${i.userIds.join()}`} className="warn"><span>{i.message}</span></li>)}
+            </ul>
+            {s.status === 'draft' && <p className="hint">Отправить на утверждение можно, но с комментарием — почему так.</p>}
+          </>
+        )}
+      </section>
+
+      <section className="panel duty-abs" aria-label="Отсутствия">
+        <div className="row between">
+          <h2>Отсутствия</h2>
+          {s.canEdit && <button className="btn sm" type="button" onClick={() => setAbsenceFor({ date: s.periodStart, userId: s.members[0]?.userId ?? '' })}>Добавить отсутствие</button>}
+        </div>
+        {!s.absences.length && <p className="hint">Нет: отпуска, командировки и больничные на период не отмечены.</p>}
+        <ul className="duty-abs-list">
+          {s.absences.map((a) => (
+            <li key={a.id}>
+              <b>{s.members.find((m) => m.userId === a.userId)?.shortName ?? '—'}</b> — {a.kind.value.toLowerCase()} {ddmm(a.dateFrom)}–{ddmm(a.dateTo)}{a.comment ? ` · ${a.comment}` : ''}
+              {s.canEdit && <button className="btn ghost sm" type="button" disabled={removeAbsence.isPending} onClick={() => removeAbsence.mutate(a.id)}>Снять</button>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {absenceFor && <AbsenceDialog s={s} initial={absenceFor} onClose={() => setAbsenceFor(null)} onDone={(x) => { apply(x); setAbsenceFor(null); }} onConflict={() => { setAbsenceFor(null); setConflict(true); }} />}
+      {replace && <ReplaceDialog s={s} issue={replace} onClose={() => setReplace(null)} onPick={(userId) => {
+        if (replace.shiftId) cell.mutate({ date: replace.date, userId, shiftId: replace.shiftId }, { onSuccess: () => toast('Смена поставлена') });
+        setReplace(null);
+      }} />}
+    </>
+  );
+}
+
+const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+function AbsenceDialog({ s, initial, onClose, onDone, onConflict }: {
+  s: Schedule; initial: { date: string; userId: string }; onClose: () => void; onDone: (s: Schedule) => void; onConflict: () => void;
+}) {
+  const toast = useToast();
+  const kinds = useQuery({ queryKey: ['settings', 'items', 'duty_absence_kinds'], queryFn: () => settingsApi.items('duty_absence_kinds', false) });
+  const [userId, setUserId] = useState(initial.userId);
+  const [from, setFrom] = useState(initial.date);
+  const [to, setTo] = useState(initial.date);
+  const [kindId, setKindId] = useState('');
+  const [comment, setComment] = useState('');
+  const kind = kindId || kinds.data?.items[0]?.id || '';
+  const save = useMutation({
+    mutationFn: () => dutyApi.addAbsence(s.id, { userId, dateFrom: from, dateTo: to, kindId: kind, comment, version: s.version }),
+    onSuccess: (r) => { toast(r.removedShifts ? `Отсутствие отмечено, снято смен: ${r.removedShifts}` : 'Отсутствие отмечено'); onDone(r.schedule); },
+    onError: (e) => (e instanceof ApiError && e.code === 'VERSION_CONFLICT' ? onConflict() : undefined),
+  });
+  return (
+    <Modal title="Отсутствие" sub="Отпуск, командировка или больничный занимает даты целиком: смены на эти даты снимутся." onClose={onClose}
+      footer={<>
+        <button className="btn" type="button" onClick={onClose}>Отмена</button>
+        <button className="btn primary" type="button" disabled={!userId || !kind || from > to || save.isPending} onClick={() => save.mutate()}>Отметить</button>
+      </>}>
+      <label className="fd-label">Дежурный
+        <Select className="inp" value={userId} onChange={(e) => setUserId(e.target.value)} aria-label="Дежурный">
+          {s.members.map((m) => <option key={m.userId} value={m.userId}>{m.fullName}</option>)}
+        </Select>
+      </label>
+      <label className="fd-label">Вид
+        <Select className="inp" value={kind} onChange={(e) => setKindId(e.target.value)} aria-label="Вид отсутствия">
+          {kinds.data?.items.map((k) => <option key={k.id} value={k.id}>{k.value}</option>)}
+        </Select>
+      </label>
+      <div className="row">
+        <label className="fd-label grow">С <input className="inp" type="date" min={s.periodStart} max={s.periodEnd} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="С даты" /></label>
+        <label className="fd-label grow">По <input className="inp" type="date" min={s.periodStart} max={s.periodEnd} value={to} onChange={(e) => setTo(e.target.value)} aria-label="По дату" /></label>
+      </div>
+      <label className="fd-label">Комментарий <input className="inp" value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} aria-label="Комментарий" /></label>
+      {save.isError && <p className="form-error">{save.error.message}</p>}
+    </Modal>
+  );
+}
+
+function ReplaceDialog({ s, issue, onClose, onPick }: { s: Schedule; issue: DutyIssue; onClose: () => void; onPick: (userId: string) => void }) {
+  const shiftId = issue.shiftId ?? '';
+  const q = useQuery({ queryKey: dkeys.candidates(s.id, issue.date, shiftId), queryFn: () => dutyApi.candidates(s.id, issue.date, shiftId) });
+  return (
+    <Modal title="Подобрать замену" sub={issue.message} onClose={onClose} footer={<button className="btn" type="button" onClick={onClose}>Закрыть</button>}>
+      {q.isPending && <p className="hint">Подбираем…</p>}
+      {q.isError && <p className="form-error">{q.error.message}</p>}
+      {q.data && !q.data.items.length && <p className="hint">Свободных дежурных нет: все в смене или отсутствуют в эту дату.</p>}
+      {q.data && q.data.items.some((i) => i.shortRest) && <p className="note">С отдыхом не меньше {q.data.minRestHours} ч никого нет — свободные в эту дату:</p>}
+      <ul className="duty-cand">
+        {q.data?.items.map((c) => (
+          <li key={c.userId}>
+            <span><b>{c.shortName}</b> <span className="hint">{c.restHours === null ? 'других смен рядом нет' : `отдых ${fmtHours(c.restHours)} ч`}</span>
+              {c.shortRest && <span className="chip high">отдых будет меньше {q.data?.minRestHours} ч</span>}</span>
+            <button className="btn sm primary" type="button" onClick={() => onPick(c.userId)}>Поставить</button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}

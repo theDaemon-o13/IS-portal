@@ -9,6 +9,9 @@ import { AuditPage } from './pages/audit/AuditPage';
 import { AwarenessPage } from './pages/awareness/AwarenessPage';
 import { LetterPrintPage } from './pages/awareness/LetterPrintPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
+import { DutyPage } from './pages/duty/DutyPage';
+import { DutyNewPage } from './pages/duty/DutyNewPage';
+import { DutySettingsPage } from './pages/duty/DutySettingsPage';
 import { ChangePasswordPage } from './pages/change-password/ChangePasswordPage';
 import { DocumentsPage } from './pages/documents/DocumentsPage';
 import { EvidencePage } from './pages/evidence/EvidencePage';
@@ -50,6 +53,12 @@ export function App() {
             <Route key={item.path} path="/documents/:view?" element={<Section item={item}><DocumentsPage /></Section>} />
           ) : item.path === '/evidence' ? (
             <Route key={item.path} path="/evidence" element={<Section item={item}><EvidencePage /></Section>} />
+          ) : item.path === '/duty' ? (
+            <Fragment key={item.path}>
+              <Route path="/duty" element={<Section item={item}><DutyPage /></Section>} />
+              <Route path="/duty/new" element={<Section item={item}><DutyNewPage /></Section>} />
+              <Route path="/duty/settings" element={<Section item={item}><DutySettingsPage /></Section>} />
+            </Fragment>
           ) : item.path === '/awareness' ? (
             <Fragment key={item.path}>
               <Route path="/awareness" element={<Navigate to="/awareness/letters" replace />} />
