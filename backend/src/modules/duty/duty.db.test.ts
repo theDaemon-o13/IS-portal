@@ -9,8 +9,9 @@ import { actorFor, expectCode, inTx, makeFileRow, makeUser, must, type Tx } from
 import { TEST_PORTAL_URL, TEST_SECRET } from '../../test/helpers.js';
 import { prismaAuditWriter } from '../audit/audit.js';
 import { prismaAuthRepository } from '../auth/repository.prisma.js';
-import { dutyNow, mySchedule } from './now.js';
+import { dutyNow, dutyNowWidget, monitorDuty, mySchedule } from './now.js';
 import * as svc from './service.js';
+import * as settings from './settings.js';
 import * as wf from './workflow.js';
 
 const NAMES = ['Тестов Алишер', 'Примеров Бахтиёр', 'Образцов Валиджон', 'Пробный Гафур'];
@@ -242,6 +243,16 @@ describe('Дежурство SOC: статусы и версии', () => {
       expect(now.current[0]?.endLocal).toEqual({ date: '2026-12-21', time: '22:00' });
       expect(now.next[0]).toMatchObject({ userId: who('2026-12-22', c.night.id), startLocal: { date: '2026-12-21', time: '22:00' } });
       expect((await dutyNow(tx, new Date('2027-02-10T10:00:00Z'))).hasSchedule).toBe(false);
+
+      // Виджет дашборда и полоса монитора — то же самое.
+      const w = await dutyNowWidget(tx, new Date('2026-12-21T16:59:00Z'));
+      expect(w.items.map((i) => i.sub)).toEqual(['День до 22:00']);
+      expect(w.stats[0]?.label).toMatch(/^Далее: .+ — ночь с 22:00$/);
+      expect((await dutyNowWidget(tx, new Date('2027-02-10T10:00:00Z'))).stats[0]?.label).toBe('Нет утверждённого графика на сегодня');
+      expect((await monitorDuty(tx, new Date('2026-12-21T16:59:00Z')))?.current).toHaveLength(1);
+      const cur = await settings.getSettings(tx);
+      await settings.setRules(tx, c.actor, { rules: { ...cur.rules, monitor: false }, version: cur.rulesVersion });
+      expect(await monitorDuty(tx)).toBeNull();
     }));
 });
 

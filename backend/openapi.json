@@ -234705,12 +234705,234 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "duty": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "now": {
+                              "type": "string"
+                            },
+                            "hasSchedule": {
+                              "type": "boolean"
+                            },
+                            "schedule": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "current": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "userId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "shift": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "letter": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "letter"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "start": {
+                                    "type": "string"
+                                  },
+                                  "end": {
+                                    "type": "string"
+                                  },
+                                  "startLocal": {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string"
+                                      },
+                                      "time": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "time"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "endLocal": {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string"
+                                      },
+                                      "time": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "time"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "scheduleId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "userId",
+                                  "name",
+                                  "shift",
+                                  "start",
+                                  "end",
+                                  "startLocal",
+                                  "endLocal",
+                                  "scheduleId"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "next": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "userId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "shift": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "letter": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "letter"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "start": {
+                                    "type": "string"
+                                  },
+                                  "end": {
+                                    "type": "string"
+                                  },
+                                  "startLocal": {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string"
+                                      },
+                                      "time": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "time"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "endLocal": {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string"
+                                      },
+                                      "time": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "time"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "scheduleId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "userId",
+                                  "name",
+                                  "shift",
+                                  "start",
+                                  "end",
+                                  "startLocal",
+                                  "endLocal",
+                                  "scheduleId"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "now",
+                            "hasSchedule",
+                            "schedule",
+                            "current",
+                            "next"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "computedAt",
                     "signature",
-                    "slides"
+                    "slides",
+                    "duty"
                   ],
                   "additionalProperties": false
                 }

@@ -264,6 +264,17 @@ describe('Дежурство SOC', () => {
     await loginAs(LOGIN, PASSWORD);
   });
 
+  it('дашборд и монитор: «Дежурный SOC» — кто на смене или «Нет утверждённого графика на сегодня»', async () => {
+    const line = /Нет утверждённого графика на сегодня| до \d\d:\d\d/;
+    await ui.goto(`/?n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('[data-testid=duty-now-widget]')`, 'виджет на дашборде');
+    assert.match(await ui.text(`document.querySelector('[data-testid=duty-now-widget]')`), line);
+    await ui.goto(`/monitor?n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('[data-testid=monitor-duty]')`, 'полоса на мониторе');
+    assert.match(await ui.text(`document.querySelector('[data-testid=monitor-duty]')`), line);
+    await ui.goto(`/duty?n=${++navSeq}`);
+  });
+
   it('«По дням»: на каждый день ночь и день с дежурным', async () => {
     await ui.goto(`/duty?s=${scheduleId}&n=${++navSeq}`);
     await ui.waitFor(`!!document.querySelector('.duty-grid')`, 'график');

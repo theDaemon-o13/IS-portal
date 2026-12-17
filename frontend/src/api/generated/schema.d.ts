@@ -73483,6 +73483,54 @@ export interface paths {
                                 };
                                 empty: boolean;
                             }[];
+                            duty: {
+                                now: string;
+                                hasSchedule: boolean;
+                                schedule: {
+                                    id: string;
+                                    label: string;
+                                } | null;
+                                current: {
+                                    userId: string;
+                                    name: string;
+                                    shift: {
+                                        id: string;
+                                        name: string;
+                                        letter: string;
+                                    };
+                                    start: string;
+                                    end: string;
+                                    startLocal: {
+                                        date: string;
+                                        time: string;
+                                    };
+                                    endLocal: {
+                                        date: string;
+                                        time: string;
+                                    };
+                                    scheduleId: string;
+                                }[];
+                                next: {
+                                    userId: string;
+                                    name: string;
+                                    shift: {
+                                        id: string;
+                                        name: string;
+                                        letter: string;
+                                    };
+                                    start: string;
+                                    end: string;
+                                    startLocal: {
+                                        date: string;
+                                        time: string;
+                                    };
+                                    endLocal: {
+                                        date: string;
+                                        time: string;
+                                    };
+                                    scheduleId: string;
+                                }[];
+                            } | null;
                         };
                     };
                 };

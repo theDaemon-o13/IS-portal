@@ -1,6 +1,7 @@
 // «Сейчас на смене / Ближайшая смена» и «Мои дежурства» (docs/specs/duty.md, п. 7, 11): только действующие
 // (утверждённые) версии. Время — по часовому поясу портала (lib/duty-time.ts).
 import type { Db } from '../../lib/db.js';
+import { readDutyRules } from '../../lib/duty-settings.js';
 import { fromLocal, localToInstant, nowLocal, shiftInterval } from '../../lib/duty-time.js';
 import { addDaysIso } from '../../lib/today.js';
 import { dateOf, iso, loadShifts, monthLabel, periodLabel, shiftOf, shortName, TEAM } from './service.js';
@@ -83,5 +84,36 @@ export async function mySchedule(db: Db, userId: string, now: Date = new Date())
   return {
     upcoming,
     pendingAck: pendingAck.map((s) => ({ id: s.id, monthLabel: monthLabel(iso(s.periodStart)), versionNo: s.versionNo })),
+  };
+}
+
+/** Полоса «Дежурный SOC» на мониторе: null — выключена в «Правилах» раздела (duty.rules.monitor). */
+export async function monitorDuty(db: Db, now: Date = new Date()) {
+  const rules = await readDutyRules(db);
+  return rules.value.monitor ? dutyNow(db, now) : null;
+}
+
+export const DUTY_NOW_WIDGET = 'duty.now';
+
+/**
+ * Виджет дашборда «Дежурный SOC» (вид list): items — кто на смене сейчас (sub — смена и до скольких), stats[0] —
+ * ближайшая смена или «Нет утверждённого графика на сегодня». Ссылка — раздел.
+ */
+export async function dutyNowWidget(db: Db, now: Date = new Date()) {
+  const d = await dutyNow(db, now);
+  const first = d.next[0];
+  const nextLine = first
+    ? `Далее: ${d.next.map((x) => x.name).join(', ')} — ${first.shift.name.toLowerCase()} с ${first.startLocal.time}${first.startLocal.date !== d.now.slice(0, 10) ? ` ${first.startLocal.date.slice(8, 10)}.${first.startLocal.date.slice(5, 7)}` : ''}`
+    : null;
+  return {
+    key: DUTY_NOW_WIDGET, title: 'Дежурный SOC', kind: 'list' as const, source: 'Дежурство SOC', registerId: null, link: '/duty',
+    total: d.current.length,
+    rows: [],
+    stats: [
+      { label: !d.hasSchedule && !d.current.length ? 'Нет утверждённого графика на сегодня' : nextLine ?? 'Дальше смен в графике нет', value: null, tone: null, link: '/duty' },
+    ],
+    items: d.current.map((x) => ({
+      id: `${x.userId}:${x.start}`, title: x.name, sub: `${x.shift.name} до ${x.endLocal.time}`, date: null, days: null, link: '/duty',
+    })),
   };
 }

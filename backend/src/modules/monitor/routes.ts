@@ -7,6 +7,7 @@ import { requireAllPerms, requireAnyPerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
 import type { DashboardCache } from '../dashboard/cache.js';
 import { Kpi, WidgetData } from '../dashboard/routes.js';
+import { DutyNow } from '../duty/routes.js';
 import * as slides from './slides.service.js';
 
 const Tone = z.enum(TONES).nullable();
@@ -50,6 +51,8 @@ const MonitorResponse = z.object({
   /** Меняется, когда меняется набор слайдов: экран переключается на новый набор на границе слайда. */
   signature: z.string(),
   slides: z.array(SlideWithData),
+  /** Полоса «Дежурный SOC» (1.15.0): кто на смене и кто следующий; null — выключена (duty.rules.monitor). */
+  duty: DutyNow.nullable(),
 });
 const Option = z.object({ id: z.string(), label: z.string() });
 const IdParams = z.object({ id: z.string().uuid() });
