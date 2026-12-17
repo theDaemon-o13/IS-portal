@@ -100,7 +100,7 @@ export interface paths {
                                 mustChangePassword: boolean;
                                 passwordExpired: boolean;
                                 roles: string[];
-                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                                 kiosk: boolean;
                                 service: boolean;
                             };
@@ -254,7 +254,7 @@ export interface paths {
                                 mustChangePassword: boolean;
                                 passwordExpired: boolean;
                                 roles: string[];
-                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                                 kiosk: boolean;
                                 service: boolean;
                             };
@@ -328,7 +328,7 @@ export interface paths {
                                 mustChangePassword: boolean;
                                 passwordExpired: boolean;
                                 roles: string[];
-                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                                 kiosk: boolean;
                                 service: boolean;
                             };
@@ -6434,9 +6434,9 @@ export interface paths {
                                 description: string;
                                 isSystem: boolean;
                                 version: number;
-                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                                lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                                forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                                permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                                lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                                forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                                 service: boolean;
                                 activeUserCount: number;
                                 userCount: number;
@@ -6563,9 +6563,9 @@ export interface paths {
                             description: string;
                             isSystem: boolean;
                             version: number;
-                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                             service: boolean;
                             activeUserCount: number;
                             userCount: number;
@@ -6711,9 +6711,9 @@ export interface paths {
                             description: string;
                             isSystem: boolean;
                             version: number;
-                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                             service: boolean;
                             activeUserCount: number;
                             userCount: number;
@@ -6951,7 +6951,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
-                    code: "ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk";
+                    code: "ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk";
                 };
                 cookie?: never;
             };
@@ -6976,9 +6976,9 @@ export interface paths {
                             description: string;
                             isSystem: boolean;
                             version: number;
-                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
-                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "monitor.kiosk")[];
+                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
+                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "monitor.kiosk")[];
                             service: boolean;
                             activeUserCount: number;
                             userCount: number;
@@ -7440,6 +7440,420 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/shift-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Справочник «Смены SOC»: время, подписи формы, «обязательна каждые сутки», часы и ночные часы */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                formName: string;
+                                formCaption: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                                sortOrder: number;
+                                archived: boolean;
+                                version: number;
+                                hours: number;
+                                nightHours: number;
+                                used: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Новая смена */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        letter: string;
+                        name: string;
+                        formName: string;
+                        formCaption: string;
+                        startsAt: string;
+                        endsAt: string;
+                        required: boolean;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/shift-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Изменить смену или отправить в архив; время используемой смены не меняется (409 SHIFT_IN_USE) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        letter?: string;
+                        name?: string;
+                        formName?: string;
+                        formCaption?: string;
+                        startsAt?: string;
+                        endsAt?: string;
+                        required?: boolean;
+                        archived?: boolean;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                formName: string;
+                                formCaption: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                                sortOrder: number;
+                                archived: boolean;
+                                version: number;
+                                hours: number;
+                                nightHours: number;
+                                used: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/assets/checks": {
@@ -52443,7 +52857,7 @@ export interface paths {
                             deleted: boolean;
                             refs: {
                                 /** @enum {string} */
-                                kind: "evidence" | "decision" | "document_pdf" | "document_file" | "record" | "compare" | "vuln_scan" | "vuln_extension" | "awareness_letter" | "awareness_layout";
+                                kind: "evidence" | "decision" | "document_pdf" | "document_file" | "record" | "compare" | "vuln_scan" | "vuln_extension" | "awareness_letter" | "awareness_layout" | "duty_schedule";
                                 id: string;
                                 label: string;
                             }[];
@@ -64540,6 +64954,5938 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Графики дежурств: серии по периоду (вкладки), у каждой — открытая и действующая версии */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                seriesId: string;
+                                periodStart: string;
+                                periodEnd: string;
+                                label: string;
+                                monthLabel: string;
+                                effective: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                                open: {
+                                    id: string;
+                                    versionNo: number;
+                                    /** @enum {string} */
+                                    status: "draft" | "pending" | "approved" | "superseded";
+                                } | null;
+                                defaultId: string;
+                                /** @enum {string} */
+                                status: "draft" | "pending" | "approved" | "superseded";
+                                versions: {
+                                    id: string;
+                                    versionNo: number;
+                                    /** @enum {string} */
+                                    status: "draft" | "pending" | "approved" | "superseded";
+                                }[];
+                            }[];
+                            today: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** «Создать черновик»: назначения по шаблону (auto), отсутствия; период не пересекается с другими графиками (409 PERIOD_OVERLAP) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        periodStart: string;
+                        periodEnd: string;
+                        steps: (string | null)[];
+                        members: {
+                            /** Format: uuid */
+                            userId: string;
+                            formName: string;
+                            formPosition: string;
+                            phase: number | null;
+                        }[];
+                        absences: {
+                            /** Format: uuid */
+                            userId: string;
+                            dateFrom: string;
+                            dateTo: string;
+                            /** Format: uuid */
+                            kindId: string;
+                            /** @default  */
+                            comment?: string;
+                        }[];
+                        templateId: string | null;
+                        approverTitle: string;
+                        approverName: string;
+                        preparedByName: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** График: дежурные, сетка, отсутствия, календарь, проверки */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Подписи графика (только черновик) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        approverTitle: string;
+                        approverName: string;
+                        preparedByName: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/duty/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Кто на смене сейчас и кто следующий (только утверждённые графики) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            now: string;
+                            hasSchedule: boolean;
+                            schedule: {
+                                id: string;
+                                label: string;
+                            } | null;
+                            current: {
+                                userId: string;
+                                name: string;
+                                shift: {
+                                    id: string;
+                                    name: string;
+                                    letter: string;
+                                };
+                                start: string;
+                                end: string;
+                                startLocal: {
+                                    date: string;
+                                    time: string;
+                                };
+                                endLocal: {
+                                    date: string;
+                                    time: string;
+                                };
+                                scheduleId: string;
+                            }[];
+                            next: {
+                                userId: string;
+                                name: string;
+                                shift: {
+                                    id: string;
+                                    name: string;
+                                    letter: string;
+                                };
+                                start: string;
+                                end: string;
+                                startLocal: {
+                                    date: string;
+                                    time: string;
+                                };
+                                endLocal: {
+                                    date: string;
+                                    time: string;
+                                };
+                                scheduleId: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/my": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Мои дежурства: ближайшие смены и графики, с которыми нужно ознакомиться */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            upcoming: {
+                                userId: string;
+                                name: string;
+                                shift: {
+                                    id: string;
+                                    name: string;
+                                    letter: string;
+                                };
+                                start: string;
+                                end: string;
+                                startLocal: {
+                                    date: string;
+                                    time: string;
+                                };
+                                endLocal: {
+                                    date: string;
+                                    time: string;
+                                };
+                                scheduleId: string;
+                            }[];
+                            pendingAck: {
+                                id: string;
+                                monthLabel: string;
+                                versionNo: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Разница с предыдущей версией: было → стало по ячейкам, добавленные и снятые дежурные */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            previous: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            members: {
+                                added: {
+                                    userId: string;
+                                    name: string;
+                                }[];
+                                removed: {
+                                    userId: string;
+                                    name: string;
+                                }[];
+                            };
+                            cells: {
+                                date: string;
+                                userId: string;
+                                name: string;
+                                before: string | null;
+                                after: string | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Ознакомлен» с действующей версией (только дежурный графика) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/wizard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Мастер нового графика: период по умолчанию, предыдущий график, дежурные, подписи, шаблоны */
+        get: {
+            parameters: {
+                query?: {
+                    periodStart?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            periodStart: string;
+                            periodEnd: string;
+                            previous: {
+                                id: string;
+                                label: string;
+                                monthLabel: string;
+                                templateId: string | null;
+                            } | null;
+                            members: {
+                                userId: string;
+                                formName: string;
+                                formPosition: string;
+                            }[];
+                            signatures: {
+                                approverTitle: string;
+                                approverName: string;
+                                preparedByName: string;
+                            };
+                            defaultPosition: string;
+                            users: {
+                                id: string;
+                                fullName: string;
+                                formName: string;
+                            }[];
+                            templates: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                                system: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/wizard/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Предпросмотр мастера: фазы дежурных (продолжение цикла или порядок строк), первые 8 дней, итог проверок */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        periodStart: string;
+                        periodEnd: string;
+                        steps: (string | null)[];
+                        members: {
+                            /** Format: uuid */
+                            userId: string;
+                            phase: number | null;
+                        }[];
+                        absences: {
+                            /** Format: uuid */
+                            userId: string;
+                            dateFrom: string;
+                            dateTo: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            members: {
+                                userId: string;
+                                phase: number;
+                                /** @enum {string} */
+                                origin: "manual" | "continued" | "order" | "order_mismatch";
+                            }[];
+                            previous: {
+                                id: string;
+                                monthLabel: string;
+                            } | null;
+                            preview: {
+                                dates: string[];
+                                cells: {
+                                    date: string;
+                                    userId: string;
+                                    shiftId: string;
+                                    /** @enum {string} */
+                                    source: "auto" | "manual";
+                                }[];
+                            };
+                            checks: {
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Поставить или снять смену в ячейке (только черновик; 409 SCHEDULE_LOCKED, VERSION_CONFLICT, ABSENCE_DATE). Ячейка становится ручной */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        date: string;
+                        /** Format: uuid */
+                        userId: string;
+                        shiftId: string | null;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Отсутствие с даты по дату: смены на эти даты снимаются */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        dateFrom: string;
+                        dateTo: string;
+                        /** Format: uuid */
+                        kindId: string;
+                        /** @default  */
+                        comment?: string;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            removedShifts: number;
+                            schedule: {
+                                id: string;
+                                seriesId: string;
+                                team: string;
+                                periodStart: string;
+                                periodEnd: string;
+                                label: string;
+                                monthLabel: string;
+                                /** @enum {string} */
+                                status: "draft" | "pending" | "approved" | "superseded";
+                                statusLabel: string;
+                                versionNo: number;
+                                previousId: string | null;
+                                imported: boolean;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    steps: (string | null)[];
+                                } | null;
+                                approverTitle: string;
+                                approverName: string;
+                                preparedByName: string;
+                                comment: string;
+                                submittedAt: string | null;
+                                submittedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                approvedOn: string | null;
+                                approvedMarkedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                scanFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                sourceFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                createdBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                version: number;
+                                members: {
+                                    userId: string;
+                                    fullName: string;
+                                    shortName: string;
+                                    active: boolean;
+                                    sortOrder: number;
+                                    formName: string;
+                                    formPosition: string;
+                                    cyclePhase: number | null;
+                                    acknowledgedAt: string | null;
+                                }[];
+                                cells: {
+                                    date: string;
+                                    userId: string;
+                                    shiftId: string;
+                                    /** @enum {string} */
+                                    source: "auto" | "manual";
+                                }[];
+                                absences: {
+                                    id: string;
+                                    userId: string;
+                                    dateFrom: string;
+                                    dateTo: string;
+                                    kind: {
+                                        id: string;
+                                        value: string;
+                                    };
+                                    comment: string;
+                                }[];
+                                shifts: {
+                                    id: string;
+                                    code: string;
+                                    letter: string;
+                                    name: string;
+                                    startsAt: string;
+                                    endsAt: string;
+                                    required: boolean;
+                                }[];
+                                days: {
+                                    date: string;
+                                    weekday: number;
+                                    working: boolean;
+                                    holiday: boolean;
+                                    title: string | null;
+                                }[];
+                                checks: {
+                                    issues: {
+                                        /** @enum {string} */
+                                        kind: "gap" | "double" | "rest" | "absence_conflict";
+                                        date: string;
+                                        shiftId: string | null;
+                                        userIds: string[];
+                                        hours: number | null;
+                                        blocking: boolean;
+                                        message: string;
+                                    }[];
+                                    coverage: {
+                                        date: string;
+                                        shifts: {
+                                            shiftId: string;
+                                            userIds: string[];
+                                        }[];
+                                    }[];
+                                    totals: {
+                                        userId: string;
+                                        shifts: number;
+                                        hours: number;
+                                        nightHours: number;
+                                    }[];
+                                    blocking: number;
+                                    warnings: number;
+                                    gapDays: number;
+                                    normHours: number;
+                                    lastNightNote: boolean;
+                                };
+                                previous: {
+                                    id: string;
+                                    label: string;
+                                    versionNo: number;
+                                } | null;
+                                newer: {
+                                    id: string;
+                                    versionNo: number;
+                                    status: string;
+                                } | null;
+                                effective: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                                canEdit: boolean;
+                                canManage: boolean;
+                                myAck: {
+                                    at: string | null;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/absences/{absenceId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Снять отсутствие */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    absenceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Дежурные и порядок строк; снятые — вместе со своими сменами и отсутствиями */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        members: {
+                            /** Format: uuid */
+                            userId: string;
+                            formName: string;
+                            formPosition: string;
+                            cyclePhase: number | null;
+                        }[];
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/refill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Перезаполнить по ротации»: apply=false — только счёт изменений; ручные ячейки не трогаются */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        apply: boolean;
+                        version: number;
+                        steps?: (string | null)[] | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            add: number;
+                            change: number;
+                            remove: number;
+                            manualKept: number;
+                            schedule: {
+                                id: string;
+                                seriesId: string;
+                                team: string;
+                                periodStart: string;
+                                periodEnd: string;
+                                label: string;
+                                monthLabel: string;
+                                /** @enum {string} */
+                                status: "draft" | "pending" | "approved" | "superseded";
+                                statusLabel: string;
+                                versionNo: number;
+                                previousId: string | null;
+                                imported: boolean;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    steps: (string | null)[];
+                                } | null;
+                                approverTitle: string;
+                                approverName: string;
+                                preparedByName: string;
+                                comment: string;
+                                submittedAt: string | null;
+                                submittedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                approvedOn: string | null;
+                                approvedMarkedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                scanFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                sourceFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                createdBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                version: number;
+                                members: {
+                                    userId: string;
+                                    fullName: string;
+                                    shortName: string;
+                                    active: boolean;
+                                    sortOrder: number;
+                                    formName: string;
+                                    formPosition: string;
+                                    cyclePhase: number | null;
+                                    acknowledgedAt: string | null;
+                                }[];
+                                cells: {
+                                    date: string;
+                                    userId: string;
+                                    shiftId: string;
+                                    /** @enum {string} */
+                                    source: "auto" | "manual";
+                                }[];
+                                absences: {
+                                    id: string;
+                                    userId: string;
+                                    dateFrom: string;
+                                    dateTo: string;
+                                    kind: {
+                                        id: string;
+                                        value: string;
+                                    };
+                                    comment: string;
+                                }[];
+                                shifts: {
+                                    id: string;
+                                    code: string;
+                                    letter: string;
+                                    name: string;
+                                    startsAt: string;
+                                    endsAt: string;
+                                    required: boolean;
+                                }[];
+                                days: {
+                                    date: string;
+                                    weekday: number;
+                                    working: boolean;
+                                    holiday: boolean;
+                                    title: string | null;
+                                }[];
+                                checks: {
+                                    issues: {
+                                        /** @enum {string} */
+                                        kind: "gap" | "double" | "rest" | "absence_conflict";
+                                        date: string;
+                                        shiftId: string | null;
+                                        userIds: string[];
+                                        hours: number | null;
+                                        blocking: boolean;
+                                        message: string;
+                                    }[];
+                                    coverage: {
+                                        date: string;
+                                        shifts: {
+                                            shiftId: string;
+                                            userIds: string[];
+                                        }[];
+                                    }[];
+                                    totals: {
+                                        userId: string;
+                                        shifts: number;
+                                        hours: number;
+                                        nightHours: number;
+                                    }[];
+                                    blocking: number;
+                                    warnings: number;
+                                    gapDays: number;
+                                    normHours: number;
+                                    lastNightNote: boolean;
+                                };
+                                previous: {
+                                    id: string;
+                                    label: string;
+                                    versionNo: number;
+                                } | null;
+                                newer: {
+                                    id: string;
+                                    versionNo: number;
+                                    status: string;
+                                } | null;
+                                effective: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                                canEdit: boolean;
+                                canManage: boolean;
+                                myAck: {
+                                    at: string | null;
+                                } | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Подобрать замену для пробела: сначала с отдыхом не меньше порога, иначе свободные с пометкой */
+        get: {
+            parameters: {
+                query: {
+                    date: string;
+                    shiftId: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            shift: {
+                                id: string;
+                                name: string;
+                                label: string;
+                            } | null;
+                            minRestHours: number;
+                            items: {
+                                userId: string;
+                                shortName: string;
+                                restHours: number | null;
+                                shortRest: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Удалить черновик (в архив) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Отправить на утверждение»: пробелы покрытия — 409 COVERAGE_GAPS; отдых меньше порога — комментарий обязателен (400 REST_COMMENT_REQUIRED) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @default  */
+                        comment?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Вернуть в черновик» с комментарием */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        comment: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Отметить утверждённым»: дата утверждения, скан подписанного (pdf, png, jpg) по желанию; прежняя утверждённая версия — «Заменён» */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        approvedOn: string;
+                        scanFileId: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            warnings: string[];
+                            schedule: {
+                                id: string;
+                                seriesId: string;
+                                team: string;
+                                periodStart: string;
+                                periodEnd: string;
+                                label: string;
+                                monthLabel: string;
+                                /** @enum {string} */
+                                status: "draft" | "pending" | "approved" | "superseded";
+                                statusLabel: string;
+                                versionNo: number;
+                                previousId: string | null;
+                                imported: boolean;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    steps: (string | null)[];
+                                } | null;
+                                approverTitle: string;
+                                approverName: string;
+                                preparedByName: string;
+                                comment: string;
+                                submittedAt: string | null;
+                                submittedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                approvedOn: string | null;
+                                approvedMarkedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                scanFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                sourceFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                createdBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                version: number;
+                                members: {
+                                    userId: string;
+                                    fullName: string;
+                                    shortName: string;
+                                    active: boolean;
+                                    sortOrder: number;
+                                    formName: string;
+                                    formPosition: string;
+                                    cyclePhase: number | null;
+                                    acknowledgedAt: string | null;
+                                }[];
+                                cells: {
+                                    date: string;
+                                    userId: string;
+                                    shiftId: string;
+                                    /** @enum {string} */
+                                    source: "auto" | "manual";
+                                }[];
+                                absences: {
+                                    id: string;
+                                    userId: string;
+                                    dateFrom: string;
+                                    dateTo: string;
+                                    kind: {
+                                        id: string;
+                                        value: string;
+                                    };
+                                    comment: string;
+                                }[];
+                                shifts: {
+                                    id: string;
+                                    code: string;
+                                    letter: string;
+                                    name: string;
+                                    startsAt: string;
+                                    endsAt: string;
+                                    required: boolean;
+                                }[];
+                                days: {
+                                    date: string;
+                                    weekday: number;
+                                    working: boolean;
+                                    holiday: boolean;
+                                    title: string | null;
+                                }[];
+                                checks: {
+                                    issues: {
+                                        /** @enum {string} */
+                                        kind: "gap" | "double" | "rest" | "absence_conflict";
+                                        date: string;
+                                        shiftId: string | null;
+                                        userIds: string[];
+                                        hours: number | null;
+                                        blocking: boolean;
+                                        message: string;
+                                    }[];
+                                    coverage: {
+                                        date: string;
+                                        shifts: {
+                                            shiftId: string;
+                                            userIds: string[];
+                                        }[];
+                                    }[];
+                                    totals: {
+                                        userId: string;
+                                        shifts: number;
+                                        hours: number;
+                                        nightHours: number;
+                                    }[];
+                                    blocking: number;
+                                    warnings: number;
+                                    gapDays: number;
+                                    normHours: number;
+                                    lastNightNote: boolean;
+                                };
+                                previous: {
+                                    id: string;
+                                    label: string;
+                                    versionNo: number;
+                                } | null;
+                                newer: {
+                                    id: string;
+                                    versionNo: number;
+                                    status: string;
+                                } | null;
+                                effective: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                                canEdit: boolean;
+                                canManage: boolean;
+                                myAck: {
+                                    at: string | null;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Приложить скан к утверждённой версии — один раз */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        fileId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Создать изменение»: черновик версии N+1 из действующей */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            seriesId: string;
+                            team: string;
+                            periodStart: string;
+                            periodEnd: string;
+                            label: string;
+                            monthLabel: string;
+                            /** @enum {string} */
+                            status: "draft" | "pending" | "approved" | "superseded";
+                            statusLabel: string;
+                            versionNo: number;
+                            previousId: string | null;
+                            imported: boolean;
+                            template: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                            } | null;
+                            approverTitle: string;
+                            approverName: string;
+                            preparedByName: string;
+                            comment: string;
+                            submittedAt: string | null;
+                            submittedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            approvedOn: string | null;
+                            approvedMarkedBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            scanFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            sourceFile: {
+                                id: string;
+                                name: string;
+                                mime: string;
+                                size: number;
+                            } | null;
+                            createdBy: {
+                                id: string;
+                                fullName: string;
+                            } | null;
+                            createdAt: string;
+                            updatedAt: string;
+                            version: number;
+                            members: {
+                                userId: string;
+                                fullName: string;
+                                shortName: string;
+                                active: boolean;
+                                sortOrder: number;
+                                formName: string;
+                                formPosition: string;
+                                cyclePhase: number | null;
+                                acknowledgedAt: string | null;
+                            }[];
+                            cells: {
+                                date: string;
+                                userId: string;
+                                shiftId: string;
+                                /** @enum {string} */
+                                source: "auto" | "manual";
+                            }[];
+                            absences: {
+                                id: string;
+                                userId: string;
+                                dateFrom: string;
+                                dateTo: string;
+                                kind: {
+                                    id: string;
+                                    value: string;
+                                };
+                                comment: string;
+                            }[];
+                            shifts: {
+                                id: string;
+                                code: string;
+                                letter: string;
+                                name: string;
+                                startsAt: string;
+                                endsAt: string;
+                                required: boolean;
+                            }[];
+                            days: {
+                                date: string;
+                                weekday: number;
+                                working: boolean;
+                                holiday: boolean;
+                                title: string | null;
+                            }[];
+                            checks: {
+                                issues: {
+                                    /** @enum {string} */
+                                    kind: "gap" | "double" | "rest" | "absence_conflict";
+                                    date: string;
+                                    shiftId: string | null;
+                                    userIds: string[];
+                                    hours: number | null;
+                                    blocking: boolean;
+                                    message: string;
+                                }[];
+                                coverage: {
+                                    date: string;
+                                    shifts: {
+                                        shiftId: string;
+                                        userIds: string[];
+                                    }[];
+                                }[];
+                                totals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[];
+                                blocking: number;
+                                warnings: number;
+                                gapDays: number;
+                                normHours: number;
+                                lastNightNote: boolean;
+                            };
+                            previous: {
+                                id: string;
+                                label: string;
+                                versionNo: number;
+                            } | null;
+                            newer: {
+                                id: string;
+                                versionNo: number;
+                                status: string;
+                            } | null;
+                            effective: {
+                                id: string;
+                                versionNo: number;
+                            } | null;
+                            canEdit: boolean;
+                            canManage: boolean;
+                            myAck: {
+                                at: string | null;
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Настройки раздела: тексты формы и правила */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            form: {
+                                title: string;
+                                approveCaption: string;
+                                approverTitle: string;
+                                colNumber: string;
+                                colName: string;
+                                colPosition: string;
+                                colShift: string;
+                                colDays: string;
+                                preparedCaption: string;
+                                acquaintedCaption: string;
+                                defaultPosition: string;
+                                months: string[];
+                            };
+                            formVersion: number;
+                            rules: {
+                                minRestHours: number;
+                                nightFrom: string;
+                                nightTo: string;
+                                monitor: boolean;
+                            };
+                            rulesVersion: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/settings/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Тексты формы графика */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        form: {
+                            title: string;
+                            approveCaption: string;
+                            approverTitle: string;
+                            colNumber: string;
+                            colName: string;
+                            colPosition: string;
+                            colShift: string;
+                            colDays: string;
+                            preparedCaption: string;
+                            acquaintedCaption: string;
+                            defaultPosition: string;
+                            months: string[];
+                        };
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            form: {
+                                title: string;
+                                approveCaption: string;
+                                approverTitle: string;
+                                colNumber: string;
+                                colName: string;
+                                colPosition: string;
+                                colShift: string;
+                                colDays: string;
+                                preparedCaption: string;
+                                acquaintedCaption: string;
+                                defaultPosition: string;
+                                months: string[];
+                            };
+                            formVersion: number;
+                            rules: {
+                                minRestHours: number;
+                                nightFrom: string;
+                                nightTo: string;
+                                monitor: boolean;
+                            };
+                            rulesVersion: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/settings/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Правила: порог отдыха, ночные часы, полоса на мониторе */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        rules: {
+                            minRestHours: number;
+                            nightFrom: string;
+                            nightTo: string;
+                            monitor: boolean;
+                        };
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            form: {
+                                title: string;
+                                approveCaption: string;
+                                approverTitle: string;
+                                colNumber: string;
+                                colName: string;
+                                colPosition: string;
+                                colShift: string;
+                                colDays: string;
+                                preparedCaption: string;
+                                acquaintedCaption: string;
+                                defaultPosition: string;
+                                months: string[];
+                            };
+                            formVersion: number;
+                            rules: {
+                                minRestHours: number;
+                                nightFrom: string;
+                                nightTo: string;
+                                monitor: boolean;
+                            };
+                            rulesVersion: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Шаблоны ротации */
+        get: {
+            parameters: {
+                query?: {
+                    archived?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                                system: boolean;
+                                archived: boolean;
+                                version: number;
+                                rests: number[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Новый шаблон ротации */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        steps: (string | null)[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Переименовать шаблон или отправить в архив */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        archived?: boolean;
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                name: string;
+                                steps: (string | null)[];
+                                system: boolean;
+                                archived: boolean;
+                                version: number;
+                                rests: number[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/dashboard/kpis": {

@@ -21,12 +21,15 @@ afterEach(() => {
 });
 
 describe('справочники после seed', () => {
-  it('восемь справочников, системные и стартовые значения', () =>
+  it('девять справочников, системные и стартовые значения', () =>
     inTx(async (tx) => {
       const cats = await svc.listCatalogs(tx);
       expect(cats.map((c) => c.code)).toEqual([
         'task_categories', 'task_statuses', 'task_priorities', 'mail_rules', 'systems', 'system_types', 'document_types', 'notify_recipients',
+        'duty_absence_kinds',
       ]);
+      // 1.15.0: виды отсутствия дежурных.
+      expect((await svc.listItems(tx, 'duty_absence_kinds', { includeArchived: false })).map((i) => i.value)).toEqual(['Отпуск', 'Командировка', 'Больничный', 'Другое']);
       const categories = await svc.listItems(tx, 'task_categories', { includeArchived: false });
       expect(categories.map((c) => [c.value, c.isSystem])).toEqual([
         ['Почта', true], ['Реестр', true], ['Документы', true], ['Доказательства', true], ['Осведомлённость', true], ['Контроль по документу', true], ['Проект', false], ['Оперплан', false],

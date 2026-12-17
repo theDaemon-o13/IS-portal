@@ -33,6 +33,7 @@ import { monitorRoutes } from './modules/monitor/routes.js';
 import { evidenceRoutes } from './modules/evidence/routes.js';
 import { fileRoutes } from './modules/files/routes.js';
 import { createAuthService } from './modules/auth/service.js';
+import { dutyRoutes, dutyShiftTypeRoutes } from './modules/duty/routes.js';
 import { calendarRoutes } from './modules/calendar/routes.js';
 import { catalogRoutes } from './modules/catalogs/routes.js';
 import { formTemplateRoutes } from './modules/form-templates/routes.js';
@@ -125,6 +126,7 @@ export async function buildApp(deps: AppDeps) {
     await open.register(userRoutes, { prefix: '/api/v1', db: deps.db, hasher: deps.hasher, kioskAllowedIps: deps.kioskAllowedIps });
     await open.register(roleRoutes, { prefix: '/api/v1', db: deps.db });
     await open.register(presentationRoutes, { prefix: '/api/v1', db: deps.db });
+    await open.register(dutyShiftTypeRoutes, { prefix: '/api/v1', db: deps.db });
   });
   await app.register(assetRoutes, { prefix: '/api/v1', db: deps.db });
   await app.register(portalParamRoutes, { prefix: '/api/v1', db: deps.db });
@@ -144,6 +146,7 @@ export async function buildApp(deps: AppDeps) {
   await app.register(awarenessRoutes, { prefix: '/api/v1', db: deps.db });
   await app.register(letterRoutes, { prefix: '/api/v1', db: deps.db, portalUrl: deps.portalUrl, store: deps.files });
   await app.register(trashRoutes, { prefix: '/api/v1', db: deps.db });
+  await app.register(dutyRoutes, { prefix: '/api/v1', db: deps.db });
   // Дашборд и мониторинг делят кэш: KPI считаются раз в минуту для обоих.
   const cache = createCache(CACHE_TTL_MS, deps.now);
   await app.register(dashboardRoutes, { prefix: '/api/v1', db: deps.db, cache });
