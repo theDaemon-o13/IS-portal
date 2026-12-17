@@ -198,6 +198,13 @@ describe('Дежурство SOC', () => {
     await ui.waitFor(`${status}.textContent.includes('На утверждении')`, 'на утверждении');
     assert.equal(await ui.evaluate(`document.querySelectorAll('td.dg-half[tabindex]').length > 0 && !document.querySelector('.duty-grid.editable')`), true, 'правка закрыта');
 
+    // На утверждении форма выгружается для подписи.
+    for (const [kind, name] of [['form', 'График_SOC_2027-01_v1.xlsx'], ['analysis', 'Смены_SOC_2027-01_v1.xlsx']]) {
+      const href = await ui.evaluate(`document.querySelector('[data-testid=export-${kind}]').getAttribute('href')`);
+      const res = await ui.evaluate(`fetch(${JSON.stringify(href)}).then((r) => ({ status: r.status, cd: decodeURIComponent(r.headers.get('content-disposition') ?? '') }))`);
+      assert.equal(res.status, 200, `выгрузка ${kind}`);
+      assert.ok(res.cd.includes(name), `${kind}: ${res.cd}`);
+    }
     await ui.click($.button('Отметить утверждённым', status), 'отметить утверждённым');
     await ui.setFiles('.modal input[type=file]', [tempFile('скан-графика.pdf', tinyPdf('Duty scan e2e'))]);
     await ui.waitFor(`document.querySelector('.modal')?.textContent.includes('скан-графика.pdf')`, 'скан загружен');

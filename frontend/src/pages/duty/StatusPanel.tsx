@@ -73,6 +73,10 @@ export function StatusPanel({ s, today, onApplied, onOpen, onConflict }: {
       {s.status === 'superseded' && s.effective && s.effective.id !== s.id && !s.newer && <p className="note">Действует версия {s.effective.versionNo}. <button className="btn ghost sm" type="button" onClick={() => onOpen(s.effective?.id ?? '')}>Открыть</button></p>}
 
       <div className="ds-files">
+        <span className="ds-export">
+          <a className="btn sm" href={dutyApi.formUrl(s.id)} download data-testid="export-form">Выгрузить по форме</a>
+          <a className="btn ghost sm" href={dutyApi.analysisUrl(s.id)} download data-testid="export-analysis">Для анализа</a>
+        </span>
         {s.scanFile && <FileRow label="Скан подписанного" f={s.scanFile} />}
         {s.sourceFile && <FileRow label="Файл формы" f={s.sourceFile} />}
         {s.status === 'approved' && !s.scanFile && <span className="hint">Скан подписанного графика не приложен.</span>}

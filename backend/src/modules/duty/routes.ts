@@ -9,6 +9,7 @@ import { dutyFormSchema, dutyRulesSchema } from '../../lib/duty-settings.js';
 import { ErrorResponse } from '../../plugins/errors.js';
 import { requireAllPerms, requirePerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
+import * as exp from './export.service.js';
 import * as imp from './import.service.js';
 import { dutyNow, mySchedule } from './now.js';
 import * as svc from './service.js';
@@ -153,6 +154,27 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }> = a
       },
     },
   }, async (request) => wf.diff(db, request.params.id));
+
+  for (const kind of ['form', 'analysis'] as const) {
+    app.get(`/duty/schedules/:id/export/${kind}.xlsx`, {
+      preHandler: view,
+      schema: {
+        tags, params: IdParams,
+        summary: kind === 'form'
+          ? 'Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; в журнал'
+          : 'Выгрузка для анализа (.xlsx): одна строка — одна смена; в журнал',
+      },
+    }, async (request, reply) => {
+      const { fileName, buffer } = kind === 'form'
+        ? await exp.exportForm(db, actor(request), request.params.id)
+        : await exp.exportAnalysis(db, actor(request), request.params.id);
+      return reply
+        .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        .header('Content-Disposition', `attachment; filename="duty-${kind}.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)
+        .header('Cache-Control', 'no-store')
+        .send(buffer);
+    });
+  }
 
   app.post('/duty/schedules/:id/ack', {
     preHandler: view,

@@ -4,10 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { diskFileStore } from '../../lib/file-store.js';
+import { DEFAULT_DUTY_FORM } from '../../lib/duty-settings.js';
 import { todayIso } from '../../lib/today.js';
 import { actorFor, expectCode, inTx, lastAudit, makeUser, type Tx } from '../../test/db.js';
 import { buildDutyForm, DEFAULT_FIXTURE } from '../../test/duty-form-fixture.js';
 import { fileRefs, uploadFile } from '../files/service.js';
+import * as exp from './export.service.js';
+import { parseDutyForm } from './form-parse.js';
 import * as imp from './import.service.js';
 import * as svc from './service.js';
 
@@ -54,6 +57,14 @@ describe('Дежурство SOC: импорт утверждённой форм
       expect((await fileRefs(tx, c.file.id)).map((r) => r.kind)).toContain('duty_schedule');
       const row = await tx.dutySchedule.findUniqueOrThrow({ where: { id: s.id } });
       expect(row.sourceFileId).toBe(c.file.id);
+
+      // Выгрузка по форме: имя файла, те же смены; запись в журнал.
+      const out = await exp.exportForm(tx, c.actor, s.id);
+      expect(out.fileName).toBe('График_SOC_2026-12_v1.xlsx');
+      const back = await parseDutyForm(out.buffer, DEFAULT_DUTY_FORM);
+      expect(back.rows.map((r) => [r.formName, r.nights, r.days])).toEqual(DEFAULT_FIXTURE.people.map((x) => [x.name, x.nights, x.days]));
+      expect(await lastAudit(tx)).toMatchObject({ action: 'duty.schedule.exported', entityId: s.id });
+      expect((await exp.exportAnalysis(tx, c.actor, s.id)).fileName).toBe('Смены_SOC_2026-12_v1.xlsx');
 
       // Январь: мастер продолжает цикл декабря, на стыке ни пробелов, ни короткого отдыха.
       const pv = await svc.wizardPreview(tx, { periodStart: '2027-01-01', periodEnd: '2027-01-31', steps: STEPS, absences: [], members: c.people.map((x) => ({ userId: x.id, phase: null })) });

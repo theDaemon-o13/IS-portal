@@ -1,0 +1,486 @@
+{
+ "name": "График",
+ "merges": [
+  "B10:B11",
+  "B12:B13",
+  "B14:B15",
+  "B16:B17",
+  "B18:B19",
+  "B8:Q9",
+  "C10:D11",
+  "C12:D13",
+  "C14:D15",
+  "C16:D17",
+  "C18:D19",
+  "C21:G21",
+  "E10:E11",
+  "E12:E13",
+  "E14:E15",
+  "E16:E17",
+  "E18:E19",
+  "F10:F11",
+  "G10:Q10",
+  "N2:R2",
+  "N3:R3",
+  "N4:R4",
+  "N5:R5",
+  "N6:R6"
+ ],
+ "widths": [
+  3.66,
+  5.11,
+  17.44,
+  7.44,
+  14,
+  16.55,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22,
+  7.22
+ ],
+ "heights": {
+  "12": 20.4,
+  "13": 15,
+  "14": 20.4,
+  "15": 15,
+  "16": 20.4,
+  "17": 15,
+  "18": 20.4,
+  "19": 15
+ },
+ "pageSetup": {
+  "paperSize": 9,
+  "orientation": "landscape",
+  "fitToPage": true,
+  "fitToWidth": 1,
+  "fitToHeight": 0,
+  "printArea": "A1:R31"
+ },
+ "cells": {
+  "N2": {
+   "v": "\"Тасдиқ мекунам\"",
+   "font": "Palatino Linotype 11 b",
+   "align": "center wrap"
+  },
+  "N3": {
+   "v": "Раиси Раёсати ҶСП \"Намуна\"",
+   "font": "Palatino Linotype 11",
+   "align": "center wrap"
+  },
+  "N4": {
+   "v": "Образцов В.________________",
+   "font": "Palatino Linotype 11",
+   "align": "center wrap"
+  },
+  "N5": {
+   "v": "",
+   "font": "Palatino Linotype 11",
+   "align": "center wrap"
+  },
+  "N6": {
+   "v": "\"_____\"   ______________. 2026с",
+   "font": "Palatino Linotype 11",
+   "align": "center wrap"
+  },
+  "B8": {
+   "v": "ҶАДВАЛИ НАВБАТДОРИИ МАЪМУРИ БЕХАТАРИИ ИТТИЛООТИ ҶСП \"НАМУНА\" - декабр соли 2026.",
+   "font": "Palatino Linotype 10 b",
+   "align": "center wrap"
+  },
+  "B10": {
+   "v": "№",
+   "font": "Palatino Linotype 10 b",
+   "align": "center wrap"
+  },
+  "C10": {
+   "v": "Ном ва насаб",
+   "font": "Palatino Linotype 10 b",
+   "align": "center wrap"
+  },
+  "E10": {
+   "v": "Вазифа",
+   "font": "Palatino Linotype 10 b",
+   "align": "center wrap"
+  },
+  "F10": {
+   "v": "Вақти шабонарӯз",
+   "font": "Palatino Linotype 10 b",
+   "align": "center wrap"
+  },
+  "G10": {
+   "v": "РӮЗҲОИ МОҲ",
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "G11": {
+   "v": 21,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "H11": {
+   "v": 22,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "I11": {
+   "v": 23,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "J11": {
+   "v": 24,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "K11": {
+   "v": 25,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "L11": {
+   "v": 26,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "M11": {
+   "v": 27,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "N11": {
+   "v": 28,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "O11": {
+   "v": 29,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "P11": {
+   "v": 30,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "Q11": {
+   "v": 31,
+   "font": "Palatino Linotype 10 b",
+   "align": "center"
+  },
+  "B12": {
+   "v": 1,
+   "font": "Palatino Linotype 11",
+   "align": "center"
+  },
+  "C12": {
+   "v": "Тестов А",
+   "font": "Palatino Linotype 11 b",
+   "align": "left"
+  },
+  "E12": {
+   "v": "Мутахассиси навбатдор",
+   "font": "Palatino Linotype 9",
+   "align": "center wrap"
+  },
+  "F12": {
+   "v": "Шаб (22:00-10:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "G12": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "K12": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "O12": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "F13": {
+   "v": "Рӯз (10:00-22:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "H13": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "L13": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "P13": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "B14": {
+   "v": 2,
+   "font": "Palatino Linotype 11",
+   "align": "center"
+  },
+  "C14": {
+   "v": "Примеров Б",
+   "font": "Palatino Linotype 11 b",
+   "align": "left"
+  },
+  "E14": {
+   "v": "Мутахассиси навбатдор",
+   "font": "Palatino Linotype 9",
+   "align": "center wrap"
+  },
+  "F14": {
+   "v": "Шаб (22:00-10:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "J14": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "N14": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "F15": {
+   "v": "Рӯз (10:00-22:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "G15": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "K15": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "O15": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "B16": {
+   "v": 3,
+   "font": "Palatino Linotype 11",
+   "align": "center"
+  },
+  "C16": {
+   "v": "Образцов В",
+   "font": "Palatino Linotype 11 b",
+   "align": "left"
+  },
+  "E16": {
+   "v": "Мутахассиси навбатдор",
+   "font": "Palatino Linotype 9",
+   "align": "center wrap"
+  },
+  "F16": {
+   "v": "Шаб (22:00-10:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "I16": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "M16": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "Q16": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "F17": {
+   "v": "Рӯз (10:00-22:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "J17": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "N17": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "B18": {
+   "v": 4,
+   "font": "Palatino Linotype 11",
+   "align": "center"
+  },
+  "C18": {
+   "v": "Пробный Г",
+   "font": "Palatino Linotype 11 b",
+   "align": "left"
+  },
+  "E18": {
+   "v": "Мутахассиси навбатдор",
+   "font": "Palatino Linotype 9",
+   "align": "center wrap"
+  },
+  "F18": {
+   "v": "Шаб (22:00-10:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "H18": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "L18": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "P18": {
+   "v": "8сШаб\n4сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "diagonal": {
+    "style": "thin",
+    "up": false,
+    "down": true
+   },
+   "align": "center wrap"
+  },
+  "F19": {
+   "v": "Рӯз (10:00-22:00)",
+   "font": "Palatino Linotype 10",
+   "align": "center"
+  },
+  "I19": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "M19": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "Q19": {
+   "v": "12сРӯз",
+   "font": "Palatino Linotype 6 b",
+   "align": "center"
+  },
+  "C21": {
+   "v": "ТАЙЁР КАРД:  Пробный Г. ______________",
+   "font": "Palatino Linotype 11 b",
+   "align": "left"
+  },
+  "C23": {
+   "v": "Бо ҷадвали навбатдорӣ шинос шудам:",
+   "font": "Palatino Linotype 11 b",
+   "align": "left"
+  },
+  "C25": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "D25": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "C27": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "D27": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "C29": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "D29": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "C31": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  },
+  "D31": {
+   "v": "______________________",
+   "font": "Palatino Linotype 11"
+  }
+ }
+}
