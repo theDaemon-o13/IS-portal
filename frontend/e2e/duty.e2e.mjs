@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { $, launchBrowser } from './browser.mjs';
+import { tempFile, tinyPdf } from './files.mjs';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
 const LOGIN = process.env.E2E_LOGIN;
@@ -36,6 +37,37 @@ async function api(method, path, body) {
 }
 
 const issues = `document.querySelector('section[aria-label="Что исправить"]')`;
+const status = `document.querySelector('.duty-status')`;
+
+/** Войти через форму; при первом входе — смена временного пароля. Возвращает действующий пароль. */
+async function loginAs(login, password) {
+  await call('POST', '/api/v1/auth/logout');
+  await ui.goto(`/login?n=${++navSeq}`);
+  await ui.type(`document.querySelector('input[name=username]')`, login);
+  await ui.type(`document.querySelector('input[name=password]')`, password);
+  await ui.click(`document.querySelector('form button[type=submit]')`);
+  await ui.waitFor(`location.pathname !== '/login'`, `вход ${login}`);
+  if (await ui.evaluate(`location.pathname === '/change-password'`)) {
+    const next = `Деж-${RUN.slice(3)}-Zq9!`;
+    await ui.type(`document.querySelector('input[autocomplete=current-password]')`, password);
+    await ui.type(`document.querySelectorAll('input[autocomplete=new-password]')[0]`, next);
+    await ui.type(`document.querySelectorAll('input[autocomplete=new-password]')[1]`, next);
+    await ui.click($.button('Сменить пароль'));
+    await ui.waitFor(`location.pathname !== '/change-password'`, `смена пароля ${login}`);
+    return next;
+  }
+  return password;
+}
+
+/** Закрыть пробел из «Что исправить» кандидатом, кроме дежурного skip (короткое имя). */
+async function replaceFirstGap(skip) {
+  await ui.click($.button('Подобрать замену', issues), 'подобрать замену');
+  await ui.waitFor(`document.querySelectorAll('.duty-cand li').length > 0`, 'кандидаты');
+  const mark = ui.mark();
+  const li = `[...document.querySelectorAll('.duty-cand li')].find((x) => !x.querySelector('b').textContent.startsWith(${JSON.stringify(skip ?? '—')}))`;
+  await ui.click($.button('Поставить', li), 'поставить');
+  await ui.request(mark, 'PUT', `/api/v1/duty/schedules/${scheduleId}/cells`);
+}
 const cellSel = (r, cls) => `document.querySelector('td.dg-half${cls}[data-r="${r}"]')`;
 
 before(async () => {
@@ -56,7 +88,7 @@ before(async () => {
   }
   for (const [fullName] of PEOPLE) {
     const r = await api('POST', '/api/v1/users', { login: `${RUN}.${users.length + 1}`, fullName, position: 'Тестовая должность', roleIds: [staff.id] });
-    users.push({ id: r.user.id, fullName });
+    users.push({ id: r.user.id, fullName, login: r.user.login, password: r.temporaryPassword });
   }
 });
 
@@ -159,7 +191,75 @@ describe('Дежурство SOC', () => {
     await ui.waitFor(`!${issues}.textContent.includes('Две и больше смены')`, 'двойная снята');
   });
 
+  it('статусы: отправить → утвердить со сканом → «Создать изменение» → версия 2 заменяет 1, «Что изменилось»', async () => {
+    await ui.click($.button('Отправить на утверждение', status), 'отправить');
+    await ui.type(`document.querySelector('[aria-label="Комментарий к отправке"]')`, 'Проверено, пробелов нет');
+    await ui.click($.button('Отправить', `document.querySelector('.modal')`), 'отправить в окне');
+    await ui.waitFor(`${status}.textContent.includes('На утверждении')`, 'на утверждении');
+    assert.equal(await ui.evaluate(`document.querySelectorAll('td.dg-half[tabindex]').length > 0 && !document.querySelector('.duty-grid.editable')`), true, 'правка закрыта');
+
+    await ui.click($.button('Отметить утверждённым', status), 'отметить утверждённым');
+    await ui.setFiles('.modal input[type=file]', [tempFile('скан-графика.pdf', tinyPdf('Duty scan e2e'))]);
+    await ui.waitFor(`document.querySelector('.modal')?.textContent.includes('скан-графика.pdf')`, 'скан загружен');
+    await ui.click($.button('Утвердить', `document.querySelector('.modal')`), 'утвердить');
+    await ui.waitFor(`${status}.textContent.includes('Утверждён') && ${status}.textContent.includes('Скан подписанного')`, 'утверждён со сканом');
+    await ui.waitFor(`${status}.textContent.includes('Ознакомление: 0 из 4')`, 'ознакомление ждём');
+
+    await ui.click($.button('Создать изменение', status), 'создать изменение');
+    const mark = ui.mark();
+    await ui.click($.button('Создать черновик', `document.querySelector('.modal')`), 'создать черновик версии 2');
+    const req = await ui.request(mark, 'POST', '/revise');
+    const v2 = await ui.response(req);
+    const v1 = scheduleId;
+    scheduleId = v2.id;
+    await ui.waitFor(`${status}.textContent.includes('Черновик') && ${status}.textContent.includes('Версия 2')`, 'черновик версии 2');
+    // Отпуск у первого дежурного в дату его последней ночи: смена снимается, пробел закрывает другой дежурный.
+    const night = `[...document.querySelectorAll('td.dg-half.on.n[data-r="0"]')].pop()`;
+    const date = await ui.evaluate(`${night}.dataset.testid.slice(5, 15)`);
+    await ui.click($.button('Добавить отсутствие'), 'добавить отсутствие');
+    for (const label of ['С даты', 'По дату']) {
+      await ui.evaluate(`(() => { const el = document.querySelector('.modal [aria-label="${label}"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(date)});
+        el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    }
+    const m2 = ui.mark();
+    await ui.click($.button('Отметить', `document.querySelector('.modal')`), 'отметить отсутствие');
+    await ui.request(m2, 'POST', `/api/v1/duty/schedules/${scheduleId}/absences`);
+    await ui.waitFor(`document.querySelector('td.dg-half.abs[data-r="0"]') && ${issues}.textContent.includes('Нет смены «Ночь»')`, 'отпуск снял ночь');
+    await replaceFirstGap();
+    await ui.waitFor(`!${issues}.textContent.includes('Нет смены')`, 'пробел закрыт в версии 2');
+    await ui.click($.button('Отправить на утверждение', status), 'отправить версию 2');
+    await ui.type(`document.querySelector('[aria-label="Комментарий к отправке"]')`, 'Замена по просьбе');
+    await ui.click($.button('Отправить', `document.querySelector('.modal')`), 'отправить версию 2 в окне');
+    await ui.waitFor(`${status}.textContent.includes('На утверждении')`, 'версия 2 на утверждении');
+    await ui.click($.button('Отметить утверждённым', status), 'утвердить версию 2');
+    await ui.click($.button('Утвердить', `document.querySelector('.modal')`), 'утвердить без скана');
+    await ui.waitFor(`${status}.textContent.includes('Утверждён') && ${status}.textContent.includes('Скан подписанного графика не приложен')`, 'версия 2 утверждена без скана');
+    await ui.click($.button('Что изменилось', status), 'что изменилось');
+    await ui.waitFor(`document.querySelector('[data-testid=duty-diff]')?.textContent.includes('Отсутствие')`, 'разница версий: ночь → отсутствие');
+    const old = await api('GET', `/api/v1/duty/schedules/${v1}`);
+    assert.equal(old.status, 'superseded');
+  });
+
+  it('ознакомление: дежурный видит плашку и «Мои дежурства», «Ознакомлен» убирает плашку', async () => {
+    const u = users[0];
+    u.password = await loginAs(u.login, u.password);
+    await ui.goto(`/duty?n=${++navSeq}`);
+    // Открыт декабрь (сегодняшний месяц), а плашки — вверху раздела на любой вкладке: и декабрь (импортирован), и январь.
+    const jan = `[...document.querySelectorAll('.duty-ack')].find((x) => x.textContent.includes('Ознакомьтесь с графиком на январь 2027 (версия 2)'))`;
+    await ui.waitFor(`!!${jan} && [...document.querySelectorAll('.duty-ack')].some((x) => x.textContent.includes('на декабрь 2026'))`, 'плашки ознакомления');
+    await ui.waitFor(`!!document.querySelector('section[aria-label="Мои дежурства"] li')`, 'мои дежурства');
+    assert.equal(await ui.evaluate(`!!document.querySelector('.duty-status .ds-actions')`), false, 'у дежурного нет действий графика');
+    await ui.click($.button('Ознакомлен', jan), 'ознакомлен с январём');
+    await ui.waitFor(`!${jan} && document.querySelectorAll('.duty-ack').length === 1`, 'плашка января ушла');
+    await ui.goto(`/duty?s=${scheduleId}&n=${++navSeq}`);
+    await ui.waitFor(`document.querySelector('.ds-acks')?.textContent.includes('Ознакомление: 1 из 4')`, 'отметка в списке');
+    await loginAs(LOGIN, PASSWORD);
+  });
+
   it('«По дням»: на каждый день ночь и день с дежурным', async () => {
+    await ui.goto(`/duty?s=${scheduleId}&n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('.duty-grid')`, 'график');
     await ui.click(`[...document.querySelectorAll('.seg button')].find((b) => b.textContent === 'По дням')`, 'по дням');
     await ui.waitFor(`document.querySelectorAll('.duty-days li').length > 0`, 'вид по дням');
     assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.duty-days .dd-shift.bad')].map((x) => x.closest('li').querySelector('.dd-date').textContent + ': ' + x.textContent)`), []);

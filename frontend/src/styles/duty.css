@@ -129,3 +129,17 @@
 .di-body{display:grid;gap:10px;min-width:0}
 .di-rows td{vertical-align:middle}
 .di-rows .inp{min-width:220px}
+
+/* Статус, версии, ознакомление. */
+.duty-status{display:grid;gap:8px}
+.duty-status p{margin:0}
+.ds-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ds-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.ds-actions{flex-wrap:wrap}
+.ds-files{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px}
+.ds-file .btn{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-prev{display:inline-flex;gap:4px}
+.ds-diff h3,.ds-acks h3{margin:4px 0 6px;font-size:13px;color:var(--muted)}
+.ds-acks ul{list-style:none;margin:0;padding:0;display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px}
+.ds-acks li{color:var(--amber-text)}
+.ds-acks li.ok{color:var(--green-text)}

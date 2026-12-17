@@ -27,7 +27,7 @@ export function DutyPage() {
   const my = useQuery({ queryKey: dkeys.my, queryFn: dutyApi.my });
   const picked = params.get('s');
   const fallback = series.data ? defaultSeries(series.data.items, series.data.today)?.defaultId : undefined;
-  const id = picked ?? fallback;
+  const id = picked || fallback;
   const [view, setView] = useState<'grid' | 'days'>(narrow() ? 'days' : 'grid');
   const [importing, setImporting] = useState(false);
 
@@ -45,6 +45,7 @@ export function DutyPage() {
           </div>
         )}
       </div>
+      <AckBanners items={my.data?.pendingAck ?? []} />
       <MyDuties data={my.data} />
       {series.isError && <p className="form-error">{series.error.message}</p>}
       {series.data && (
@@ -66,7 +67,28 @@ export function DutyPage() {
         </section>
       )}
       {importing && series.data && <ImportDialog today={series.data.today} onClose={() => setImporting(false)} onDone={(s) => { setImporting(false); setParams({ s: s.id }); }} />}
-      {id && <ScheduleView key={id} id={id} view={view} setView={setView} onOpen={(sid) => setParams({ s: sid })} />}
+      {id && series.data && <ScheduleView key={id} id={id} today={series.data.today} view={view} setView={setView} onOpen={(sid) => setParams(sid ? { s: sid } : {})} />}
+    </>
+  );
+}
+
+/** «Ознакомьтесь с графиком на <месяц>» — по каждому действующему графику, где вы дежурный и ещё не отметились. */
+function AckBanners({ items }: { items: { id: string; monthLabel: string; versionNo: number }[] }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const ack = useMutation({
+    mutationFn: (id: string) => dutyApi.ack(id),
+    onSuccess: async (s) => { await qc.invalidateQueries({ queryKey: dkeys.all }); toast(`Отмечено: вы ознакомлены с графиком на ${s.monthLabel.toLowerCase()}`); },
+    onError: (e: Error) => toast(e.message),
+  });
+  return (
+    <>
+      {items.map((x) => (
+        <div key={x.id} className="note duty-ack" role="status">
+          <span>Ознакомьтесь с графиком на {x.monthLabel.toLowerCase()}{x.versionNo > 1 ? ` (версия ${x.versionNo})` : ''}.</span>
+          <button className="btn primary sm" type="button" disabled={ack.isPending} onClick={() => ack.mutate(x.id)}>Ознакомлен</button>
+        </div>
+      ))}
     </>
   );
 }
@@ -88,7 +110,7 @@ function MyDuties({ data }: { data: Awaited<ReturnType<typeof dutyApi.my>> | und
   );
 }
 
-function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' | 'days'; setView: (v: 'grid' | 'days') => void; onOpen: (id: string) => void }) {
+function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today: string; view: 'grid' | 'days'; setView: (v: 'grid' | 'days') => void; onOpen: (id: string) => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: dkeys.schedule(id), queryFn: () => dutyApi.schedule(id) });
@@ -110,7 +132,6 @@ function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' 
     onSuccess: apply,
     onError,
   });
-  const ack = useMutation({ mutationFn: () => dutyApi.ack(id), onSuccess: (s) => { apply(s); void qc.invalidateQueries({ queryKey: dkeys.my }); toast('Отмечено: вы ознакомлены с графиком'); }, onError });
   const removeAbsence = useMutation({
     mutationFn: (absenceId: string) => dutyApi.removeAbsence(id, absenceId, q.data?.version ?? 0),
     onSuccess: (s) => { apply(s); toast('Отсутствие снято'); },
@@ -127,12 +148,6 @@ function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' 
 
   return (
     <>
-      {s.myAck && !s.myAck.at && (
-        <div className="note duty-ack" role="status">
-          <span>Ознакомьтесь с графиком на {s.monthLabel.toLowerCase()}{s.versionNo > 1 ? ` (версия ${s.versionNo})` : ''}.</span>
-          <button className="btn primary sm" type="button" disabled={ack.isPending} onClick={() => ack.mutate()}>Ознакомлен</button>
-        </div>
-      )}
       {conflict && (
         <div className="note duty-conflict" role="alert">
           <span>График уже изменил другой пользователь.</span>
@@ -158,7 +173,7 @@ function ScheduleView({ id, view, setView, onOpen }: { id: string; view: 'grid' 
         </div>
       </div>
 
-      <StatusPanel s={s} onApplied={apply} onOpen={onOpen} onConflict={() => setConflict(true)} />
+      <StatusPanel s={s} today={today} onApplied={apply} onOpen={onOpen} onConflict={() => setConflict(true)} />
 
       <section className="panel duty-sheet" aria-label="График">
         <div className="panel-h duty-sheet-h">
