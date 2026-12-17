@@ -161,7 +161,7 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }> = a
       schema: {
         tags, params: IdParams,
         summary: kind === 'form'
-          ? 'Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; в журнал'
+          ? 'Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; черновик и версию на утверждении — только duty.manage (403); в журнал'
           : 'Выгрузка для анализа (.xlsx): одна строка — одна смена; в журнал',
       },
     }, async (request, reply) => {

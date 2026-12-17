@@ -284,6 +284,12 @@ describe('Дежурство SOC по HTTP: права', () => {
       expect((await app.inject({ method: 'PUT', url: `/api/v1/duty/schedules/${d.id}/cells`, headers: S, payload: cell })).statusCode).toBe(403);
       expect((await app.inject({ method: 'POST', url: `/api/v1/duty/schedules/${d.id}/submit`, headers: S, payload: { version: d.version } })).statusCode).toBe(403);
       expect((await app.inject({ url: '/api/v1/duty/wizard', headers: S })).statusCode).toBe(403);
+      // Черновик выгружает только ведущий график; xlsx отдаётся вложением с именем по шаблону.
+      expect((await app.inject({ url: `/api/v1/duty/schedules/${d.id}/export/form.xlsx`, headers: S })).statusCode).toBe(403);
+      const xl = await app.inject({ url: `/api/v1/duty/schedules/${d.id}/export/form.xlsx`, headers: H });
+      expect(xl.statusCode).toBe(200);
+      expect(xl.headers['content-type']).toContain('spreadsheetml');
+      expect(decodeURIComponent(String(xl.headers['content-disposition']))).toContain('График_SOC_2027-03_v1.xlsx');
       expect((await app.inject({ url: '/api/v1/duty/schedules', headers: R })).statusCode).toBe(403);
       const svcRes = await app.inject({ url: '/api/v1/duty/schedules', headers: P });
       expect(svcRes.statusCode).toBe(403);

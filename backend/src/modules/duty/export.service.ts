@@ -3,7 +3,7 @@
 import { withTx, type Db } from '../../lib/db.js';
 import { readDutyForm, readDutyRules } from '../../lib/duty-settings.js';
 import { parseHm, timeColumnToMinutes } from '../../lib/duty-time.js';
-import { badRequest } from '../../lib/errors.js';
+import { badRequest, forbidden } from '../../lib/errors.js';
 import { auditSettings } from '../settings/common.js';
 import { analysisFileName, buildAnalysisWorkbook, buildFormWorkbook, formFileName, type FormShift } from './form-export.js';
 import { periodDates } from './model.js';
@@ -11,12 +11,19 @@ import { loadSchedule, monthLabel, periodLabel, STATUS_LABEL, type DutyActor } f
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
+/** Черновик и версию на утверждении выгружает только ведущий график (спецификация, п. 12); действующую — все с ib.work. */
+async function loadForExport(db: Db, actor: DutyActor, id: string) {
+  const s = await loadSchedule(db, id);
+  if ((s.status === 'draft' || s.status === 'pending') && !actor.perms.has('duty.manage')) throw forbidden();
+  return s;
+}
+
 async function audit(db: Db, actor: DutyActor, id: string, kind: 'form' | 'analysis', summary: string) {
   await withTx(db, (tx) => auditSettings(tx, actor, { action: 'duty.schedule.exported', entity: 'duty_schedule', entityId: id, summary, after: { kind } }));
 }
 
 export async function exportForm(db: Db, actor: DutyActor, id: string) {
-  const s = await loadSchedule(db, id);
+  const s = await loadForExport(db, actor, id);
   const [form, rows] = await Promise.all([readDutyForm(db), db.dutyShiftType.findMany({ orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] })]);
   const shifts = rows.map((r) => ({ ...r, start: timeColumnToMinutes(r.startsAt), end: timeColumnToMinutes(r.endsAt) }));
   const used = new Set(s.assignments.map((a) => a.shiftTypeId));
@@ -42,7 +49,7 @@ export async function exportForm(db: Db, actor: DutyActor, id: string) {
 }
 
 export async function exportAnalysis(db: Db, actor: DutyActor, id: string) {
-  const s = await loadSchedule(db, id);
+  const s = await loadForExport(db, actor, id);
   const [rules, rows] = await Promise.all([readDutyRules(db), db.dutyShiftType.findMany()]);
   const start = iso(s.periodStart);
   const wb = buildAnalysisWorkbook({
