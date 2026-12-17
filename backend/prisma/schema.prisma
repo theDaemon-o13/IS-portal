@@ -52,6 +52,15 @@ model User {
   createdTasks               Task[]                      @relation("TaskCreator")
   ownedTaskChains            TaskChain[]                 @relation("TaskChainOwner")
   createdTaskChains          TaskChain[]                 @relation("TaskChainCreator")
+  dutyTemplates              DutyRotationTemplate[]
+  dutySchedulesCreated       DutySchedule[]              @relation("DutyScheduleCreator")
+  dutySchedulesUpdated       DutySchedule[]              @relation("DutyScheduleUpdater")
+  dutySchedulesSubmitted     DutySchedule[]              @relation("DutyScheduleSubmitter")
+  dutySchedulesApproved      DutySchedule[]              @relation("DutyScheduleApprover")
+  dutyMemberships            DutyScheduleMember[]
+  dutyAssignments            DutyAssignment[]
+  dutyAbsences               DutyAbsence[]
+  dutyAcknowledgements       DutyAcknowledgement[]
   taskComments               TaskComment[]
   taskTransitions            TaskTransition[]            @relation("TransitionActor")
   reviewTasks                Task[]                      @relation("TaskReviewer")
@@ -292,6 +301,7 @@ model CatalogItem {
   documents       Document[]
   evidence        Evidence[]
   vulnNodes       VulnNode[]
+  dutyAbsences    DutyAbsence[]
 
   @@unique([catalogCode, systemKey])
   @@index([catalogCode, sortOrder])
@@ -1043,28 +1053,28 @@ model Task {
 /// Цепочка задач (релиз 1.7.0, ADR-0035): задачи с одной темой («RE: тема»). Собирает человек, портал подсказывает.
 /// Статус цепочки от статусов задач не зависит. Удаление мягкое: задачи отвязываются, сами не меняются.
 model TaskChain {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// «Цепочка #12» в журнале и ссылках.
-  number    Int       @unique @default(autoincrement())
-  title     String
+  number     Int       @unique @default(autoincrement())
+  title      String
   /// Нормализованный ключ заголовка (lib/title-key.ts); не уникален — дубли допустимы.
-  titleKey  String    @map("title_key")
-  ownerId   String?   @map("owner_id") @db.Uuid
+  titleKey   String    @map("title_key")
+  ownerId    String?   @map("owner_id") @db.Uuid
   /// open | closed (CHECK в миграции).
-  status    String    @default("open")
-  dueDate   DateTime? @map("due_date") @db.Date
-  summary   String    @default("")
-  createdBy String    @map("created_by") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
-  version   Int       @default(1)
+  status     String    @default("open")
+  dueDate    DateTime? @map("due_date") @db.Date
+  summary    String    @default("")
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  closedAt   DateTime? @map("closed_at") @db.Timestamptz(3)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+  version    Int       @default(1)
   /// manual | system (1.14.0, ADR-0053; CHECK в миграции). Системную цепочку ведёт портал: одна на источник.
-  kind       String  @default("manual")
+  kind       String    @default("manual")
   /// register | vuln_group — только у системной; уникальность (тип, id) у неудалённых — частичный индекс в SQL.
-  sourceType String? @map("source_type")
-  sourceId   String? @map("source_id") @db.Uuid
+  sourceType String?   @map("source_type")
+  sourceId   String?   @map("source_id") @db.Uuid
 
   owner   User?  @relation("TaskChainOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   creator User   @relation("TaskChainCreator", fields: [createdBy], references: [id], onDelete: Restrict)
@@ -1705,6 +1715,8 @@ model File {
   vulnExtensions   VulnExtension[]
   awarenessLogo    AwarenessLayout[]
   awarenessExports AwarenessLetterExport[]
+  dutyScans        DutySchedule[]          @relation("DutyScheduleScan")
+  dutySources      DutySchedule[]          @relation("DutyScheduleSource")
 
   @@index([uploadedBy, uploadedAt])
   @@map("files")
@@ -2225,4 +2237,164 @@ model AwarenessLetterExport {
 
   @@index([letterId, createdAt])
   @@map("awareness_letter_exports")
+}
+
+/// Смена SOC (1.15.0, ADR-0054): справочник «Смены SOC». Смена относится к дате, в которую заканчивается.
+model DutyShiftType {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String    @unique
+  /// Одна буква в сетке: Н, Д (CHECK в миграции).
+  letter      String
+  name        String
+  /// Название в форме графика: Шаб, Рӯз.
+  formName    String    @map("form_name")
+  startsAt    DateTime  @map("starts_at") @db.Time(0)
+  endsAt      DateTime  @map("ends_at") @db.Time(0)
+  /// Подпись ячейки в форме: «8сШаб\n4сРӯз», «12сРӯз».
+  formCaption String    @map("form_caption")
+  /// Обязательна каждые сутки: без неё — пробел покрытия.
+  required    Boolean   @default(true)
+  sortOrder   Int       @default(0) @map("sort_order")
+  version     Int       @default(1)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assignments DutyAssignment[]
+
+  @@map("duty_shift_types")
+}
+
+/// Шаблон ротации: шаги по столбцам дат — код смены или null (нет смены).
+model DutyRotationTemplate {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  steps      Json
+  systemKey  String?   @unique @map("system_key")
+  version    Int       @default(1)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  creator   User?          @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  schedules DutySchedule[]
+
+  @@map("duty_rotation_templates")
+}
+
+/// Версия графика дежурств. Серия (series_id) — все версии одного графика; действующая — последняя утверждённая.
+/// Статусы draft | pending | approved | superseded (CHECK). Утверждённая и заменённая не меняются (триггер).
+model DutySchedule {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seriesId         String    @map("series_id") @db.Uuid
+  team             String    @default("soc")
+  periodStart      DateTime  @map("period_start") @db.Date
+  periodEnd        DateTime  @map("period_end") @db.Date
+  status           String    @default("draft")
+  versionNo        Int       @default(1) @map("version_no")
+  previousId       String?   @map("previous_id") @db.Uuid
+  imported         Boolean   @default(false)
+  templateId       String?   @map("template_id") @db.Uuid
+  approverTitle    String    @default("") @map("approver_title")
+  approverName     String    @default("") @map("approver_name")
+  preparedByName   String    @default("") @map("prepared_by_name")
+  submittedAt      DateTime? @map("submitted_at") @db.Timestamptz(3)
+  submittedBy      String?   @map("submitted_by") @db.Uuid
+  approvedOn       DateTime? @map("approved_on") @db.Date
+  approvedMarkedBy String?   @map("approved_marked_by") @db.Uuid
+  scanFileId       String?   @map("scan_file_id") @db.Uuid
+  sourceFileId     String?   @map("source_file_id") @db.Uuid
+  comment          String    @default("")
+  createdBy        String?   @map("created_by") @db.Uuid
+  updatedBy        String?   @map("updated_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int       @default(1)
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  previous         DutySchedule?         @relation("DutyScheduleRevision", fields: [previousId], references: [id], onDelete: Restrict)
+  revisions        DutySchedule[]        @relation("DutyScheduleRevision")
+  template         DutyRotationTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  submitter        User?                 @relation("DutyScheduleSubmitter", fields: [submittedBy], references: [id], onDelete: Restrict)
+  approvedMarker   User?                 @relation("DutyScheduleApprover", fields: [approvedMarkedBy], references: [id], onDelete: Restrict)
+  creator          User?                 @relation("DutyScheduleCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater          User?                 @relation("DutyScheduleUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
+  scanFile         File?                 @relation("DutyScheduleScan", fields: [scanFileId], references: [id], onDelete: Restrict)
+  sourceFile       File?                 @relation("DutyScheduleSource", fields: [sourceFileId], references: [id], onDelete: Restrict)
+  members          DutyScheduleMember[]
+  assignments      DutyAssignment[]
+  absences         DutyAbsence[]
+  acknowledgements DutyAcknowledgement[]
+
+  /// Частичные уникальные индексы (одна утверждённая и одна открытая версия в серии) — в SQL миграции.
+  @@unique([seriesId, versionNo], map: "duty_schedules_series_version_key")
+  @@index([team, periodStart], map: "duty_schedules_period_idx")
+  @@map("duty_schedules")
+}
+
+/// Дежурный графика: порядок строк и подписи для формы. Меняется только в черновике (триггер).
+model DutyScheduleMember {
+  scheduleId   String @map("schedule_id") @db.Uuid
+  userId       String @map("user_id") @db.Uuid
+  sortOrder    Int    @map("sort_order")
+  formName     String @map("form_name")
+  formPosition String @map("form_position")
+  cyclePhase   Int?   @map("cycle_phase")
+
+  schedule DutySchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([scheduleId, userId])
+  @@map("duty_schedule_members")
+}
+
+/// Назначение «дата → дежурный → смена»; source auto | manual (CHECK). Меняется только в черновике (триггер).
+model DutyAssignment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scheduleId  String   @map("schedule_id") @db.Uuid
+  date        DateTime @db.Date
+  userId      String   @map("user_id") @db.Uuid
+  shiftTypeId String   @map("shift_type_id") @db.Uuid
+  source      String   @default("auto")
+  version     Int      @default(1)
+
+  schedule  DutySchedule  @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  shiftType DutyShiftType @relation(fields: [shiftTypeId], references: [id], onDelete: Restrict)
+
+  @@unique([scheduleId, date, userId], map: "duty_assignments_schedule_date_user_key")
+  @@index([scheduleId, date], map: "duty_assignments_schedule_date_idx")
+  @@map("duty_assignments")
+}
+
+/// Отсутствие дежурного с даты по дату (вид — справочник duty_absence_kinds). Меняется только в черновике (триггер).
+model DutyAbsence {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scheduleId String   @map("schedule_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  dateFrom   DateTime @map("date_from") @db.Date
+  dateTo     DateTime @map("date_to") @db.Date
+  kindId     String   @map("kind_id") @db.Uuid
+  comment    String   @default("")
+
+  schedule DutySchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  kind     CatalogItem  @relation(fields: [kindId], references: [id], onDelete: Restrict)
+
+  @@index([scheduleId, userId], map: "duty_absences_schedule_user_idx")
+  @@map("duty_absences")
+}
+
+/// «Ознакомлен» дежурного с версией графика; новая версия — новое ознакомление.
+model DutyAcknowledgement {
+  scheduleId String   @map("schedule_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  at         DateTime @default(now()) @db.Timestamptz(3)
+
+  schedule DutySchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([scheduleId, userId])
+  @@map("duty_acknowledgements")
 }

@@ -42,6 +42,10 @@ export const PERMISSIONS = [
     description: 'Личный раздел «Самооценка». Только в системной роли «Самооценка»: другим ролям не выдаётся, раздел — без ib.work',
   },
   {
+    code: 'duty.manage', name: 'Дежурство SOC: графики',
+    description: 'Создание и правка графиков дежурств, отправка на утверждение, отметка утверждения, изменения, импорт, настройки раздела (1.15.0). Просмотр — с ib.work',
+  },
+  {
     code: 'monitor.kiosk', name: 'Настенный монитор',
     description: 'Только экран мониторинга, вход с адресов MONITOR_ALLOWED_IPS. Не сочетается с другими правами и ролями',
   },
@@ -114,7 +118,7 @@ export const SYSTEM_ROLES = [
     // С 1.4.0 без docs.approve.head (только новая установка; существующая роль не перезаписывается).
     permissions: [
       'tasks.assign', 'tasks.review', 'tasks.status.override', 'tasks.report', 'docs.delete', 'awareness.delete',
-      'history.view', 'audit.view',
+      'history.view', 'audit.view', 'duty.manage',
     ],
   },
   {
@@ -170,6 +174,12 @@ export const PERMISSION_GRANTS: readonly { key: string; release: string; grants:
     key: 'rbac.permissions.v1_13_3',
     release: '1.13.3',
     grants: { ib_head: ['awareness.delete'], super_admin: ['awareness.delete'] },
+  },
+  {
+    // Графики дежурств SOC (1.15.0, ADR-0054): по умолчанию — только «Начальник ИБ».
+    key: 'rbac.permissions.v1_15_0',
+    release: '1.15.0',
+    grants: { ib_head: ['duty.manage'] },
   },
 ];
 
