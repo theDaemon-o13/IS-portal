@@ -66383,7 +66383,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; в журнал */
+        /** Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; черновик и версию на утверждении — только duty.manage (403); в журнал */
         get: {
             parameters: {
                 query?: never;
@@ -72629,7 +72629,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Данные одного виджета или плитки (кэш 1 минута): field:<id>, tile:<id>, tasks.categories, documents.status, evidence.state */
+        /** Данные одного виджета или плитки (кэш 1 минута; duty.now — без кэша): field:<id>, tile:<id>, tasks.categories, documents.status, evidence.state */
         get: {
             parameters: {
                 query?: never;

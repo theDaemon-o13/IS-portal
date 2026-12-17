@@ -156,6 +156,8 @@ describe('Дежурство SOC', () => {
     await ui.waitFor(`location.pathname === '/duty' && !!document.querySelector('.duty-grid td.dg-half')`, 'сетка черновика');
     assert.match(await ui.text(`document.querySelector('[data-testid=duty-check-card]')`), /Все сутки закрыты/);
     assert.match(await ui.text(`document.querySelector('.duty-status')`), /Черновик/);
+    // Версия 1 — сравнивать не с чем: график прошлого месяца не «прошлая версия».
+    assert.equal(await ui.evaluate(`[...document.querySelectorAll('.duty-status button')].some((b) => b.textContent.includes('Что изменилось'))`), false);
   });
 
   it('сетка: Delete снимает ночь → пробел → «Подобрать замену» закрывает его; «д» даёт две дневные, Delete убирает', async () => {

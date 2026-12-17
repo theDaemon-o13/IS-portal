@@ -212968,7 +212968,7 @@
     },
     "/api/v1/duty/schedules/{id}/export/form.xlsx": {
       "get": {
-        "summary": "Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; в журнал",
+        "summary": "Выгрузка по утверждённой форме (.xlsx): График_SOC_<гггг>-<мм>_v<версия>.xlsx; черновик и версию на утверждении — только duty.manage (403); в журнал",
         "tags": [
           "duty"
         ],
@@ -232194,7 +232194,7 @@
     },
     "/api/v1/dashboard/widgets/{key}": {
       "get": {
-        "summary": "Данные одного виджета или плитки (кэш 1 минута): field:<id>, tile:<id>, tasks.categories, documents.status, evidence.state",
+        "summary": "Данные одного виджета или плитки (кэш 1 минута; duty.now — без кэша): field:<id>, tile:<id>, tasks.categories, documents.status, evidence.state",
         "tags": [
           "dashboard"
         ],

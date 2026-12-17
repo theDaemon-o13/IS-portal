@@ -161,3 +161,4 @@
 .ds-new-template .fd-label{max-width:420px}
 .ds-shifts .pre{white-space:pre-line;font-size:12px;color:var(--muted)}
 .ds-shift-form{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.dw-sec .chk{white-space:normal;align-items:flex-start}

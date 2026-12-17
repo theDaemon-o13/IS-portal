@@ -82,9 +82,10 @@ export function StatusPanel({ s, today, onApplied, onOpen, onConflict }: {
         {s.scanFile && <FileRow label="Скан подписанного" f={s.scanFile} />}
         {s.sourceFile && <FileRow label="Файл формы" f={s.sourceFile} />}
         {s.status === 'approved' && !s.scanFile && <span className="hint">Скан подписанного графика не приложен.</span>}
-        {s.previous && (
+        {/* Прошлая версия этого графика (previousId); s.previous — график прошлого месяца, он для ротации. */}
+        {s.previousId && (
           <span className="ds-prev">
-            <button className="btn ghost sm" type="button" onClick={() => onOpen(s.previous?.id ?? '')}>Версия {s.previous.versionNo}</button>
+            <button className="btn ghost sm" type="button" onClick={() => onOpen(s.previousId ?? '')}>Версия {s.versionNo - 1}</button>
             <button className="btn ghost sm" type="button" aria-expanded={showDiff} onClick={() => setShowDiff((v) => !v)}>Что изменилось</button>
           </span>
         )}
@@ -185,7 +186,7 @@ function ApproveDialog({ s, today, onClose, onDone, onError }: {
     onError,
   });
   return (
-    <Modal title="Отметить утверждённым" sub={`${s.label}, версия ${s.versionNo}.${s.previous ? ` Версия ${s.previous.versionNo} станет «Заменён».` : ''}`} onClose={onClose}
+    <Modal title="Отметить утверждённым" sub={`${s.label}, версия ${s.versionNo}.${s.previousId ? ` Версия ${s.versionNo - 1} станет «Заменён».` : ''}`} onClose={onClose}
       footer={<>
         <button className="btn" type="button" onClick={onClose}>Отмена</button>
         <button className="btn primary" type="button" disabled={!date || go.isPending} onClick={() => go.mutate()}>Утвердить</button>
