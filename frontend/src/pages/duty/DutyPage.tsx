@@ -63,7 +63,7 @@ export function DutyPage() {
       )}
       {series.data && series.data.items.length === 0 && (
         <section className="panel pad">
-          <p>Графиков пока нет. {manage ? <>Создайте <Link to="/duty/new">новый график</Link> или импортируйте утверждённый файл — так январь продолжит цикл декабря.</> : 'График создаёт сотрудник с правом «Дежурство SOC: графики».'}</p>
+          <p>Графиков пока нет. {manage ? <>Создайте <Link to="/duty/new">новый график</Link> или импортируйте утверждённый файл прошлого месяца — новый график продолжит его цикл.</> : 'График создаёт сотрудник с правом «Дежурство SOC: графики».'}</p>
         </section>
       )}
       {importing && series.data && <ImportDialog today={series.data.today} onClose={() => setImporting(false)} onDone={(s) => { setImporting(false); setParams({ s: s.id }); }} />}
