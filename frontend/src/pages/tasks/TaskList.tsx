@@ -32,6 +32,8 @@ interface Props {
   statuses: { id: string; value: string }[];
   /** Ответ первой страницы — родителю: числа видов, источников, правил. */
   onMeta: (p: TaskListPage | undefined) => void;
+  /** Порядок загруженных строк — для ↑/↓ в карточке (1.16.0). */
+  onRows?: (ids: string[]) => void;
 }
 
 /** Что сделать с выбранными — окно перед применением. */
@@ -61,6 +63,8 @@ export function TaskList(p: Props) {
   const { onMeta } = p;
   useEffect(() => onMeta(first), [first, onMeta]);
   const rows = useMemo(() => q.data?.pages.flatMap((pg) => pg.items) ?? [], [q.data]);
+  const { onRows } = p;
+  useEffect(() => onRows?.(rows.map((r) => r.id)), [rows, onRows]);
   const chains = first?.systemChains ?? [];
   const rowsTotal = first?.rowsTotal ?? 0;
 

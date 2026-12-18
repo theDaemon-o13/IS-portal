@@ -24,6 +24,7 @@ import { TasksPage } from './pages/tasks/TasksPage';
 import { TodayPage } from './pages/today/TodayPage';
 import { TaskStatsPage } from './pages/tasks/TaskStatsPage';
 import { TaskChainsPage } from './pages/tasks/TaskChainsPage';
+import { TaskPage } from './pages/tasks/TaskPage';
 import { VulnsPage } from './pages/vulns/VulnsPage';
 
 export function App() {
@@ -51,6 +52,8 @@ export function App() {
               <Route path="/tasks/report" element={<Section item={item}><TaskStatsPage /></Section>} />
               {/* Цепочки задач (1.7.0): список и панель цепочки. */}
               <Route path="/tasks/chains" element={<Section item={item}><TaskChainsPage /></Section>} />
+              {/* Задача на всю страницу (1.16.0): та же карточка, своя ссылка. */}
+              <Route path="/tasks/item/:id" element={<Section item={item}><TaskPage /></Section>} />
             </Fragment>
           ) : item.path === '/documents' ? (
             <Route key={item.path} path="/documents/:view?" element={<Section item={item}><DocumentsPage /></Section>} />

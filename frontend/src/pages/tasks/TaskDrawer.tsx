@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { settingsApi } from '../../api/settings';
@@ -9,11 +9,12 @@ import { useMe } from '../../auth/useMe';
 import { useToast } from '../../components/Toast';
 import { formatDateTime } from '../settings/logic';
 import { ChainBlock } from './ChainBlock';
-import { ACTION_LABEL, actionNeedsComment, candidatesLabel, initials, needsComment, originText, processHint, type ProcessAction } from './logic';
+import { ACTION_LABEL, actionNeedsComment, candidatesLabel, initials, needsComment, originText, overdueDays, processHint, todayLocal, type ProcessAction } from './logic';
 import { TaskOriginBlock } from './TaskOriginBlock';
 import { TaskLetterActions } from '../awareness/TaskLetterActions';
 import { Select } from '../../components/Select';
 import { useHotkey } from '../../components/hotkeys';
+import { Overlay } from '../../components/Overlay';
 
 interface Draft {
   title: string;
@@ -56,11 +57,16 @@ const DOC_REASON: Record<NonNullable<TaskDetail['document']>['reason'], { label:
   stage: { label: 'этап маршрута', hint: 'Действие выполняется в карточке документа. Задача закроется сама, когда документ перейдёт на следующий этап.' },
 };
 
-export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, returnFocus }: {
-  id: string; canDelete: boolean; onClose: () => void; onOpenTask?: (id: string) => void;
+export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, returnFocus, onPrev, onNext, page }: {
+  id: string; canDelete: boolean; onClose?: () => void; onOpenTask?: (id: string) => void;
   /** Список задач под панелью остаётся рабочим (1.16.0): без затемнения, J/K листают задачи. */
   modeless?: boolean;
   returnFocus?: () => HTMLElement | null;
+  /** ↑/↓ в шапке (1.16.0): предыдущая и следующая задача списка; нет — кнопки неактивны. */
+  onPrev?: () => void;
+  onNext?: () => void;
+  /** Отдельная страница задачи: без «Закрыть» и «Открыть на всю страницу». */
+  page?: boolean;
 }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -89,6 +95,35 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
   const [moveComment, setMoveComment] = useState('');
   /** «Заменить проверяющего» (релиз 1.4.0): выбранный сотрудник и комментарий; null — форма закрыта. */
   const [swap, setSwap] = useState<{ reviewerId: string; comment: string } | null>(null);
+  /** «Обсуждение / История» (1.16.0): обе вкладки в разметке, невыбранная скрыта. */
+  const [tab, setTab] = useState<'talk' | 'history'>('talk');
+  /** Меню «Ещё» — над кнопкой, в слое поверх страницы: подвал панели прокручивается и обрезал бы его. */
+  const [more, setMore] = useState<{ right: number; bottom: number } | null>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const toggleMore = () => {
+    if (more) { setMore(null); return; }
+    const r = moreRef.current?.getBoundingClientRect();
+    if (r) setMore({ right: window.innerWidth - r.right, bottom: window.innerHeight - r.top + 6 });
+  };
+  useEffect(() => {
+    if (!more) return undefined;
+    menuRef.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+    const onDown = (e: MouseEvent) => {
+      const n = e.target as Node;
+      if (!moreRef.current?.contains(n) && !menuRef.current?.contains(n)) setMore(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setMore(null);
+      moreRef.current?.querySelector('button')?.focus();
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => { document.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey, true); };
+  }, [more]);
   const t = task.data;
 
   // Черновик — из задачи при открытии и после «Перечитать».
@@ -157,7 +192,7 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
     mutationFn: () => tasksApi.remove(id, t?.version ?? 0),
     onSuccess: async () => {
       // Сначала закрыть и забыть удалённую задачу: иначе карточка перечитала бы её (404) с повторами.
-      onClose();
+      onClose?.();
       for (const key of [tkeys.detail(id), tkeys.comments(id), tkeys.history(id)]) qc.removeQueries({ queryKey: key });
       toast(`Задача #${t?.number ?? ''} удалена`);
       await refresh();
@@ -208,7 +243,23 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
   }, { inInputs: true, inModals: true });
   const canStep = !!t && !readOnly && (t.actions.length > 0 || !!hint);
   // Подвал карточки (1.6.5): шаг процесса и «Сохранить» всегда на виду, как бы ни была длинна история.
-  const footer = t && (canStep || !readOnly) ? (
+  // «Ещё ▾» (1.16.0): архив и удаление — не главные действия, в меню подвала.
+  const moreMenu = t && !confirmDelete ? (
+    <div className="more" ref={moreRef}>
+      <button type="button" className="btn ghost" aria-haspopup="menu" aria-expanded={!!more} onClick={toggleMore}>Ещё ▾</button>
+      {more && (
+        <Overlay>
+          <div ref={menuRef} className="pop more-pop" role="menu" aria-label="Ещё" style={{ right: more.right, bottom: more.bottom }}>
+            <button type="button" role="menuitem" className="opt" disabled={archive.isPending} onClick={() => { setMore(null); archive.mutate(); }}>{t.archived ? 'Вернуть на доску' : 'В архив'}</button>
+            {canDelete
+              ? <button type="button" role="menuitem" className="opt danger-t" onClick={() => { setMore(null); setConfirmDelete(true); }}>Удалить задачу</button>
+              : <div className="hint opt-hint">Удалить задачу может роль с правом «Задачи: удаление»</div>}
+          </div>
+        </Overlay>
+      )}
+    </div>
+  ) : null;
+  const footer = t ? (
     <>
       {canStep && (
         <div className="process" aria-label="Шаг процесса">
@@ -236,21 +287,31 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
           {hint && <div className="hint">{hint}</div>}
         </div>
       )}
-      {!readOnly && draft && !stepping && (
+      {draft && !stepping && (
         <div className="row dp-f-save">
-          <button className="btn" form={formId} type="submit" disabled={save.isPending || conflict || (statusNeedsComment && !moveComment.trim())}>Сохранить</button>
+          {!readOnly && <button className="btn" form={formId} type="submit" disabled={save.isPending || conflict || (statusNeedsComment && !moveComment.trim())}>Сохранить</button>}
+          {moreMenu}
         </div>
       )}
     </>
   ) : undefined;
 
   return (
-    <DetailPanel label="Задача" onClose={onClose} scrollKey={id} modeless={modeless} returnFocus={returnFocus}
+    <DetailPanel label="Задача" onClose={page ? undefined : onClose} variant={page ? 'inline' : 'sheet'} scrollKey={id} modeless={modeless} returnFocus={returnFocus}
       eyebrow={t ? <>Задача #{t.number}. {t.category.value}, {originText(t)}</> : 'Задача'}
       title={t?.title ?? 'Загрузка…'}
-      badges={t && (t.urgent || t.overdue || t.archived || !t.assignee) ? <>
+      headActions={page ? undefined : (
+        <>
+          <button type="button" className="icon-btn sm" aria-label="Предыдущая задача (K)" title="Предыдущая задача (K)" disabled={!onPrev} onClick={onPrev}>↑</button>
+          <button type="button" className="icon-btn sm" aria-label="Следующая задача (J)" title="Следующая задача (J)" disabled={!onNext} onClick={onNext}>↓</button>
+          <Link className="icon-btn sm" to={`/tasks/item/${id}`} aria-label="Открыть на всю страницу" title="Открыть на всю страницу">⤢</Link>
+        </>
+      )}
+      badges={t ? <>
+        <span className="chip" data-testid="task-status-chip">{t.status.value}</span>
         {t.urgent && <span className="chip crit">срочно</span>}
-        {t.overdue && <span className="chip crit">просрочено</span>}
+        {t.overdue && t.dueDate && <span className="chip crit">Просрочено {overdueDays(t.dueDate, todayLocal())} дн</span>}
+        {t.priority.systemKey === 'high' && !t.urgent && <span className="chip high">{t.priority.value}</span>}
         {t.archived && <span className="chip">В архиве</span>}
         {!t.assignee && <span className="chip high">не назначен</span>}
       </> : undefined}
@@ -405,8 +466,15 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
             </div>
           )}
 
-          <div>
-            <div className="eyebrow">Комментарии <span className="count">{comments.data?.items.length ?? 0}</span></div>
+          <div className="tabs dp-tabs" role="tablist" aria-label="Обсуждение и история">
+            <button type="button" role="tab" id={`${formId}-t1`} aria-selected={tab === 'talk'} aria-controls={`${formId}-p1`} onClick={() => setTab('talk')}>
+              Обсуждение <span className="count">{comments.data?.items.length ?? 0}</span>
+            </button>
+            {canHistory && (
+              <button type="button" role="tab" id={`${formId}-t2`} aria-selected={tab === 'history'} aria-controls={`${formId}-p2`} onClick={() => setTab('history')}>История</button>
+            )}
+          </div>
+          <div role="tabpanel" id={`${formId}-p1`} aria-labelledby={`${formId}-t1`} hidden={tab !== 'talk'}>
             {comments.data?.items.length === 0 && <div className="hint">Комментариев пока нет</div>}
             {comments.data?.items.map((c) => (
               <div key={c.id} className="cmt">
@@ -430,7 +498,7 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
           </div>
 
           {canHistory && (
-            <div>
+            <div role="tabpanel" id={`${formId}-p2`} aria-labelledby={`${formId}-t2`} hidden={tab !== 'history'}>
               <div className="eyebrow">История изменений</div>
               <div className="hist">
                 {history.data?.items.map((h) => (
@@ -444,14 +512,6 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
             </div>
           )}
 
-          {t && !confirmDelete && (
-            <div className="row dr-actions">
-              <button className="btn sm" type="button" disabled={archive.isPending} onClick={() => archive.mutate()}>{t.archived ? 'Вернуть на доску' : 'В архив'}</button>
-              {canDelete
-                ? <button className="btn sm danger-t" type="button" onClick={() => setConfirmDelete(true)}>Удалить задачу</button>
-                : <span className="hint">Удалить задачу может роль с правом «Задачи: удаление»</span>}
-            </div>
-          )}
           {t && confirmDelete && (
             <div className="danger-zone">
               <div>Удалить задачу «{t.title}»? Она пропадёт с доски и из архива; в журнале останется запись.</div>

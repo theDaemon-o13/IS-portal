@@ -350,8 +350,11 @@ describe('Карточка задачи', () => {
     const upd = await ui.request(m, 'PATCH', '/api/v1/tasks/');
     assert.equal(upd.status, 200, upd.body);
     assert.deepEqual(Object.keys(upd.json).sort(), ['title', 'version'], 'уходит только изменённое поле');
-    await ui.waitFor(`${drawer}?.querySelector('.hist')?.textContent.includes('«Название»')`, 'история изменений');
+    // «Обсуждение / История» (1.16.0): история — своя вкладка.
+    await ui.click(`[...${drawer}.querySelectorAll('[role=tab]')].find((b) => b.textContent === 'История')`, 'вкладка «История»');
+    await ui.waitFor(`!!${drawer}.querySelector('[role=tabpanel]:not([hidden]) .hist') && ${drawer}.querySelector('.hist').textContent.includes('«Название»')`, 'история изменений');
 
+    await ui.click(`[...${drawer}.querySelectorAll('[role=tab]')].find((b) => b.textContent.startsWith('Обсуждение'))`, 'вкладка «Обсуждение»');
     await ui.type(`${drawer}.querySelector('textarea[aria-label="Комментарий"]')`, 'Права проверены, жду ответа ДИКТ');
     m = ui.mark();
     await ui.click($.button('Добавить комментарий', drawer));
@@ -574,7 +577,8 @@ describe('Архив и удаление', () => {
     await openBoard(`&task=${t.id}`);
     await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка по ссылке');
     let m = ui.mark();
-    await ui.click($.button('В архив', drawer));
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.click(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent === 'В архив')`, '«В архив»');
     assert.equal((await ui.request(m, 'POST', `/api/v1/tasks/${t.id}/archive`)).status, 200);
     await ui.waitFor(`${drawer}?.textContent.includes('В архиве')`, 'отметка «В архиве»');
     await ui.click($.button('Закрыть', drawer));
@@ -586,7 +590,8 @@ describe('Архив и удаление', () => {
     await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка архивной задачи');
     assert.equal(await ui.evaluate(`${label('Название', drawer)}.disabled`), true, 'архивная задача не правится');
     m = ui.mark();
-    await ui.click($.button('Вернуть на доску', drawer));
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.click(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent === 'Вернуть на доску')`, '«Вернуть на доску»');
     assert.equal((await ui.request(m, 'POST', `/api/v1/tasks/${t.id}/restore`)).status, 200);
     await ui.click($.button('Закрыть', drawer));
     await ui.click(`document.querySelector('.fbar .arch-btn')`, 'выйти из архива');
@@ -595,7 +600,8 @@ describe('Архив и удаление', () => {
     const del = await makeTask('удалить');
     await openBoard(`&task=${del.id}`);
     await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка');
-    await ui.click($.button('Удалить задачу', drawer));
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.click(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent === 'Удалить задачу')`, '«Удалить задачу»');
     m = ui.mark();
     await ui.click($.button('Удалить', `${drawer}.querySelector('.danger-zone')`));
     assert.equal((await ui.request(m, 'POST', `/api/v1/tasks/${del.id}/delete`)).status, 204);

@@ -231,4 +231,35 @@ describe('«Задачи» — список (1.16.0)', () => {
     await ui.press('Escape');
     await ui.waitFor(`!${dlg} && document.querySelector('.tl-bulk b')?.textContent === 'Выбрано: 51'`, 'Esc закрыл окно, выбор остался');
   });
+
+  it('карточка-панель (6.5): ↑/↓ — соседние задачи, «Просрочено N дн», вкладки «Обсуждение / История», «Ещё ▾», страница задачи', async () => {
+    await openList();
+    await ui.waitFor(`${rows}.length >= 4`, 'список');
+    const ids = await ui.evaluate(`${rows}.map((r) => r.dataset.task)`);
+    await ui.click(`${rows}[0]`, 'первая строка');
+    const drawer = `document.querySelector('aside.drawer[aria-label="Задача"]')`;
+    await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка');
+    assert.equal(await ui.evaluate(`${drawer}.querySelector('[aria-label="Предыдущая задача (K)"]').disabled`), true, 'у первой нет предыдущей');
+    await ui.click(`${drawer}.querySelector('[aria-label="Следующая задача (J)"]')`, '↓');
+    await ui.waitFor(`new URLSearchParams(location.search).get('task') === ${JSON.stringify(ids[1])}`, 'вторая задача');
+    await ui.click(`${drawer}.querySelector('[aria-label="Предыдущая задача (K)"]')`, '↑');
+    await ui.waitFor(`new URLSearchParams(location.search).get('task') === ${JSON.stringify(ids[0])}`, 'снова первая');
+    // Просроченная задача прогона (А1 — срок позавчера): «Просрочено 2 дн».
+    await ui.goto(`/tasks?mode=list&q=${encodeURIComponent(RUN)}&task=${tasks['А1'].id}&n=${++navSeq}`);
+    await ui.waitFor(`[...(${drawer}?.querySelectorAll('.chip') ?? [])].some((c) => c.textContent === 'Просрочено 2 дн')`, '«Просрочено 2 дн»');
+    // Вкладки: у сотрудника без «История в карточках» — только «Обсуждение» (вкладку «История» проверяет tasks.e2e под администратором).
+    const tab = (name) => `[...${drawer}.querySelectorAll('[role=tab]')].find((b) => b.textContent.startsWith(${JSON.stringify(name)}))`;
+    assert.equal(await ui.evaluate(`${tab('Обсуждение')}.getAttribute('aria-selected')`), 'true');
+    assert.equal(await ui.evaluate(`!!${tab('История')}`), false, 'без права истории нет');
+    // «Ещё ▾»: архив в меню, Esc закрывает меню, а не карточку; фокус — на «Ещё».
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.waitFor(`document.activeElement?.getAttribute('role') === 'menuitem'`, 'меню, фокус на первом пункте');
+    await ui.press('Escape');
+    await ui.waitFor(`!document.querySelector('[role=menu][aria-label="Ещё"]') && !!${drawer} && document.activeElement?.textContent === 'Ещё ▾'`, 'меню закрыто, карточка открыта');
+    // Отдельная страница: та же карточка без «Закрыть».
+    await ui.click(`${drawer}.querySelector('a[aria-label="Открыть на всю страницу"]')`, 'на всю страницу');
+    await ui.waitFor(`location.pathname === ${JSON.stringify(`/tasks/item/${tasks['А1'].id}`)} && !!document.querySelector('.task-page form.task-form')`, 'страница задачи');
+    assert.equal(await ui.evaluate(`!!${$.button('Закрыть', `document.querySelector('.task-page')`)}`), false, 'на странице нет «Закрыть»');
+    assert.match(await ui.text(`document.querySelector('.task-page .dr-title')`), new RegExp(`${RUN} А1`));
+  });
 });

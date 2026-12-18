@@ -215,6 +215,7 @@ export function TasksPage() {
   // Доска (1.15.1): числа — с сервера по одному фильтру; колонка — первая порция. «Выполнено» — за период (tasks.board).
   const tasks = useQuery({ queryKey: tkeys.board(filter), queryFn: () => tasksApi.board(filter), enabled: mode === 'board' });
   const [listMeta, setListMeta] = useState<TaskListPage | undefined>(undefined);
+  const [listIds, setListIds] = useState<string[]>([]);
   const meta = mode === 'board' ? tasks.data : listMeta;
   // Следующие порции колонок: «Показать ещё». Новый ответ доски (фильтр, обновление после действия) сбрасывает их.
   const [more, setMore] = useState<Record<string, { items: Task[]; cursor: string | null }>>({});
@@ -422,6 +423,10 @@ export function TasksPage() {
   };
   const showAutoLane = mode === 'board' && systemGroup && !f.archived && autoSummary.chains > 0;
 
+  // ↑/↓ карточки: соседи по списку или по колонкам доски слева направо, сверху вниз.
+  const navIds = mode === 'list' ? listIds : cols.flatMap((c) => sortColumn(columnItems(c.id)).map((t) => t.id));
+  const navIndex = openId ? navIds.indexOf(openId) : -1;
+
   const workload = (
     <FilterPop label="Загрузка" active={false} testid="workload" wide>
       {(close) => (
@@ -490,7 +495,7 @@ export function TasksPage() {
           openId={openId} onOpen={openTask} onOpenChain={(id) => setParam({ chain: id })} onFilterChain={(id) => setFilters({ ...f, chainId: id })}
           today={today} meId={me.id} canAssign={canAssign} canOverride={canOverride} canDelete={canDelete}
           onDelete={(ids) => setBulk({ action: 'delete', ids })}
-          people={(people.data?.items ?? []).map((x) => ({ id: x.id, fullName: x.fullName }))} statuses={cols} onMeta={setListMeta} />
+          people={(people.data?.items ?? []).map((x) => ({ id: x.id, fullName: x.fullName }))} statuses={cols} onMeta={setListMeta} onRows={setListIds} />
       ) : (
         <>
           {tasks.isError && <div className="form-error">{tasks.error.message}</div>}
@@ -623,6 +628,8 @@ export function TasksPage() {
         <ChainPanel key={openChain} id={openChain} onClose={() => setParam({ chain: null })} onOpenTask={(id) => setParam({ chain: null, task: id })} />
       )}
       {openId && <TaskDrawer key={openId} id={openId} canDelete={canDelete} onClose={() => setParam({ task: null })} onOpenTask={openTask} modeless={mode === 'list'}
+        onPrev={navIndex > 0 ? () => openTask(navIds[navIndex - 1] as string) : undefined}
+        onNext={navIndex >= 0 && navIndex < navIds.length - 1 ? () => openTask(navIds[navIndex + 1] as string) : undefined}
         returnFocus={() => document.querySelector<HTMLElement>(`[data-task="${CSS.escape(openId)}"]`)} />}
       {bulk && <TaskBulkDialog action={bulk.action} ids={bulk.ids} onClose={() => setBulk(null)} onDone={() => setBulk(null)} />}
       {mailOpen && <MailDrawer meId={me.id} canAssign={canAssign} onClose={() => setMailOpen(false)} onCreated={(id) => { setMailOpen(false); openTask(id); }} />}

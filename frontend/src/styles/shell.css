@@ -669,3 +669,16 @@ textarea.inp{resize:vertical;line-height:1.45}
   .today-row .today-t{grid-column:1 / -1}
   .today-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 }
+/* Карточка задачи 1.16.0: ↑/↓ и «на всю страницу» в шапке, вкладки, «Ещё ▾». */
+.dp-head-act{display:flex;gap:4px;flex:none;align-items:center}
+.icon-btn.sm{width:30px;height:30px;font-size:14px;text-decoration:none}
+.icon-btn:disabled{opacity:.4;cursor:default}
+.dp-tabs{display:inline-flex;align-self:flex-start;margin-top:4px}
+.dp-tabs button{height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--text-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.dp-tabs button[aria-selected="true"]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.more{position:relative;margin-left:auto}
+.more-pop{position:fixed;z-index:80;min-width:220px;display:flex;flex-direction:column;padding:4px}
+.more-pop .opt{justify-content:flex-start;text-align:left}
+.opt-hint{padding:6px 10px;font-size:12px}
+.task-page{max-width:880px}
+.task-page .dp-inline{position:static;max-height:none}

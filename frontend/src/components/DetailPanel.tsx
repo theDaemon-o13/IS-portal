@@ -53,6 +53,8 @@ export interface DetailPanelProps {
   /** Без затемнения (1.16.0, задание п. 7): список под панелью остаётся рабочим (J/K, щелчки), окно не модальное.
    *  На телефоне — как обычная выезжающая панель. */
   modeless?: boolean;
+  /** Кнопки в шапке перед «Закрыть»: ↑/↓, «Открыть на всю страницу» (1.16.0). */
+  headActions?: ReactNode;
   /** Куда вернуть фокус при закрытии (строка списка открытой записи); без него — туда, где он был при открытии. */
   returnFocus?: () => HTMLElement | null;
 }
@@ -62,7 +64,7 @@ export interface DetailPanelProps {
  * Одна разметка для всех экранов: шапка, прокручиваемое содержимое, прилипший подвал с действиями.
  * Классы .drawer, .dr-h, .dr-title, .dr-b сохранены: на них опираются e2e и стили карточек.
  */
-export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, badges, onClose, footer, scrollKey, className, children, testId, modeless, returnFocus }: DetailPanelProps) {
+export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, badges, onClose, footer, scrollKey, className, children, testId, modeless, returnFocus, headActions }: DetailPanelProps) {
   const returnTo = useRef(returnFocus);
   returnTo.current = returnFocus;
   const narrow = useMediaQuery(DETAIL_NARROW_QUERY);
@@ -108,6 +110,7 @@ export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, ba
         <b className="dr-title">{title}</b>
         {badges && <div className="dp-badges">{badges}</div>}
       </div>
+      {headActions && <div className="dp-head-act">{headActions}</div>}
       {onClose && asSheet && (
         <button className="btn sm dp-close" type="button" onClick={onClose}>Закрыть</button>
       )}
