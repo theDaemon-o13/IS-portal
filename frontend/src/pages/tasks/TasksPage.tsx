@@ -196,6 +196,15 @@ export function TasksPage() {
   // ?overdue=1 — ссылка с дашборда «Просроченные задачи».
   const overdue = params.get('overdue') === '1' && !archived;
   const [mailOpen, setMailOpen] = useState(false);
+  // «Создать» в верхней панели и клавиша C (1.16.0): /tasks?create=task — поле новой задачи, create=mail — из письма.
+  const quickTitle = useRef<HTMLInputElement>(null);
+  const createParam = params.get('create');
+  useEffect(() => {
+    if (!createParam) return;
+    if (createParam === 'mail') setMailOpen(true);
+    else window.setTimeout(() => quickTitle.current?.focus(), 0);
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('create'); return n; }, { replace: true });
+  }, [createParam, setParams]);
   // «Загрузка сотрудников» сворачивается, чтобы пять колонок помещались на 1366–1440 px без прокрутки.
   const [showWorkload, setShowWorkload] = useState(loadWorkloadOpen);
   const toggleWorkload = () => setShowWorkload((v) => { saveWorkloadOpen(!v); return !v; });
@@ -454,7 +463,7 @@ export function TasksPage() {
       )}
       {!archived && (
         <form className="quick" onSubmit={submitQuick} aria-label="Быстрая задача">
-          <input className="inp" required maxLength={300} placeholder="Новая задача, например: Проверить права в АБС после увольнения" value={quick.title}
+          <input ref={quickTitle} className="inp" required maxLength={300} placeholder="Новая задача, например: Проверить права в АБС после увольнения" value={quick.title}
             onChange={(e) => setQuick({ ...quick, title: e.target.value })} aria-label="Новая задача" />
           <Select className="inp" value={quickCategory} onChange={(e) => setQuick({ ...quick, categoryId: e.target.value })} aria-label="Категория">
             {quickCategories.map((c) => <option key={c.id} value={c.id}>{c.value}</option>)}

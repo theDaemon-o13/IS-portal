@@ -4,9 +4,9 @@ import { homePath, safeReturnPath, visibleNav } from './nav';
 describe('меню по правам', () => {
   it('с ib.work видны все разделы', () => {
     expect(visibleNav(['ib.work']).map((i) => i.title)).toEqual([
-      'Дашборд', 'Мониторинг', 'Конструктор реестров', 'Уязвимости', 'Активы', 'Задачи', 'Документы', 'Доказательства', 'Осведомлённость', 'Дежурство SOC', 'Настройки',
+      'Задачи', 'Уязвимости', 'Активы', 'Конструктор реестров', 'Документы', 'Доказательства', 'Осведомлённость', 'Дежурство SOC', 'Дашборд', 'Мониторинг', 'Настройки',
     ]);
-    expect(homePath(['ib.work'])).toBe('/dashboard');
+    expect(homePath(['ib.work'])).toBe('/tasks');
   });
 
   it('без ib.work виден только раздел «Документы»', () => {
@@ -21,10 +21,10 @@ describe('меню по правам', () => {
     expect(visibleNav(['monitor.kiosk', 'audit.view']).map((i) => i.title)).toEqual(['Мониторинг']);
   });
 
-  it('«Самооценка» — только с правом «Самооценка», над «Настройками», ib.work не нужен (этап Д)', () => {
+  it('«Самооценка» — только с правом «Самооценка», в группе «Контроль», ib.work не нужен (этап Д)', () => {
     expect(visibleNav(['ib.work', 'audit.view', 'users.manage']).map((i) => i.title)).not.toContain('Самооценка');
     expect(visibleNav(['assessment.manage']).map((i) => i.title)).toEqual(['Документы', 'Самооценка']);
-    expect(visibleNav(['ib.work', 'assessment.manage']).map((i) => i.title).slice(-2)).toEqual(['Самооценка', 'Настройки']);
+    expect(visibleNav(['ib.work', 'assessment.manage']).filter((i) => i.group === 'control').map((i) => i.title)).toEqual(['Документы', 'Доказательства', 'Самооценка', 'Осведомлённость', 'Дежурство SOC']);
     expect(visibleNav(['monitor.kiosk', 'assessment.manage']).map((i) => i.title)).toEqual(['Мониторинг']);
   });
 
@@ -54,5 +54,16 @@ describe('служебная учётная запись (1.8.0, ADR-0036)', () 
     expect(visibleNav(['settings.manage']).map((i) => i.title)).toEqual(['Документы', 'Настройки']);
     expect(visibleNav(['users.manage']).map((i) => i.title)).toContain('Настройки');
     expect(visibleNav([]).map((i) => i.title)).toEqual(['Документы']);
+  });
+});
+
+describe('группы меню (1.16.0)', () => {
+  it('Работа, Реестры, Контроль, Обзор; внизу — Журнал и Настройки', () => {
+    const groups = visibleNav(['ib.work', 'audit.view', 'assessment.manage']).map((i) => `${i.group}:${i.title}`);
+    expect(groups).toEqual([
+      'work:Задачи', 'registers:Уязвимости', 'registers:Активы', 'registers:Конструктор реестров',
+      'control:Документы', 'control:Доказательства', 'control:Самооценка', 'control:Осведомлённость', 'control:Дежурство SOC',
+      'overview:Дашборд', 'overview:Мониторинг', 'foot:Журнал', 'foot:Настройки',
+    ]);
   });
 });
