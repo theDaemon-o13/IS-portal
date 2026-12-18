@@ -212,7 +212,8 @@ describe('дашборд: «Настроить» (релиз 1.1.0)', () => {
     await ui.goto('/dashboard');
     await ui.waitFor(`${cells('.dash')}.length >= 2`, 'дашборд после перезагрузки');
     assert.equal(await ui.evaluate(`${cells('.dash')}[0].dataset.layoutKey`), w2, 'порядок сохранён');
-    assert.ok(await ui.evaluate(`${cell(w2)}.classList.contains('w12')`), 'размер L — вся ширина');
+    // 1.16.0: ширина — по раскладке рядами; L — вся ширина области виджетов.
+    assert.ok(await ui.evaluate(`Math.abs(${cell(w2)}.getBoundingClientRect().width - document.querySelector('.dash-area .dash').getBoundingClientRect().width) < 2`), 'размер L — вся ширина');
     assert.ok(await ui.evaluate(`!${cell(kpiKey)}`), 'KPI скрыт');
 
     await ui.click($.button('Настроить'), '«Настроить»');
@@ -220,6 +221,41 @@ describe('дашборд: «Настроить» (релиз 1.1.0)', () => {
     await ui.click($.button('Сбросить'), '«Сбросить»');
     assert.equal((await ui.request(r, 'POST', '/dashboard/layout/reset')).status, 200);
     await ui.waitFor(`!document.querySelector('.lay-bar') && !!${cell(kpiKey)} && ${cells('.dash')}[0]?.dataset.layoutKey === ${JSON.stringify(w1)}`, 'раскладка по умолчанию');
+  });
+});
+
+describe('дашборд без пустых мест (1.16.0)', () => {
+  // Каждый ряд каждой сетки доходит до правого края; у карточек одного ряда — одна высота.
+  const gaps = `(() => {
+    const out = [];
+    for (const grid of document.querySelectorAll('.dash-area > .kpis, .dash-area > .tiles, .dash-area > .dash')) {
+      const g = grid.getBoundingClientRect();
+      const rows = new Map();
+      for (const c of grid.querySelectorAll(':scope > .lay-cell')) {
+        const r = c.getBoundingClientRect();
+        const top = Math.round(r.top);
+        rows.set(top, [...(rows.get(top) ?? []), r]);
+      }
+      for (const [top, cs] of rows) {
+        const right = Math.max(...cs.map((r) => r.right));
+        if (Math.abs(right - g.right) > 2) out.push(grid.className + ': ряд ' + top + ' не до края (' + Math.round(g.right - right) + ' px)');
+        const hs = cs.map((r) => Math.round(r.height));
+        if (Math.max(...hs) - Math.min(...hs) > 2) out.push(grid.className + ': ряд ' + top + ' разной высоты ' + hs.join('/'));
+      }
+    }
+    return out;
+  })()`;
+
+  it('на 1440 и 1000 px ряды показателей, плиток и виджетов заполнены целиком', async () => {
+    await api('POST', '/api/v1/dashboard/layout/reset');
+    for (const w of [1440, 1000]) {
+      await ui.viewport(w, 1000);
+      await ui.goto('/dashboard');
+      await ui.waitFor(`document.querySelectorAll('.dash-area .lay-cell').length >= 4`, 'дашборд');
+      await sleep(300);
+      assert.deepEqual(await ui.evaluate(gaps), [], `пустых мест нет при ширине ${w}`);
+    }
+    await ui.viewport(1440, 1000);
   });
 });
 

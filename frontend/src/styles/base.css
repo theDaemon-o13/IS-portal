@@ -511,11 +511,12 @@ textarea.mail-raw{min-height:150px}
 @media (max-width:560px){.fgrid{grid-template-columns:1fr}.quick{grid-template-columns:1fr}}
 
 /* Документы (этап 6): реестр слева, карточка справа, маршрут согласования — как в прототипе. */
+.dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;grid-auto-flow:dense;align-items:start}
 /* Дашборд без пустых мест (1.16.0): колонки и ширина ячеек — из раскладки рядами (dashboard/logic.ts, fillSpans);
    в ряду элементы одной высоты, карточка тянется на всю ячейку. */
-.dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:stretch}
 .dash-area{min-width:0}
-.kpis > .lay-cell > *,.tiles > .lay-cell > *,.dash > .lay-cell > *{height:100%}
+.dash-area .dash{grid-auto-flow:row;align-items:stretch}
+.dash-area .lay-cell > *{height:100%}
 .w4{grid-column:span 4}.w8{grid-column:span 8}
 .docs-bar{justify-content:space-between;margin-bottom:12px}
 .docs-search{flex:0 1 260px;min-width:180px}
