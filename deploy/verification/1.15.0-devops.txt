@@ -1,0 +1,61 @@
+Портал ИБ 1.15.0 — обновление прода с 1.14.0. Меняются образы backend и frontend. Шаг migrate ОБЯЗАТЕЛЕН
+(две миграции и шаги seed). Новых переменных .env и зависимостей нет. Подробно — RELEASE.md в архиве и
+deploy/prechecks/1.15.0-from-1.14.0.md.
+Если на проде ещё не 1.14.0 — сначала цепочка 1.13.7 → 1.13.9 → 1.13.10 → 1.13.11 → 1.13.12 → 1.14.0,
+каждый по своему архиву и devops.txt.
+
+0. ПРОВЕРКА ИСТОЧНИКА
+   Если есть клон репозитория: git fetch --tags --force
+     git rev-parse v1.15.0            → 68551b90b414e6c707bd2ae6e31d7bc90a4a1301   (объект тега)
+     git rev-parse 'v1.15.0^{commit}' → b85627b8f10b11f0d4f9af2e2d9f7eefb08526de   (коммит)
+   Архив: ibportal-1.15.0.tar.gz + ibportal-1.15.0.tar.gz.sha256
+     sha256 ibportal-1.15.0.tar.gz = e455b7dd0c05d3512f3d691afef4ddab3dadb8fad7e80cda1fda80dd626156fc
+     cd /srv/ibportal/releases && sha256sum -c ibportal-1.15.0.tar.gz.sha256          → OK
+     tar -xzf ibportal-1.15.0.tar.gz && cd ibportal-1.15.0 && sha256sum -c SHA256SUMS → все OK
+     docker load -i ibportal-images-1.15.0.tar.gz
+   Не совпало — стоп, сообщить разработчику.
+
+1. ДО ВЫКЛАДКИ (на работающей 1.14.0)
+   cd /srv/ibportal/deploy && ./scripts/smoke.sh --before
+   Для сверки (числа записать):
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT (SELECT count(*) FROM permissions), (SELECT count(*) FROM role_permissions), (SELECT count(*) FROM catalogs), (SELECT count(*) FROM catalog_items), (SELECT count(*) FROM app_settings), (SELECT count(*) FROM catalogs WHERE code = '"'"'duty_absence_kinds'"'"'), (SELECT count(*) FROM information_schema.tables WHERE table_name LIKE '"'"'duty\_%'"'"');"'
+     → семь чисел; последние два должны быть 0 и 0. Иначе — стоп, сообщить разработчику.
+   ./scripts/backup.sh  → «Копия создана: <N>»; копию вынести за пределы тома, как при прошлых выкладках
+   (tar копии + sha256sum, проверка на месте хранения). Нет копии — стоп.
+
+2. ВЫКЛАДКА — migrate, затем backend и frontend
+   cp /srv/ibportal/releases/ibportal-1.15.0/docker-compose.yml .
+   cp /srv/ibportal/releases/ibportal-1.15.0/scripts/*.sh scripts/
+   sed -i 's/^VERSION=.*/VERSION=1.15.0/' .env
+   docker compose --profile tools run --rm migrate
+     → «Applying migration `20261217090000_duty`», «Applying migration `20261217090100_duty_file_refs`»,
+       затем «Seed выполнен: …», без ошибок. Ошибка — стоп, сообщить разработчику (не откатывать сразу, данные целы).
+   docker compose up -d backend frontend
+
+3. ПОСЛЕ
+   docker compose ps                → backend healthy, frontend Up
+   ./scripts/smoke.sh --after       → «Smoke-проверка пройдена», число записей не изменилось
+   SQL из шага 1                    → permissions +1, role_permissions +1, catalogs +1, catalog_items +4,
+                                      app_settings +2, последние два — 1 и 7
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT r.code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE rp.permission_code = '"'"'duty.manage'"'"';"'
+     → одна строка: ib_head
+   Вручную в Chrome и в Edge на Windows, обе темы:
+     - в меню есть «Дежурство SOC», раздел открывается: «Графиков пока нет»;
+     - «Дашборд» → элемент «Дежурный SOC»: «Нет утверждённого графика на сегодня»;
+     - «Мониторинг» → над слайдом полоса «Дежурный SOC» с тем же текстом.
+   Ничего не создавать и не импортировать: настройки формы и первый график вносит начальник ИБ сам.
+   Вкладки портала, открытые до выкладки, — F5 (иначе нет нового пункта меню).
+   Если что-то не так — снимок экрана разработчику (выкладку не откатывать, если данные в порядке).
+
+4. ОТКАТ НА 1.14.0 (образы backend и frontend, база не меняется)
+   sed -i 's/^VERSION=.*/VERSION=1.14.0/' .env && docker compose up -d backend frontend
+   1.14.0 новые таблицы не читает: раздела нет, право «Дежурство SOC: графики» не показывается, «Виды отсутствия»
+   видны в «Справочниках» как обычный справочник, элемент дашборда «Дежурный SOC» пропадает. Проверено разработчиком
+   запуском кода 1.14.0 на базе 1.15.0 с утверждённым графиком. После повторной выкладки 1.15.0 графики на месте.
+   Образы 1.14.0 не удалять минимум неделю.
+
+5. СТОП и сообщить разработчику: sha256 не совпал; в шаге 1 таблицы duty_* или справочник уже есть; копия не создалась;
+   migrate с ошибкой; backend не стал healthy; любой «✗» в smoke.
+
+6. В журнал выкладок: дата, версия 1.15.0 (с 1.14.0), кто, имя копии и место хранения, результат migrate,
+   числа из шага 1 до и после, проверка в Chrome и Edge.
