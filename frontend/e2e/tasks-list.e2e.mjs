@@ -262,4 +262,53 @@ describe('«Задачи» — список (1.16.0)', () => {
     assert.equal(await ui.evaluate(`!!${$.button('Закрыть', `document.querySelector('.task-page')`)}`), false, 'на странице нет «Закрыть»');
     assert.match(await ui.text(`document.querySelector('.task-page .dr-title')`), new RegExp(`${RUN} А1`));
   });
+
+  it('столбцы, плотность и Excel (6.4): выбор сохраняется, вторая строка — источник и цепочка, выгрузка по фильтрам', async () => {
+    await openList();
+    await ui.waitFor(`${rows}.length >= 4`, 'список');
+    assert.match(await ui.text(`document.querySelector('.tl [data-testid=tl-sub]')`), /вручную|автоматизац|письм/i, 'вторая строка: источник');
+    await ui.click($.button('Столбцы'), '«Столбцы»');
+    await ui.click(`[...document.querySelectorAll('.tl-cols-pop label')].find((l) => l.textContent === 'Приоритет').querySelector('input')`, '+ Приоритет');
+    await ui.click(`[...document.querySelectorAll('.tl-cols-pop label')].find((l) => l.textContent === 'Статус').querySelector('input')`, '− Статус');
+    await ui.click($.button('Готово'), '«Готово»');
+    await ui.waitFor(`!!document.querySelector('.tl th.tl-pr') && !document.querySelector('.tl th.tl-st')`, 'столбцы сменились');
+    await ui.click($.button('Плотно'), '«Плотно»');
+    await ui.waitFor(`document.querySelector('table.tl').classList.contains('compact') && !document.querySelector('.tl [data-testid=tl-sub]')`, 'плотно, без второй строки');
+    await ui.goto(`/tasks?mode=list&q=${encodeURIComponent(RUN)}&n=${++navSeq}`);
+    await ui.waitFor(`!!document.querySelector('table.tl.compact th.tl-pr') && !document.querySelector('.tl th.tl-st')`, 'раскладка сохранилась после перехода');
+    // Excel: у сотрудника без «Задачи: отчёт» кнопки нет; администратор выгружает список по текущим фильтрам.
+    assert.equal(await ui.evaluate(`!!${$.button('Excel')}`), false, 'без tasks.report нет «Excel»');
+    // Право «Задачи: отчёт» — у «Начальника ИБ» (у «Супер-администратора» его нет): добавить роль сотруднику и войти снова.
+    await loginAs(LOGIN, PASSWORD);
+    const roles = (await api('GET', '/api/v1/roles')).items;
+    const u = (await api("GET", "/api/v1/users")).items.find((x) => x.id === staff.id);
+    await api('PATCH', `/api/v1/users/${staff.id}`, { version: u.version, roleIds: [...u.roles.map((r) => r.id), roles.find((r) => r.code === 'ib_head').id] });
+    staff.password = await loginAs(staff.login, staff.password);
+    await openList();
+    await ui.waitFor(`${rows}.length >= 4`, 'список с правом отчёта');
+    const m = ui.mark();
+    await ui.click($.button('Excel'), '«Excel»');
+    const req = await ui.request(m, 'GET', '/api/v1/tasks/list.xlsx');
+    assert.equal(req.status, 200);
+    assert.ok(new URL(req.url, BASE).searchParams.get('q') === RUN, 'выгрузка с поиском прогона');
+    await ui.waitFor(`document.body.textContent.includes('Выгружено: Список задач')`, 'уведомление о выгрузке');
+  });
+
+  it('доска на 375 px (6.3): одна колонка, сегменты с числами; «Сменить статус» вместо перетаскивания', async () => {
+    await ui.viewport(375, 812);
+    try {
+      await ui.goto(`/tasks?mode=board&q=${encodeURIComponent(RUN)}&n=${++navSeq}`);
+      await ui.waitFor(`document.querySelectorAll('.board-seg button').length >= 5`, 'сегменты колонок');
+      assert.equal(await ui.evaluate(`document.querySelectorAll('.lane:not(.lane-auto) .board .col').length`), 1, 'одна колонка на экране');
+      const seg = (name) => `[...document.querySelectorAll('.board-seg button')].find((b) => b.textContent.startsWith(${JSON.stringify(name)}))`;
+      assert.match(await ui.text(seg('Backlog')), /\d/, 'число в сегменте');
+      await ui.click(seg('Backlog'), '«Backlog»');
+      await ui.waitFor(`${seg('Backlog')}.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.board .col[data-status] .card')`, 'колонка Backlog');
+      // У сотрудника с «Начальником ИБ» (выдан в прошлом тесте) есть свободная смена статуса — список на карточке.
+      const pick = `document.querySelector('.board .col .card .card-step select')`;
+      assert.ok(await ui.evaluate(`!!${pick}`), '«Сменить статус» на карточке');
+    } finally {
+      await ui.viewport(1440, 1000);
+    }
+  });
 });

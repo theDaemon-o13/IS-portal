@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { conflict } from '../../lib/errors.js';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { ErrorResponse } from '../../plugins/errors.js';
@@ -368,6 +369,26 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     return reply
       .header('Content-Type', XLSX_TYPE)
       .header('Content-Disposition', `attachment; filename="tasks-report.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)
+      .header('Cache-Control', 'no-store')
+      .send(buffer);
+  });
+
+  // Выгрузка списка (1.16.0, п. 6.4): тот же Excel, что у отчёта, по фильтрам списка (boardWhere) — по тому же праву.
+  app.get('/tasks/list.xlsx', {
+    preHandler: requirePerm('tasks.report'),
+    schema: { tags, summary: `Список задач в Excel с фильтрами списка (до ${REPORT_LIMIT} задач; больше — 409)`, querystring: BoardQuery },
+  }, async (request, reply) => {
+    const q = request.query;
+    const actor = actorOf(request);
+    const f = { ...(await filterOf(q, actor.id, 'all')), group: false };
+    const where = board.boardWhere(f, todayIso(), await board.boardContext(db));
+    const ids = (await db.task.findMany({ where, select: { id: true }, take: REPORT_LIMIT + 1 })).map((t) => t.id);
+    if (ids.length > REPORT_LIMIT) throw conflict('TOO_MANY_ROWS', `По фильтру больше ${REPORT_LIMIT.toLocaleString('ru-RU')} задач. Сузьте фильтр`);
+    const describe = Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${String(v)}`).join(', ');
+    const { fileName, buffer } = await exportTaskReport(db, actor, { archived: f.archived, ids, listFilter: describe || 'все задачи' });
+    return reply
+      .header('Content-Type', XLSX_TYPE)
+      .header('Content-Disposition', `attachment; filename="tasks-list.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)
       .header('Cache-Control', 'no-store')
       .send(buffer);
   });

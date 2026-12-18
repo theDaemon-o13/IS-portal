@@ -130,6 +130,17 @@ export const tasksApi = {
     return request<TaskStats>('GET', `/api/v1/tasks/stats?${p.toString()}`);
   },
   mailDraft: (raw: string) => request<MailDraft>('POST', '/api/v1/tasks/mail-draft', { raw }),
+  /** Список с текущими фильтрами в Excel (1.16.0) — тот же файл, что у отчёта, право tasks.report. */
+  async listXlsx(f: BoardFilter): Promise<{ blob: Blob; fileName: string }> {
+    const p = boardQs({ ...f, group: false });
+    if (!f.done) p.set('done', 'all');
+    const res = await fetch(`/api/v1/tasks/list.xlsx?${p.toString()}`, { credentials: 'same-origin' });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+      throw new ApiError(res.status, data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? 'Не удалось выгрузить список');
+    }
+    return { blob: await res.blob(), fileName: fileNameFrom(res.headers.get('Content-Disposition'), 'список задач.xlsx') };
+  },
   // Отчёт в Excel (релиз 1.2.0) — по праву tasks.report; больше 100 000 задач — 409 «Сузьте период».
   async report(f: TaskReportFilter): Promise<{ blob: Blob; fileName: string }> {
     const p = new URLSearchParams();

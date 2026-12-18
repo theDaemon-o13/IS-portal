@@ -50,7 +50,8 @@ const makeTask = (title, extra = {}) => api('POST', '/api/v1/tasks', { title: `$
 // С 1.16.0 главный вид — список; доска — ?mode=board (выбор запоминается).
 async function openBoard(query = '') {
   await ui.goto(`/tasks?mode=board&run=${++navSeq}${query}`);
-  await ui.waitFor(`document.querySelectorAll('.board .col').length === 5`, 'доска из пяти колонок');
+  // На телефоне (≤ 640 px, 1.16.0) — одна колонка и пять сегментов-переключателей.
+  await ui.waitFor(`document.querySelectorAll('.board .col').length === 5 || document.querySelectorAll('.board-seg button').length === 5`, 'доска из пяти колонок');
 }
 
 /** Выйти и войти через форму; при первом входе — смена временного пароля. */
@@ -223,12 +224,18 @@ describe('Раскладка карточки (1.13.2)', () => {
       for (const w of [1440, 1100, 860, 375]) {
         await ui.viewport(w, w < 500 ? 812 : 1000);
         await openBoard();
-        for (const t of [title, `${title} (с исполнителем)`]) {
+        for (const [t, key] of [[title, 'new'], [`${title} (с исполнителем)`, 'assigned']]) {
+          if (w <= 640) {
+            const name = statuses.find((s) => s.systemKey === key).value;
+            await ui.click(`[...document.querySelectorAll('.board-seg button')].find((b) => b.textContent.startsWith(${JSON.stringify(name)}))`, `колонка «${name}»`);
+          }
           await ui.waitFor(`!!${card(t)}`, `карточка на ${w} px`);
           assert.equal(await ui.evaluate(check(t)), 'ok', `${w} px: «${t.slice(0, 30)}…»`);
         }
-        assert.equal(await ui.evaluate(`${card(title)}.querySelector('[data-testid=card-comments]').textContent`), '12');
-        assert.equal(await ui.evaluate(`${card(`${title} (с исполнителем)`)}.querySelector('[data-testid=card-comments]').textContent`), '123');
+        if (w > 640) {
+          assert.equal(await ui.evaluate(`${card(title)}.querySelector('[data-testid=card-comments]').textContent`), '12');
+          assert.equal(await ui.evaluate(`${card(`${title} (с исполнителем)`)}.querySelector('[data-testid=card-comments]').textContent`), '123');
+        }
       }
     } finally {
       await ui.viewport(1440, 1000);

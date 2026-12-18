@@ -137,3 +137,16 @@ describe('массовые действия 1.16.0', () => {
     await expect(runBulk(tx, actor, 'archive', { items: [{ id, version: 1 }, { id, version: 1 }] })).rejects.toMatchObject({ code: 'DUPLICATE_TASK' });
   }));
 });
+
+describe('выгрузка списка в Excel (1.16.0, п. 6.4)', () => {
+  it('отчёт по id из фильтра списка — ровно те задачи, что в списке', () => inTx(async (tx) => {
+    const { f, me } = await setup(tx);
+    const { taskReport } = await import('./report.js');
+    const where = boardWhere(f({ view: 'overdue' }), todayIso(), await boardContext(tx));
+    const ids = (await tx.task.findMany({ where, select: { id: true } })).map((t) => t.id);
+    const lines = await taskReport(tx, { ids });
+    expect(lines.map((l) => l.title.replace(/^T\w+ /, '')).sort()).toEqual(['мой просроченный CVE-2099-00001', 'не назначен просроченный']);
+    expect(lines.every((l) => l.overdueDays > 0)).toBe(true);
+    expect(me.id).toBeTruthy();
+  }));
+});

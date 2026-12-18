@@ -29961,6 +29961,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/list.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Список задач в Excel с фильтрами списка (до 100000 задач; больше — 409) */
+        get: {
+            parameters: {
+                query?: {
+                    archived?: "true" | "false";
+                    categoryId?: string;
+                    automationId?: string;
+                    overdue?: "true" | "false";
+                    chainId?: string;
+                    q?: string;
+                    group?: "true" | "false";
+                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    assignees?: string;
+                    sources?: string;
+                    due?: "overdue" | "today" | "week" | "none";
+                    priorityId?: string;
+                    status?: string;
+                    done?: "period" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/stats": {
         parameters: {
             query?: never;

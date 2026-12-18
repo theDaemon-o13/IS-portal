@@ -5,8 +5,8 @@ import { useHotkey } from '../../components/hotkeys';
 import { Overlay } from '../../components/Overlay';
 import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
-import { dueLabel, initials } from './logic';
-import type { SortKey } from './filters';
+import { dueLabel, initials, originText } from './logic';
+import { LIST_COL_LABEL, LIST_COLS, type ListCol, type ListLayout, type SortKey } from './filters';
 
 const PAGE = 50;
 const FLASH_MS = 1200;
@@ -34,12 +34,19 @@ interface Props {
   onMeta: (p: TaskListPage | undefined) => void;
   /** Порядок загруженных строк — для ↑/↓ в карточке (1.16.0). */
   onRows?: (ids: string[]) => void;
+  /** Столбцы и плотность (п. 6.4): хранятся у пользователя и в сохранённых видах. */
+  layout: ListLayout;
+  onLayout: (l: ListLayout) => void;
+  /** «Excel» — право tasks.report. */
+  canExport: boolean;
 }
 
 /** Что сделать с выбранными — окно перед применением. */
 /** С какого числа задач массовое действие подтверждается вводом числа. */
 export const CONFIRM_TYPE = 50;
 type Pending = { action: BulkAction; refs: TaskRef[]; label: string; body: Parameters<typeof tasksApi.bulk>[2] };
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 const ACTION_DONE: Record<BulkAction, string> = {
   take: 'Взято', assign: 'Назначено', status: 'Статус изменён', due: 'Срок изменён', priority: 'Приоритет изменён', archive: 'В архиве', restore: 'Возвращено',
@@ -173,6 +180,30 @@ export function TaskList(p: Props) {
     }
   }
 
+  const has = (c: ListCol) => p.layout.cols.includes(c);
+  const span = 2 + p.layout.cols.length;
+  const [colsOpen, setColsOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const toggleCol = (c: ListCol) => p.onLayout({ ...p.layout, cols: has(c) ? p.layout.cols.filter((x) => x !== c) : LIST_COLS.filter((x) => x === c || has(x)) });
+  const exportXlsx = async () => {
+    setExporting(true);
+    try {
+      const { blob, fileName } = await tasksApi.listXlsx(p.filter);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast(`Выгружено: ${fileName}`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Не удалось выгрузить список', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
   const sortBtn = (key: SortKey, label: string) => {
     const on = p.sort === key;
     return (
@@ -234,20 +265,44 @@ export function TaskList(p: Props) {
         </ul>
       )}
 
+      <div className="row tl-tools">
+        <div className="tl-cols">
+          <button type="button" className="btn ghost sm" aria-haspopup="true" aria-expanded={colsOpen} onClick={() => setColsOpen((v) => !v)}>Столбцы</button>
+          {colsOpen && (
+            <div className="pop tl-cols-pop" role="group" aria-label="Столбцы списка" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setColsOpen(false); } }}>
+              {LIST_COLS.map((c) => (
+                <label key={c} className="opt"><input type="checkbox" checked={has(c)} onChange={() => toggleCol(c)} />{LIST_COL_LABEL[c]}</label>
+              ))}
+              <button type="button" className="btn sm" onClick={() => setColsOpen(false)}>Готово</button>
+            </div>
+          )}
+        </div>
+        <div className="seg sm" role="group" aria-label="Плотность">
+          <button type="button" aria-pressed={p.layout.density === 'normal'} onClick={() => p.onLayout({ ...p.layout, density: 'normal' })}>Обычно</button>
+          <button type="button" aria-pressed={p.layout.density === 'compact'} onClick={() => p.onLayout({ ...p.layout, density: 'compact' })}>Плотно</button>
+        </div>
+        {p.canExport && (
+          <button type="button" className="btn ghost sm" disabled={exporting || !rowsTotal} onClick={() => void exportXlsx()} title="Список с текущими фильтрами в Excel">
+            {exporting ? 'Выгружаю…' : 'Excel'}
+          </button>
+        )}
+      </div>
       <div className="panel tl-wrap">
-        <table className="tl">
+        <table className={`tl${p.layout.density === 'compact' ? ' compact' : ''}`}>
           <thead>
             <tr>
               <th scope="col" className="tl-ck"><input type="checkbox" aria-label="Выбрать задачи на странице" checked={allOnPage} disabled={!rows.length} onChange={pickPage} /></th>
-              <th scope="col" className="tl-n" aria-sort={ariaSort('number')}>{sortBtn('number', '№')}</th>
+              {has('number') && <th scope="col" className="tl-n" aria-sort={ariaSort('number')}>{sortBtn('number', '№')}</th>}
               <th scope="col" aria-sort={ariaSort('source')}>Задача <span className="th-sub">{sortBtn('source', 'источник')}</span></th>
-              <th scope="col" className="tl-who" aria-sort={ariaSort('assignee')}>{sortBtn('assignee', 'Исполнитель')}</th>
-              <th scope="col" className="tl-st" aria-sort={ariaSort('status')}>{sortBtn('status', 'Статус')}</th>
-              <th scope="col" className="tl-due" aria-sort={ariaSort('due')}>{sortBtn('due', 'Срок')}</th>
+              {has('assignee') && <th scope="col" className="tl-who" aria-sort={ariaSort('assignee')}>{sortBtn('assignee', 'Исполнитель')}</th>}
+              {has('status') && <th scope="col" className="tl-st" aria-sort={ariaSort('status')}>{sortBtn('status', 'Статус')}</th>}
+              {has('priority') && <th scope="col" className="tl-pr">Приоритет</th>}
+              {has('created') && <th scope="col" className="tl-cr">Создана</th>}
+              {has('due') && <th scope="col" className="tl-due" aria-sort={ariaSort('due')}>{sortBtn('due', 'Срок')}</th>}
             </tr>
           </thead>
           <tbody ref={body}>
-            {q.isPending && [0, 1, 2, 3, 4].map((i) => <tr key={i}><td colSpan={6}><span className="skel" /></td></tr>)}
+            {q.isPending && [0, 1, 2, 3, 4].map((i) => <tr key={i}><td colSpan={span}><span className="skel" /></td></tr>)}
             {rows.map((t, i) => {
               const due = dueLabel(t, p.today);
               const sel = picked.has(t.id);
@@ -258,27 +313,31 @@ export function TaskList(p: Props) {
                   onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(t.id); }}
                   onClick={(e) => { if ((e.target as HTMLElement).closest('input,button,a')) return; p.onOpen(t.id); }}>
                   <td className="tl-ck"><input type="checkbox" aria-label={`Выбрать задачу #${t.number}`} checked={sel} onChange={() => togglePick(t)} /></td>
-                  <td className="tl-n mono">{t.number}</td>
+                  {has('number') && <td className="tl-n mono">{t.number}</td>}
                   <td className="tl-t">
-                    <span className="tl-title">{t.title}</span>
-                    <span className="tl-sub">
-                      {t.category.value}
-                      {t.chain && <> · <button type="button" className="tl-link" onClick={() => p.onOpenChain(t.chain?.id ?? '')}>{t.chain.title}</button></>}
-                      {t.commentCount > 0 && <> · комментариев {t.commentCount}</>}
-                    </span>
+                    <span className="tl-title">{!has('number') && <span className="mono hint">#{t.number} </span>}{t.title}</span>
+                    {p.layout.density === 'normal' && (
+                      <span className="tl-sub" data-testid="tl-sub">
+                        {t.category.value} · {originText(t)}
+                        {t.chain && <> · <button type="button" className="tl-link" onClick={() => p.onOpenChain(t.chain?.id ?? '')}>{t.chain.title}</button></>}
+                        {t.commentCount > 0 && <> · комментариев {t.commentCount}</>}
+                      </span>
+                    )}
                   </td>
-                  <td className="tl-who">
+                  {has('assignee') && <td className="tl-who">
                     {t.assignee
                       ? <span className="tl-person"><span className="avatar sm" aria-hidden="true">{initials(t.assignee.fullName)}</span><span className="tl-name">{t.assignee.fullName}</span></span>
                       : <span className="tl-person"><span className="avatar sm ghost" aria-hidden="true">?</span><span className="hint">не назначена</span></span>}
-                  </td>
-                  <td className="tl-st"><span className="chip">{t.status.value}</span></td>
-                  <td className={`tl-due mono${due.late ? ' late' : ''}`}>{due.text}</td>
+                  </td>}
+                  {has('status') && <td className="tl-st"><span className="chip">{t.status.value}</span></td>}
+                  {has('priority') && <td className="tl-pr">{t.priority.value}</td>}
+                  {has('created') && <td className="tl-cr mono">{fmtDate(t.createdAt)}</td>}
+                  {has('due') && <td className={`tl-due mono${due.late ? ' late' : ''}`}>{due.text}</td>}
                 </tr>
               );
             })}
             {q.isSuccess && rows.length === 0 && (
-              <tr><td colSpan={6}><div className="empty" data-testid="list-empty">{p.filter.archived ? 'В архиве таких задач нет' : 'Задач по этим фильтрам нет'}</div></td></tr>
+              <tr><td colSpan={span}><div className="empty" data-testid="list-empty">{p.filter.archived ? 'В архиве таких задач нет' : 'Задач по этим фильтрам нет'}</div></td></tr>
             )}
           </tbody>
         </table>

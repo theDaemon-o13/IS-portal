@@ -13,8 +13,8 @@ import {
 import { FilterBar, FilterPop, type Option } from './FilterBar';
 import { TaskList } from './TaskList';
 import {
-  apiFilter, deleteView, FILTER_KEYS, isDefault, loadLast, loadMode, loadViews, parseFilters, saveLast, saveMode, saveView,
-  writeFilters, type Mode, type SavedView, type TaskFilters,
+  apiFilter, deleteView, FILTER_KEYS, isDefault, loadLast, loadLayout, loadMode, loadViews, parseFilters, saveLast, saveLayout, saveMode, saveView,
+  writeFilters, type ListLayout, type Mode, type SavedView, type TaskFilters,
 } from './filters';
 import { ChainPanel } from './ChainPanel';
 import { SystemChainCard } from './SystemChainCard';
@@ -23,6 +23,7 @@ import { MailDrawer } from './MailDrawer';
 import { TaskDrawer } from './TaskDrawer';
 import { TaskBulkDialog } from './TaskBulkDialog';
 import { Select } from '../../components/Select';
+import { useMediaQuery } from '../../components/DetailPanel';
 
 /** Сдвиг указателя, после которого нажатие на карточку — перетаскивание, а не щелчок. */
 const DRAG_PX = 5;
@@ -63,8 +64,10 @@ function saveGroupChains(on: boolean) {
     // хранилище недоступно — выбор просто не запомнится
   }
 }
-function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep, picking, picked, onPick, selected = false, ghost = false, onOpenChain }: {
+function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep, picking, picked, onPick, selected = false, ghost = false, onOpenChain, statusMenu }: {
   t: Task; today: string; archived: boolean; drag: Drag | null;
+  /** 375 px (1.16.0, п. 6.3): перетаскивания нет — «Сменить статус» списком на карточке (то же право и те же проверки). */
+  statusMenu?: { statuses: readonly { id: string; value: string }[]; onPick: (t: Task, statusId: string) => void };
   /** Метка цепочки на карточке (1.7.0): без группировки или одна задача цепочки в колонке; щелчок открывает цепочку. */
   onOpenChain?: (chainId: string) => void;
   /** Карточка открыта справа — подсвечена на доске. */
@@ -139,6 +142,14 @@ function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep
           </button>
         </div>
       )}
+      {statusMenu && !archived && !ghost && (
+        <div className="card-step" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Select className="inp sm" aria-label={`Сменить статус: ${t.title}`} value="" onChange={(e) => { if (e.target.value) statusMenu.onPick(t, e.target.value); }}>
+            <option value="">Сменить статус…</option>
+            {statusMenu.statuses.filter((x) => x.id !== t.status.id).map((x) => <option key={x.id} value={x.id}>{x.value}</option>)}
+          </Select>
+        </div>
+      )}
       {step && (
         <div className="card-step">
           <button className="btn sm" type="button" onPointerDown={(e) => e.stopPropagation()}
@@ -204,6 +215,9 @@ export function TasksPage() {
   const [pendingMove, setPendingMove] = useState<{ t: Task; statusId: string; comment: string } | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  // 375 px (п. 6.3): одна колонка на экран, переключатель сегментами с числами.
+  const phone = useMediaQuery('(max-width: 640px)');
+  const [phoneCol, setPhoneCol] = useState<string | null>(null);
   const today = todayLocal();
 
   const statuses = useQuery({ queryKey: tkeys.statuses, queryFn: () => settingsApi.items('task_statuses', false) });
@@ -314,6 +328,15 @@ export function TasksPage() {
     else step.mutate({ t, action: a });
   };
 
+  // «Сменить статус» на карточке (телефон): как отпускание карточки над колонкой.
+  const pickStatus = (t: Task, statusId: string) => {
+    if (needsComment(cols, t.status.id, statusId)) {
+      move.reset();
+      setPendingMove({ t, statusId, comment: '' });
+    } else move.mutate({ t, statusId });
+  };
+  const statusMenu = phone && canOverride ? { statuses: cols, onPick: pickStatus } : undefined;
+
   // Перетаскивание: нажатие → сдвиг больше DRAG_PX → карточка едет за указателем; отпускание над колонкой меняет статус.
   // Без сдвига это щелчок — открывается карточка.
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>, t: Task) => {
@@ -391,13 +414,15 @@ export function TasksPage() {
     automation: nameOf(autoOpts, 'правило'), priority: nameOf(prioOpts, 'приоритет'), status: (id: string) => cols.find((c) => c.id === id)?.value ?? 'статус',
   };
   const [saved, setSaved] = useState<SavedView[]>(() => loadViews(me.id));
+  const [layout, setLayoutState] = useState<ListLayout>(() => loadLayout(me.id));
+  const setLayout = (l: ListLayout) => { setLayoutState(l); saveLayout(me.id, l); };
   const [naming, setNaming] = useState<string | null>(null);
   const onSaveView = () => setNaming('');
   const commitView = (e: FormEvent) => {
     e.preventDefault();
     if (naming === null) return;
     try {
-      setSaved(saveView(me.id, naming, f, mode));
+      setSaved(saveView(me.id, naming, f, mode, undefined, layout));
       toast(`Вид «${naming.trim()}» сохранён`);
       setNaming(null);
     } catch (err) {
@@ -408,6 +433,7 @@ export function TasksPage() {
     saveMode(v.mode);
     saveLast(me.id, v.filters);
     setSearch(v.filters.q);
+    if (v.layout) setLayout(v.layout);
     setParams((pp) => { const n = writeFilters(pp, v.filters); n.set('mode', v.mode); return n; });
   };
   const onDeleteView = (v: SavedView) => setSaved(deleteView(me.id, v.id));
@@ -422,6 +448,7 @@ export function TasksPage() {
     overdue: autoChains.reduce((s0, x) => s0 + x.overdue, 0),
   };
   const showAutoLane = mode === 'board' && systemGroup && !f.archived && autoSummary.chains > 0;
+  const activeCol = phone ? (cols.find((c) => c.id === phoneCol) ?? cols.find((c) => (columnsData.get(c.id)?.total ?? 0) > 0) ?? cols[0])?.id : undefined;
 
   // ↑/↓ карточки: соседи по списку или по колонкам доски слева направо, сверху вниз.
   const navIds = mode === 'list' ? listIds : cols.flatMap((c) => sortColumn(columnItems(c.id)).map((t) => t.id));
@@ -495,13 +522,23 @@ export function TasksPage() {
           openId={openId} onOpen={openTask} onOpenChain={(id) => setParam({ chain: id })} onFilterChain={(id) => setFilters({ ...f, chainId: id })}
           today={today} meId={me.id} canAssign={canAssign} canOverride={canOverride} canDelete={canDelete}
           onDelete={(ids) => setBulk({ action: 'delete', ids })}
-          people={(people.data?.items ?? []).map((x) => ({ id: x.id, fullName: x.fullName }))} statuses={cols} onMeta={setListMeta} onRows={setListIds} />
+          people={(people.data?.items ?? []).map((x) => ({ id: x.id, fullName: x.fullName }))} statuses={cols} onMeta={setListMeta} onRows={setListIds}
+          layout={layout} onLayout={setLayout} canExport={me.permissions.includes('tasks.report')} />
       ) : (
         <>
           {tasks.isError && <div className="form-error">{tasks.error.message}</div>}
+          {phone && (
+            <div className="seg board-seg" role="group" aria-label="Колонка доски">
+              {cols.map((c) => (
+                <button key={c.id} type="button" aria-pressed={c.id === activeCol} onClick={() => setPhoneCol(c.id)}>
+                  {c.value} <span className="count">{fmt(columnsData.get(c.id)?.total ?? 0)}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <section className="lane" aria-label="Задачи">
             {showAutoLane && <h2 className="lane-h">Задачи</h2>}
-            <div ref={boardRef} className={`board${drag?.moving ? ' is-dragging' : ''}`}>
+            <div ref={boardRef} className={`board${drag?.moving ? ' is-dragging' : ''}${phone ? ' phone' : ''}`}>
               {cols.map((c) => {
                 const col = columnsData.get(c.id);
                 const items = sortColumn(columnItems(c.id));
@@ -511,7 +548,8 @@ export function TasksPage() {
                 const isDone = c.id === doneCol?.id;
                 // Пустая колонка — узкая полоса с названием и нулём (в обеих дорожках одинаково, колонки дорожек совпадают);
                 // узкая полоса принимает карточку при перетаскивании (подсвечивается), раскладка под указателем не прыгает.
-                const collapsed = tasks.isSuccess && total === 0;
+                const collapsed = tasks.isSuccess && total === 0 && !phone;
+                if (phone && c.id !== activeCol) return null;
                 const over = drag?.moving && drag.over === c.id && drag.task.status.id !== c.id;
                 return (
                   <div key={c.id} className={`col${over ? ' over' : ''}${collapsed ? ' collapsed' : ''}`} data-status={c.id} aria-label={`Колонка «${c.value}»`}>
@@ -528,7 +566,7 @@ export function TasksPage() {
                       return (
                         <SystemChainCard key={key} cell={cell} statusId={c.id} archived={f.archived} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: cell.chain.id })}
                           renderTask={(t) => (
-                            <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride} onPointerDown={onPointerDown} onOpen={openTask}
+                            <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride && !phone} onPointerDown={onPointerDown} onOpen={openTask}
                               onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id} />
                           )}
                           onTakeAll={onTakeAll} taking={takeAll.isPending} />
@@ -536,8 +574,8 @@ export function TasksPage() {
                     })}
                     {columnEntries(items, group, systemGroup).map((e) => {
                       const card = (t: Task, standalone = true) => (
-                        <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride} onPointerDown={onPointerDown} onOpen={openTask}
-                          onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id}
+                        <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride && !phone} onPointerDown={onPointerDown} onOpen={openTask}
+                          onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id} statusMenu={statusMenu}
                           onOpenChain={!standalone ? undefined : (id: string) => setParam({ chain: id })} />
                       );
                       if (e.kind === 'task') return card(e.t);
@@ -588,10 +626,11 @@ export function TasksPage() {
                 <span className="hint">{fmt(autoSummary.chains)} {autoSummary.chains === 1 ? 'цепочка' : 'цепочек'} · {fmt(autoSummary.records)} задач{autoSummary.overdue ? ` · ${fmt(autoSummary.overdue)} просрочено` : ''}</span>
               </button>
               {autoOpen && (
-                <div className="board board-auto">
+                <div className={`board board-auto${phone ? ' phone' : ''}`}>
                   {cols.map((c) => {
                     const cells = columnsData.get(c.id)?.systemChains ?? [];
                     const empty = (columnsData.get(c.id)?.total ?? 0) === 0;
+                    if (phone && c.id !== activeCol) return null;
                     return (
                       <div key={c.id} className={`acol${empty ? ' collapsed' : ''}`} data-status={c.id} aria-label={`Автозадачи: «${c.value}»`}>
                         {cells.map((cell) => {
@@ -601,7 +640,7 @@ export function TasksPage() {
                           return (
                             <SystemChainCard key={key} cell={cell} statusId={c.id} archived={f.archived} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: cell.chain.id })}
                               renderTask={(t) => (
-                                <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride} onPointerDown={onPointerDown} onOpen={openTask}
+                                <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride && !phone} onPointerDown={onPointerDown} onOpen={openTask}
                                   onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id} />
                               )}
                               onTakeAll={onTakeAll} taking={takeAll.isPending} />

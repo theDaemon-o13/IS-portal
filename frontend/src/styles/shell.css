@@ -674,11 +674,25 @@ textarea.inp{resize:vertical;line-height:1.45}
 .icon-btn.sm{width:30px;height:30px;font-size:14px;text-decoration:none}
 .icon-btn:disabled{opacity:.4;cursor:default}
 .dp-tabs{display:inline-flex;align-self:flex-start;margin-top:4px}
-.dp-tabs button{height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--text-2);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.dp-tabs button[aria-selected="true"]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .more{position:relative;margin-left:auto}
 .more-pop{position:fixed;z-index:80;min-width:220px;display:flex;flex-direction:column;padding:4px}
 .more-pop .opt{justify-content:flex-start;text-align:left}
 .opt-hint{padding:6px 10px;font-size:12px}
 .task-page{max-width:880px}
 .task-page .dp-inline{position:static;max-height:none}
+/* Доска на телефоне (1.16.0, п. 6.3): сегменты колонок и одна колонка во всю ширину. */
+.board-seg{display:flex;width:100%;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.board-seg button{flex:1 0 auto;white-space:nowrap;min-height:36px;padding:0 10px}
+.board.phone > .col,.board-auto.phone > .acol{flex:1 1 100%;min-width:0;max-height:none}
+.card-step .inp.sm{height:32px;font-size:13px}
+/* Список задач: столбцы, плотность, Excel (1.16.0, п. 6.4). */
+.tl-tools{justify-content:flex-end;gap:8px;margin:0 0 8px}
+.tl-cols{position:relative}
+.tl-cols-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:200px;display:flex;flex-direction:column;gap:2px}
+.tl-cols-pop .opt{display:flex;gap:8px;align-items:center;height:32px;padding:0 8px;cursor:pointer}
+.tl-cols-pop .btn{margin-top:4px;align-self:flex-end}
+.seg.sm button{height:28px;padding:0 10px;font-size:12.5px}
+.tl.compact td{padding-top:5px;padding-bottom:5px}
+.tl.compact .avatar.sm{width:20px;height:20px;font-size:9px}
+.tl .tl-pr,.tl .tl-cr{width:110px;white-space:nowrap}
+.tl-tools .seg{width:auto}

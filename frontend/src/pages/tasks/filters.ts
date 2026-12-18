@@ -144,11 +144,23 @@ export function toggle(list: readonly string[], id: string): string[] {
 
 // ---------- localStorage: последний набор, режим, сохранённые виды ----------
 
-export interface SavedView { id: string; name: string; filters: TaskFilters; mode: Mode }
+/** Столбцы списка (п. 6.4): «Задача» всегда; остальные — выбором. Плотность — обычная или плотная. */
+export const LIST_COLS = ['number', 'assignee', 'status', 'due', 'priority', 'created'] as const;
+export type ListCol = (typeof LIST_COLS)[number];
+export const LIST_COL_LABEL: Record<ListCol, string> = { number: '№', assignee: 'Исполнитель', status: 'Статус', due: 'Срок', priority: 'Приоритет', created: 'Создана' };
+export interface ListLayout { cols: ListCol[]; density: 'normal' | 'compact' }
+export const DEFAULT_LAYOUT: ListLayout = { cols: ['number', 'assignee', 'status', 'due'], density: 'normal' };
+export function sanitizeLayout(v: unknown): ListLayout {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<ListLayout>;
+  const cols = Array.isArray(o.cols) ? LIST_COLS.filter((c) => (o.cols as unknown[]).includes(c)) : DEFAULT_LAYOUT.cols;
+  return { cols, density: o.density === 'compact' ? 'compact' : 'normal' };
+}
+export interface SavedView { id: string; name: string; filters: TaskFilters; mode: Mode; layout?: ListLayout }
 export const SAVED_MAX = 20;
 const LAST_KEY = (userId: string) => `ibportal.tasks.last.${userId}`;
 const VIEWS_KEY = (userId: string) => `ibportal.tasks.views.${userId}`;
 const MODE_KEY = 'ibportal.tasks.mode';
+const LAYOUT_KEY = (userId: string) => `ibportal.tasks.layout.${userId}`;
 
 interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void }
 const ls = (): Store | null => {
@@ -188,23 +200,30 @@ export function loadMode(store: Store | null = ls()): Mode {
 export function saveMode(mode: Mode, store: Store | null = ls()) {
   try { store?.setItem(MODE_KEY, mode); } catch { /* не критично */ }
 }
+export function loadLayout(userId: string, store: Store | null = ls()): ListLayout {
+  const v = read<unknown>(store, LAYOUT_KEY(userId));
+  return v ? sanitizeLayout(v) : { ...DEFAULT_LAYOUT, cols: [...DEFAULT_LAYOUT.cols] };
+}
+export function saveLayout(userId: string, layout: ListLayout, store: Store | null = ls()) {
+  try { store?.setItem(LAYOUT_KEY(userId), JSON.stringify(sanitizeLayout(layout))); } catch { /* не критично */ }
+}
 export function loadViews(userId: string, store: Store | null = ls()): SavedView[] {
   const v = read<unknown[]>(store, VIEWS_KEY(userId));
   if (!Array.isArray(v)) return [];
   return v.flatMap((x) => {
     const o = x as Partial<SavedView>;
     if (typeof o.id !== 'string' || typeof o.name !== 'string' || !o.name.trim()) return [];
-    return [{ id: o.id, name: o.name.slice(0, 60), filters: sanitize(o.filters), mode: o.mode === 'board' ? 'board' : 'list' } as SavedView];
+    return [{ id: o.id, name: o.name.slice(0, 60), filters: sanitize(o.filters), mode: o.mode === 'board' ? 'board' : 'list', ...(o.layout ? { layout: sanitizeLayout(o.layout) } : {}) } as SavedView];
   }).slice(0, SAVED_MAX);
 }
 /** Сохранить вид: то же имя (без регистра) — заменить; больше SAVED_MAX — ошибка, а не тихая потеря. */
-export function saveView(userId: string, name: string, filters: TaskFilters, mode: Mode, store: Store | null = ls()): SavedView[] {
+export function saveView(userId: string, name: string, filters: TaskFilters, mode: Mode, store: Store | null = ls(), layout?: ListLayout): SavedView[] {
   const clean = name.trim().slice(0, 60);
   if (!clean) throw new Error('Введите название вида');
   const list = loadViews(userId, store);
   const same = list.find((v) => v.name.toLocaleLowerCase('ru') === clean.toLocaleLowerCase('ru'));
   if (!same && list.length >= SAVED_MAX) throw new Error(`Видов не больше ${SAVED_MAX} — удалите ненужный`);
-  const item: SavedView = { id: same?.id ?? `v${Date.now().toString(36)}`, name: clean, filters, mode };
+  const item: SavedView = { id: same?.id ?? `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, name: clean, filters, mode, ...(layout ? { layout: sanitizeLayout(layout) } : {}) };
   const next = same ? list.map((v) => (v.id === same.id ? item : v)) : [...list, item];
   store?.setItem(VIEWS_KEY(userId), JSON.stringify(next));
   return next;

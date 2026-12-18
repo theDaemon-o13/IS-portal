@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeCount, apiFilter, deleteView, EMPTY, isDefault, loadLast, loadMode, loadViews, parseFilters, plaques, SAVED_MAX, saveLast, saveMode, saveView, toggle, writeFilters } from './filters';
+import { activeCount, apiFilter, DEFAULT_LAYOUT, deleteView, EMPTY, isDefault, loadLast, loadLayout, loadMode, loadViews, parseFilters, plaques, SAVED_MAX, saveLast, saveLayout, saveMode, saveView, sanitizeLayout, toggle, writeFilters } from './filters';
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
@@ -71,5 +71,16 @@ describe('фильтры задач (1.16.0)', () => {
     expect(() => saveView('u1', 'Лишний', EMPTY, 'list', s)).toThrow(`не больше ${SAVED_MAX}`);
     const first = loadViews('u1', s)[0];
     expect(deleteView('u1', first?.id ?? '', s)).toHaveLength(SAVED_MAX - 1);
+  });
+
+  it('столбцы и плотность: мусор отбрасывается, «Задача» не выбирается, вид хранит раскладку', () => {
+    expect(sanitizeLayout({ cols: ['due', 'чужое', 'number'], density: 'x' })).toEqual({ cols: ['number', 'due'], density: 'normal' });
+    expect(sanitizeLayout(null)).toEqual(DEFAULT_LAYOUT);
+    const s = mem();
+    saveLayout('u1', { cols: ['due'], density: 'compact' }, s);
+    expect(loadLayout('u1', s)).toEqual({ cols: ['due'], density: 'compact' });
+    const views = saveView('u1', 'Плотно', { ...EMPTY }, 'list', s, { cols: ['status'], density: 'compact' });
+    expect(loadViews('u1', s)[0]?.layout).toEqual({ cols: ['status'], density: 'compact' });
+    expect(views).toHaveLength(1);
   });
 });

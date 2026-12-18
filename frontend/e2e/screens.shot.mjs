@@ -14,6 +14,8 @@ const SCREENS = [
   ['dashboard', '/dashboard'],
   ['tasks', '/tasks?mode=list'],
   ['tasks-board', '/tasks?mode=board'],
+  // Карточка задачи (п. 6.5): первая вымышленная задача, id подставляется после создания.
+  ['tasks-card', '/tasks?mode=list&task=FIRST'],
   ['registers', '/registers'],
   ['vulns', '/vulns'],
   ['assets', '/assets'],
@@ -57,6 +59,7 @@ it('скриншоты экранов в обеих темах и на 375 px', 
   await ui.type(`document.querySelector('input[name=password]')`, process.env.E2E_PASSWORD);
   await ui.click(`document.querySelector('form button[type=submit]')`);
   await ui.waitFor(`location.pathname !== '/login'`, 'вход');
+  let firstTask = null;
   // Вымышленные задачи для «Задач» (на одноразовой базе e2e пусто): свои, без исполнителя, просроченные.
   if (SCREENS.some(([n]) => n.startsWith('tasks'))) {
     const me = await ui.evaluate(`fetch('/api/v1/auth/me').then((r) => r.json()).then((j) => j.user.id)`);
@@ -73,12 +76,13 @@ it('скриншоты экранов в обеих темах и на 375 px', 
     ];
     for (const [title, assigneeId, dueDate] of demo) {
       const body = JSON.stringify({ title, categoryId: cat, assigneeId, dueDate });
-      await ui.evaluate(`fetch('/api/v1/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(body)} })`);
+      const id = await ui.evaluate(`fetch('/api/v1/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(body)} }).then((r) => r.json()).then((j) => j.id)`);
+      firstTask ??= id;
     }
   }
   for (const [name, path] of SCREENS) {
     await ui.viewport(1440, 1000);
-    await ui.goto(path);
+    await ui.goto(path.replace('FIRST', firstTask ?? ''));
     await sleep(1500);
     for (const t of ['light', 'dark']) await shot(name, t, 1440);
     for (const t of ['light', 'dark']) await shot(name, t, 375);
