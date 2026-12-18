@@ -8,7 +8,7 @@ import { tasksApi, tkeys, type Task } from '../../api/tasks';
 import { vkeys, vulnsApi } from '../../api/vulns';
 import { useToast } from '../../components/Toast';
 import { dueLabel, type ProcessAction } from '../tasks/logic';
-import { dayTitle, plural, quickAction, vulnTotals } from './logic';
+import { dayTitle, plural, quickAction, vulnByGroup } from './logic';
 
 /**
  * «Мой день» (1.16.0, задание, раздел 5): стартовая страница сотрудника ИБ. Что сделать мне сегодня — мои задачи по
@@ -22,7 +22,9 @@ export function TodayPage() {
   const day = useQuery({ queryKey: tkeys.myDay, queryFn: tasksApi.myDay });
   const statuses = useQuery({ queryKey: tkeys.statuses, queryFn: () => settingsApi.items('task_statuses', false) });
   const docs = useQuery({ queryKey: docKeys.summary, queryFn: docsApi.summary });
+  const docList = useQuery({ queryKey: docKeys.list({ archived: false, waiting: true }), queryFn: () => docsApi.list({ archived: false, waiting: true }) });
   const vulns = useQuery({ queryKey: vkeys.overview, queryFn: vulnsApi.overview });
+  const vulnGroups = useQuery({ queryKey: vkeys.groups, queryFn: vulnsApi.groups });
   const duty = useQuery({ queryKey: dutyKeys.now, queryFn: dutyApi.now });
   const myDuty = useQuery({ queryKey: dutyKeys.my, queryFn: dutyApi.my });
 
@@ -37,7 +39,9 @@ export function TodayPage() {
 
   const d = day.data;
   const cols = statuses.data?.items ?? [];
-  const v = vulnTotals(vulns.data?.nodes ?? []);
+  const vg = vulns.data && vulnGroups.data ? vulnByGroup(vulnGroups.data.items, vulns.data.nodes) : null;
+  const ack = myDuty.data?.pendingAck ?? [];
+  const approve = (docs.data?.waitingForMe ?? 0) + ack.length;
   const firstName = me.fullName.split(/\s+/)[1] ?? me.fullName;
 
   const row = (t: Task) => {
@@ -68,7 +72,8 @@ export function TodayPage() {
   );
 
   const c = d?.mine.counts;
-  const nothing = d && c && c.overdue + c.today + c.week === 0 && d.review.total === 0;
+  const nothing = d && c && c.overdue + c.today + c.week === 0;
+  const shown = (docList.data?.items ?? []).filter((x) => x.waitingForMe).slice(0, 5);
 
   return (
     <>
@@ -82,27 +87,31 @@ export function TodayPage() {
         </div>
       </div>
 
-      <div className="today-kpis" role="list" aria-label="Коротко">
+      <h2 className="sr-only">Требует внимания</h2>
+      <div className="today-kpis" role="list" aria-label="Требует внимания">
         <Link role="listitem" className={`kpi kpi-link${c?.overdue ? ' bad' : ''}`} to="/tasks?overdue=1" data-testid="today-kpi-overdue">
-          <div className="l">Мои просроченные</div><div className="v">{c?.overdue ?? '—'}</div>
+          <div className="l">Просрочено у меня</div><div className="v">{c?.overdue ?? '—'}</div>
         </Link>
-        <div role="listitem" className="kpi"><div className="l">Срок сегодня</div><div className="v">{c?.today ?? '—'}</div></div>
-        <div role="listitem" className="kpi"><div className="l">На этой неделе</div><div className="v">{c?.week ?? '—'}</div></div>
-        <div role="listitem" className={`kpi${d?.review.total ? ' warn' : ''}`} data-testid="today-kpi-review">
-          <div className="l">Ждут моей проверки</div><div className="v">{d?.review.total ?? '—'}</div>
-        </div>
+        <a role="listitem" className="kpi kpi-link" href="#today-today" data-testid="today-kpi-today">
+          <div className="l">Срок сегодня</div><div className="v">{c?.today ?? '—'}</div>
+        </a>
+        <a role="listitem" className={`kpi kpi-link${d?.review.total ? ' warn' : ''}`} href="#today-review" data-testid="today-kpi-review">
+          <div className="l">Жду моей проверки</div><div className="v">{d?.review.total ?? '—'}</div>
+        </a>
+        <Link role="listitem" className={`kpi kpi-link${approve ? ' warn' : ''}`} to="/documents?filter=waiting" data-testid="today-kpi-approve">
+          <div className="l">Согласовать и ознакомиться</div><div className="v">{docs.data && myDuty.data ? approve : '—'}</div>
+        </Link>
       </div>
 
       <div className="today-grid">
         <div className="panel today-main">
-          <div className="panel-h"><h3>Что сделать</h3></div>
+          <div className="panel-h"><h3>Мои задачи</h3>{c && <span className="hint">открытых — {c.total}</span>}</div>
           <div className="today-body">
             {day.isError && <div className="banner red">Не удалось загрузить задачи. Обновите страницу.</div>}
             {day.isPending && <><span className="skel" /><span className="skel" /><span className="skel" /></>}
-            {nothing && <div className="empty" data-testid="today-empty">На сегодня и эту неделю задач со сроком нет.{c?.noDue ? ` Без срока — ${c.noDue}.` : ''}</div>}
-            {d && d.review.total > 0 && group('Ждут моей проверки', d.review.items, d.review.total, 'today-review')}
+            {nothing && <div className="empty" data-testid="today-empty">На сегодня и эту неделю задач со сроком нет.</div>}
             {d && d.mine.counts.overdue > 0 && group('Просрочено', d.mine.overdue, d.mine.counts.overdue, 'today-overdue', ' bad')}
-            {d && d.mine.counts.today > 0 && group('Сегодня', d.mine.today, d.mine.counts.today, 'today-today')}
+            {d && d.mine.counts.today > 0 && <div id="today-today">{group('Сегодня', d.mine.today, d.mine.counts.today, 'today-today')}</div>}
             {d && d.mine.counts.week > 0 && group('На этой неделе', d.mine.week, d.mine.counts.week, 'today-week')}
             {d && c && c.later + c.noDue > 0 && (
               <p className="hint">Позже — {c.later}, без срока — {c.noDue} {plural(c.later + c.noDue, 'задача', 'задачи', 'задач')}. Все — на странице «Задачи».</p>
@@ -110,21 +119,69 @@ export function TodayPage() {
           </div>
         </div>
 
-        <aside className="today-side">
-          <Link className="panel today-card" to="/documents?filter=waiting" data-testid="today-docs">
-            <div className="l">Документы ждут вас</div>
-            <div className="v">{docs.data?.waitingForMe ?? '—'}</div>
-            {!!docs.data?.reviewOverdue && <div className="hint">Пересмотр просрочен: {docs.data.reviewOverdue}</div>}
-          </Link>
-          <Link className="panel today-card" to="/vulns" data-testid="today-vulns">
-            <div className="l">Уязвимости</div>
-            <div className="today-pair">
-              <div><div className={`v${v.overdue ? ' tone-crit' : ''}`}>{vulns.data ? v.overdue : '—'}</div><div className="hint">просрочено</div></div>
-              <div><div className="v">{vulns.data ? v.soon : '—'}</div><div className="hint">срок ≤ 7 дн</div></div>
-            </div>
-          </Link>
+        <aside className="today-side" aria-label="Ждут меня">
+          <section className="panel today-card" id="today-review" data-testid="today-review">
+            <h3 className="l">Жду моей проверки <span className="count">{d?.review.total ?? 0}</span></h3>
+            {d && d.review.total === 0 && <div className="hint">Задач на вашей проверке нет</div>}
+            {d && d.review.items.length > 0 && (
+              <ul className="today-mini">
+                {d.review.items.slice(0, 5).map((t) => (
+                  <li key={t.id} data-testid="today-review-task"><Link to={`/tasks?task=${t.id}`}><span className="mono today-n">#{t.number}</span> {t.title}</Link>
+                    <span className="hint">{t.assignee?.fullName ?? ''}</span></li>
+                ))}
+              </ul>
+            )}
+            {d && d.review.total > 5 && <Link className="btn sm link" to="/tasks">Ещё {d.review.total - 5}</Link>}
+          </section>
+
+          <section className="panel today-card" data-testid="today-approve">
+            <h3 className="l">Согласовать и ознакомиться <span className="count">{approve}</span></h3>
+            {approve === 0 && docs.data && myDuty.data && <div className="hint">Ничего не ждёт вашего решения</div>}
+            {(shown.length > 0 || ack.length > 0) && (
+              <ul className="today-mini">
+                {shown.map((x) => (
+                  <li key={x.id}><Link to={`/documents?doc=${x.id}`}>{x.title}</Link><span className="hint">{x.stageName}</span></li>
+                ))}
+                {ack.map((p) => (
+                  <li key={p.id}><Link to={`/duty?s=${p.id}`}>График SOC · {p.monthLabel}</Link><span className="hint">ознакомиться, версия {p.versionNo}</span></li>
+                ))}
+              </ul>
+            )}
+            {(docs.data?.waitingForMe ?? 0) > shown.length && <Link className="btn sm link" to="/documents?filter=waiting">Все документы, ждущие вас</Link>}
+          </section>
+
+          <section className="panel today-card" data-testid="today-vulns">
+            <h3 className="l"><Link to="/vulns">Сроки уязвимостей</Link></h3>
+            {vg && vg.length === 0 && <div className="hint">Открытых уязвимостей нет</div>}
+            {vg && vg.length > 0 && (
+              <>
+                <div className="today-legend" aria-hidden="true"><span className="k od" />просрочено <span className="k sn" />≤ 7 дн <span className="k lt" />позже</div>
+                <ul className="today-vg">
+                  {vg.slice(0, 6).map((g) => {
+                    const sum = g.overdue + g.soon + g.later || 1;
+                    return (
+                      <li key={g.id}>
+                        <div className="today-vg-h"><Link to="/vulns">{g.name}</Link>
+                          <span className="mono" aria-label={`Просрочено ${g.overdue}, до 7 дней ${g.soon}, позже ${g.later}`}>
+                            <b className={g.overdue ? 'tone-crit' : ''}>{g.overdue}</b> · {g.soon} · {g.later}
+                          </span>
+                        </div>
+                        <div className="today-bar" aria-hidden="true">
+                          <span className="od" style={{ width: `${(g.overdue / sum) * 100}%` }} />
+                          <span className="sn" style={{ width: `${(g.soon / sum) * 100}%` }} />
+                          <span className="lt" style={{ width: `${(g.later / sum) * 100}%` }} />
+                        </div>
+                        {g.notHanded > 0 && <div className="hint">не передано ИКТ — {g.notHanded}</div>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </section>
+
           <Link className="panel today-card" to="/duty" data-testid="today-duty">
-            <div className="l">Дежурство SOC</div>
+            <div className="l">Дежурный SOC</div>
             {duty.data?.current.length ? (
               <ul className="today-duty">
                 {duty.data.current.map((p) => <li key={`${p.userId}-${p.shift.id}`}><b>{p.name}</b> <span className="hint">{p.shift.name}, до {p.endLocal.time}</span></li>)}
@@ -133,7 +190,6 @@ export function TodayPage() {
             {myDuty.data?.upcoming[0] && (
               <div className="hint">Моя ближайшая смена: {myDuty.data.upcoming[0].startLocal.date.split('-').reverse().join('.')} {myDuty.data.upcoming[0].startLocal.time}</div>
             )}
-            {!!myDuty.data?.pendingAck.length && <div className="hint tone-accent">Ознакомьтесь с графиком: {myDuty.data.pendingAck.map((p) => p.monthLabel).join(', ')}</div>}
           </Link>
         </aside>
       </div>

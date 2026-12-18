@@ -82,6 +82,12 @@ describe('«Мой день» (1.16.0)', () => {
     await ui.waitFor(`location.pathname === '/today'`, 'стартовая страница');
     await ui.waitFor(`document.querySelector('h1')?.textContent === 'Мой день'`, 'заголовок');
     assert.equal(await ui.evaluate(`document.querySelector('.rail nav a')?.getAttribute('href')`), '/today', 'первый пункт меню');
+    // Раздел 5 задания: четыре плитки «Требует внимания», справа — проверка, согласование, сроки уязвимостей, дежурный.
+    assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.today-kpis .l')].map((x) => x.textContent)`),
+      ['Просрочено у меня', 'Срок сегодня', 'Жду моей проверки', 'Согласовать и ознакомиться']);
+    for (const id of ['today-review', 'today-approve', 'today-vulns', 'today-duty']) {
+      assert.ok(await ui.evaluate(`!!document.querySelector('.today-side [data-testid=${id}]')`), id);
+    }
   });
 
   it('просроченная — в «Просрочено», число совпадает; «Взять в работу» — одним щелчком', async () => {

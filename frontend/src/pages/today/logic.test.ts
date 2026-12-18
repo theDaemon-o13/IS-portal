@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayTitle, plural, quickAction, vulnTotals } from './logic';
+import { dayTitle, plural, quickAction, vulnByGroup } from './logic';
 
 const cols = [
   { id: 'n', systemKey: 'new', commentForward: false, commentReturn: false },
@@ -23,7 +23,23 @@ describe('«Мой день» (1.16.0)', () => {
     expect(quickAction({ status: st('w', 'work'), actions: ['submit'] }, cols)).toBeNull();
     expect(quickAction({ status: st('w', 'work'), actions: [] }, cols)).toBeNull();
   });
-  it('уязвимости — сумма по узлам', () => {
-    expect(vulnTotals([{ overdue: 2, soon: 1 }, { overdue: 0, soon: 4 }])).toEqual({ overdue: 2, soon: 5 });
+  it('сроки уязвимостей по группам: позже = открыто − просрочено − ≤ 7 дн − не передано; пустые и скрытые не видны', () => {
+    const groups = [
+      { id: 'a', name: 'Группа А', nodes: [{ id: 'n1' }, { id: 'n2' }] },
+      { id: 'b', name: 'Группа Б', nodes: [{ id: 'n3' }] },
+      { id: 'c', name: 'Без группы', hidden: true, nodes: [{ id: 'n4' }] },
+      { id: 'd', name: 'Пустая', nodes: [{ id: 'n5' }] },
+    ];
+    const stats = [
+      { nodeId: 'n1', open: 10, overdue: 2, soon: 3, notHandedOver: 1 },
+      { nodeId: 'n2', open: 4, overdue: 0, soon: 0, notHandedOver: 0 },
+      { nodeId: 'n3', open: 6, overdue: 5, soon: 1, notHandedOver: 0 },
+      { nodeId: 'n4', open: 9, overdue: 9, soon: 0, notHandedOver: 0 },
+      { nodeId: 'n5', open: 0, overdue: 0, soon: 0, notHandedOver: 0 },
+    ];
+    expect(vulnByGroup(groups, stats)).toEqual([
+      { id: 'b', name: 'Группа Б', overdue: 5, soon: 1, later: 0, notHanded: 0 },
+      { id: 'a', name: 'Группа А', overdue: 2, soon: 3, later: 8, notHanded: 1 },
+    ]);
   });
 });

@@ -28,7 +28,31 @@ export function quickAction(t: Pick<Task, 'status' | 'actions'>, statuses: reado
   return null;
 }
 
-/** Уязвимости по всем узлам: просрочено и срок в ближайшие 7 дней. */
-export function vulnTotals(nodes: readonly { overdue: number; soon: number }[]): { overdue: number; soon: number } {
-  return nodes.reduce((s, n) => ({ overdue: s.overdue + n.overdue, soon: s.soon + n.soon }), { overdue: 0, soon: 0 });
+export interface VulnGroupRow { id: string; name: string; overdue: number; soon: number; later: number; notHanded: number }
+
+/**
+ * «Сроки уязвимостей» по группам: просрочено · ≤ 7 дн · позже (срок идёт) и отдельно «не передано ИКТ» (срока нет).
+ * Узлы — из /vulns/groups, числа — из /vulns/overview. Группы без открытых записей и скрытые не показываются.
+ */
+export function vulnByGroup(
+  groups: readonly { id: string; name: string; hidden?: boolean; nodes: readonly { id: string }[] }[],
+  stats: readonly { nodeId: string; open: number; overdue: number; soon: number; notHandedOver: number }[],
+): VulnGroupRow[] {
+  const byNode = new Map(stats.map((s) => [s.nodeId, s]));
+  return groups
+    .filter((g) => !g.hidden)
+    .map((g) => {
+      const r: VulnGroupRow = { id: g.id, name: g.name, overdue: 0, soon: 0, later: 0, notHanded: 0 };
+      for (const n of g.nodes) {
+        const s = byNode.get(n.id);
+        if (!s) continue;
+        r.overdue += s.overdue;
+        r.soon += s.soon;
+        r.notHanded += s.notHandedOver;
+        r.later += Math.max(0, s.open - s.overdue - s.soon - s.notHandedOver);
+      }
+      return r;
+    })
+    .filter((r) => r.overdue + r.soon + r.later + r.notHanded > 0)
+    .sort((a, b) => b.overdue - a.overdue || b.soon - a.soon || a.name.localeCompare(b.name, 'ru'));
 }
