@@ -16,13 +16,16 @@ function fakeRoot() {
 }
 
 describe('тема', () => {
-  it('значения тем до 1.13.0 читаются как новые: light → «Океан», dark и black → «Чёрный океан»', () => {
-    expect(parseThemeMode('light')).toBe('ocean');
-    expect(parseThemeMode('dark')).toBe('black');
-    expect(parseThemeMode('black')).toBe('black');
+  it('прежние значения читаются как новые без миграции: ocean → «Белая», black → «Чёрная»', () => {
+    expect(parseThemeMode('ocean')).toBe('light');
+    expect(parseThemeMode('black')).toBe('dark');
+    expect(parseThemeMode('light')).toBe('light');
+    expect(parseThemeMode('dark')).toBe('dark');
     const store = memoryStore();
-    store.setItem('ibportal.theme', 'dark');
-    expect(loadThemeMode(store)).toBe('black');
+    store.setItem('ibportal.theme', 'black');
+    expect(loadThemeMode(store)).toBe('dark');
+    store.setItem('ibportal.theme', 'ocean');
+    expect(loadThemeMode(store)).toBe('light');
   });
 
   it('по умолчанию «Авто», неизвестное значение тоже «Авто»', () => {
@@ -33,10 +36,10 @@ describe('тема', () => {
 
   it('сохраняет и читает выбор', () => {
     const store = memoryStore();
-    saveThemeMode(store, 'black');
-    expect(loadThemeMode(store)).toBe('black');
-    saveThemeMode(store, 'ocean');
-    expect(loadThemeMode(store)).toBe('ocean');
+    saveThemeMode(store, 'dark');
+    expect(loadThemeMode(store)).toBe('dark');
+    saveThemeMode(store, 'light');
+    expect(loadThemeMode(store)).toBe('light');
   });
 
   it('не падает, если хранилище недоступно', () => {
@@ -45,15 +48,15 @@ describe('тема', () => {
       setItem: () => { throw new Error('denied'); },
     };
     expect(loadThemeMode(broken)).toBe('auto');
-    expect(() => saveThemeMode(broken, 'ocean')).not.toThrow();
+    expect(() => saveThemeMode(broken, 'light')).not.toThrow();
   });
 
-  it('«Чёрный» и «Океан» ставят data-theme, «Авто» снимает', () => {
+  it('«Чёрная» и «Белая» ставят data-theme, «Авто» снимает', () => {
     const root = fakeRoot();
-    applyThemeMode(root, 'black');
-    expect(root.attrs.get('data-theme')).toBe('black');
-    applyThemeMode(root, 'ocean');
-    expect(root.attrs.get('data-theme')).toBe('ocean');
+    applyThemeMode(root, 'dark');
+    expect(root.attrs.get('data-theme')).toBe('dark');
+    applyThemeMode(root, 'light');
+    expect(root.attrs.get('data-theme')).toBe('light');
     applyThemeMode(root, 'auto');
     expect(root.attrs.has('data-theme')).toBe(false);
   });

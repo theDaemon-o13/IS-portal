@@ -1,12 +1,13 @@
-// Оформление (1.13.0, ADR-0047): «Авто / Океан / Чёрный». Хранится только в localStorage (UI-состояние), на сервере
-// темы нет. Значения тем до 1.13.0 читаются как новые: «light» → «Океан», «dark» и «black» → «Чёрный океан».
+// Оформление (1.16.0, «Дизайн v2»): «Авто / Белая / Чёрная». Хранится только в localStorage (UI-состояние), на сервере
+// темы нет. Прежние значения читаются как новые без миграции: «ocean» (1.13.0) и «light» → «Белая»,
+// «black» (1.13.0) и «dark» → «Чёрная».
 
-export type ThemeMode = 'auto' | 'ocean' | 'black';
+export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export const THEME_MODES: { mode: ThemeMode; label: string; title: string }[] = [
-  { mode: 'auto', label: 'Авто', title: 'Как в системе: светлая — «Океан», тёмная — «Чёрный океан»' },
-  { mode: 'ocean', label: 'Океан', title: 'Тема «Океан»' },
-  { mode: 'black', label: 'Чёрный', title: 'Тема «Чёрный океан»' },
+  { mode: 'auto', label: 'Авто', title: 'Как в системе: светлая — «Белая», тёмная — «Чёрная»' },
+  { mode: 'light', label: 'Белая', title: 'Белая тема' },
+  { mode: 'dark', label: 'Чёрная', title: 'Чёрная тема' },
 ];
 
 const STORAGE_KEY = 'ibportal.theme';
@@ -21,10 +22,10 @@ interface ThemeRoot {
   removeAttribute(name: string): void;
 }
 
-/** Прочитать выбор: новые значения и значения тем до 1.13.0; неизвестное — «Авто». */
+/** Прочитать выбор: новые и прежние значения; неизвестное — «Авто». */
 export function parseThemeMode(value: string | null | undefined): ThemeMode {
-  if (value === 'ocean' || value === 'light') return 'ocean';
-  if (value === 'black' || value === 'dark') return 'black';
+  if (value === 'light' || value === 'ocean') return 'light';
+  if (value === 'dark' || value === 'black') return 'dark';
   return 'auto';
 }
 

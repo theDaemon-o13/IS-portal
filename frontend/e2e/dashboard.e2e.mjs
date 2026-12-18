@@ -260,7 +260,7 @@ describe('экран мониторинга', () => {
     await ui.goto('/monitor');
     // Первый слайд набора по умолчанию — «Ключевые показатели» (8 KPI стены).
     await ui.waitFor(`document.querySelectorAll('.mon .mon-kpis-big .mk').length === 8`, 'экран мониторинга с данными');
-    assert.equal(await ui.evaluate(`document.documentElement.dataset.theme ?? ''`), 'black', '«Чёрный океан» по умолчанию');
+    assert.equal(await ui.evaluate(`document.documentElement.dataset.theme ?? ''`), 'dark', 'монитор — всегда чёрная тема');
     assert.equal(await ui.evaluate(`document.documentElement.scrollHeight <= innerHeight`), true, 'без прокрутки');
     assert.equal(await ui.evaluate(`!!document.querySelector('.credit')`), false, 'на мониторе подписи нет');
 

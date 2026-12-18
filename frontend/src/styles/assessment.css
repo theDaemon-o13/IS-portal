@@ -142,7 +142,7 @@ details.sa-target p{white-space:pre-line;margin:8px 0 2px}
 /* презентация: на весь экран, шрифт растёт с экраном; подпись справа внизу, панель слева внизу (как мониторинг) */
 body.sa-ps-open{overflow:hidden}
 .sa-pres{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:auto;color:var(--fg);
-  background:radial-gradient(60vw 55vh at 5% 0%,var(--amb-a),transparent 70%),radial-gradient(50vw 50vh at 100% 100%,var(--amb-c),transparent 70%),var(--bg);
+  background:var(--bg);
   padding:calc(5vh + env(safe-area-inset-top,0px)) max(6vw,env(safe-area-inset-right,0px)) calc(12vh + env(safe-area-inset-bottom,0px)) max(6vw,env(safe-area-inset-left,0px));
   font-size:clamp(14px,calc(.9vh + .55vw),22px)}
 .sa-ps-slide{width:min(1200px,100%);display:grid;gap:2.4vh;align-content:center}
