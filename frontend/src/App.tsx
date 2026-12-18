@@ -21,6 +21,7 @@ import { RegistersPage } from './pages/registers/RegistersPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { StubPage } from './pages/stub/StubPage';
 import { TasksPage } from './pages/tasks/TasksPage';
+import { TodayPage } from './pages/today/TodayPage';
 import { TaskStatsPage } from './pages/tasks/TaskStatsPage';
 import { TaskChainsPage } from './pages/tasks/TaskChainsPage';
 import { VulnsPage } from './pages/vulns/VulnsPage';
@@ -37,7 +38,9 @@ export function App() {
       <Route element={<ProtectedShell />}>
         <Route index element={<HomeRedirect />} />
         {NAV.filter((item) => item.path !== '/monitor').map((item) =>
-          item.path === '/dashboard' ? (
+          item.path === '/today' ? (
+            <Route key={item.path} path="/today" element={<Section item={item}><TodayPage /></Section>} />
+          ) : item.path === '/dashboard' ? (
             <Route key={item.path} path="/dashboard" element={<Section item={item}><DashboardPage /></Section>} />
           ) : item.path === '/settings' ? (
             <Route key={item.path} path="/settings/:tab?" element={<Section item={item}><SettingsPage /></Section>} />

@@ -12,6 +12,7 @@ import { PROCESS_ACTIONS, runAction, TAKE_MANY_MAX, takeMany, withActions } from
 import { exportTaskReport, REPORT_LIMIT, REPORT_PERIODS } from './report.js';
 import { STATS_LIMIT, taskStats } from './stats.js';
 import { replaceReviewer } from './reviewer.js';
+import { myDay } from './today.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 import * as svc from './service.js';
@@ -171,6 +172,27 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     chain: z.object({ id: z.string(), title: z.string() }),
     count: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), nearestDue: z.string().nullable(), takeable: z.number().int(),
   });
+  app.get('/me/today', {
+    preHandler: view,
+    schema: {
+      tags, summary: '«Мой день»: мои открытые задачи по сроку (просрочено, сегодня, на этой неделе) и задачи на моей проверке. Только чтение',
+      response: {
+        200: z.object({
+          today: IsoDate, weekEnd: IsoDate,
+          mine: z.object({
+            counts: z.object({ overdue: z.number().int(), today: z.number().int(), week: z.number().int(), later: z.number().int(), noDue: z.number().int(), total: z.number().int() }),
+            overdue: z.array(Task), today: z.array(Task), week: z.array(Task),
+          }),
+          review: z.object({ total: z.number().int(), items: z.array(Task) }),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => {
+    const d = await myDay(db, taskActor(request));
+    return { ...d, mine: { ...d.mine, overdue: d.mine.overdue.map(asTask), today: d.mine.today.map(asTask), week: d.mine.week.map(asTask) }, review: { ...d.review, items: d.review.items.map(asTask) } };
+  });
+
   app.get('/tasks/board', {
     preHandler: view,
     schema: {

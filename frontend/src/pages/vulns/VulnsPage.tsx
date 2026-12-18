@@ -24,7 +24,7 @@ import '../../styles/vulns.css';
 import { Select } from '../../components/Select';
 
 type Go = (v: VulnView) => void;
-const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
+const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
 
 function Tree({ groups, stats, view, go, canManage, onNewGroup }: { groups: VulnGroup[]; stats: NodeStats[]; view: VulnView; go: Go; canManage: boolean; onNewGroup: () => void }) {
   const cur = (kind: VulnView['kind'], id?: string) => (view.kind === kind && (kind === 'root' || (view as { id?: string }).id === id) ? 'true' : undefined);

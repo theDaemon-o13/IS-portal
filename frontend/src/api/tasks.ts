@@ -32,6 +32,8 @@ export type MailDraft = Res<'/api/v1/tasks/mail-draft', 'post'>;
 export type NewTask = Body<'/api/v1/tasks', 'post'>;
 export type TaskPatch = Body<'/api/v1/tasks/{id}', 'patch'>;
 export type TaskSummary = Res<'/api/v1/tasks/summary', 'get'>;
+/** «Мой день» (1.16.0). */
+export type MyDay = Res<'/api/v1/me/today', 'get'>;
 export type TaskBulkPreview = Res<'/api/v1/tasks/bulk-delete/preview', 'post'>;
 export type TaskBulkResult = Res<'/api/v1/tasks/bulk-delete/apply', 'post'>;
 /** Фильтр отчёта: период — по дате создания (по умолчанию), сроку или выполнению; даты YYYY-MM-DD включительно. */
@@ -57,6 +59,7 @@ export type SystemDiscoverPreview = Res<'/api/v1/task-chains/discover-system/pre
 export const tasksApi = {
   list: (q: { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; statusId?: string }) =>
     request<TaskPage>('GET', `/api/v1/tasks?archived=${q.archived}${q.categoryId ? `&categoryId=${q.categoryId}` : ''}${q.automationId ? `&automationId=${q.automationId}` : ''}${q.overdue ? '&overdue=true' : ''}${q.chainId ? `&chainId=${q.chainId}` : ''}${q.statusId ? `&statusId=${q.statusId}` : ''}`),
+  myDay: () => request<MyDay>('GET', '/api/v1/me/today'),
   board: (f: BoardFilter) => request<TaskBoard>('GET', `/api/v1/tasks/board?${boardQs(f).toString()}`),
   boardColumn: (f: BoardFilter, statusId: string, cursor: string) => {
     const p = boardQs(f);
@@ -144,6 +147,7 @@ export const tkeys = {
   comments: (id: string) => ['tasks', 'comments', id] as const,
   history: (id: string) => ['tasks', 'history', id] as const,
   summary: ['tasks', 'summary'] as const,
+  myDay: ['tasks', 'my-day'] as const,
   chains: ['tasks', 'chains'] as const,
   chainList: (q: object) => ['tasks', 'chains', 'list', q] as const,
   chain: (id: string) => ['tasks', 'chains', 'detail', id] as const,

@@ -4,9 +4,9 @@ import { homePath, safeReturnPath, visibleNav } from './nav';
 describe('меню по правам', () => {
   it('с ib.work видны все разделы', () => {
     expect(visibleNav(['ib.work']).map((i) => i.title)).toEqual([
-      'Задачи', 'Уязвимости', 'Активы', 'Конструктор реестров', 'Документы', 'Доказательства', 'Осведомлённость', 'Дежурство SOC', 'Дашборд', 'Мониторинг', 'Настройки',
+      'Мой день', 'Задачи', 'Уязвимости', 'Активы', 'Конструктор реестров', 'Документы', 'Доказательства', 'Осведомлённость', 'Дежурство SOC', 'Дашборд', 'Мониторинг', 'Настройки',
     ]);
-    expect(homePath(['ib.work'])).toBe('/tasks');
+    expect(homePath(['ib.work'])).toBe('/today');
   });
 
   it('без ib.work виден только раздел «Документы»', () => {
@@ -61,7 +61,7 @@ describe('группы меню (1.16.0)', () => {
   it('Работа, Реестры, Контроль, Обзор; внизу — Журнал и Настройки', () => {
     const groups = visibleNav(['ib.work', 'audit.view', 'assessment.manage']).map((i) => `${i.group}:${i.title}`);
     expect(groups).toEqual([
-      'work:Задачи', 'registers:Уязвимости', 'registers:Активы', 'registers:Конструктор реестров',
+      'work:Мой день', 'work:Задачи', 'registers:Уязвимости', 'registers:Активы', 'registers:Конструктор реестров',
       'control:Документы', 'control:Доказательства', 'control:Самооценка', 'control:Осведомлённость', 'control:Дежурство SOC',
       'overview:Дашборд', 'overview:Мониторинг', 'foot:Журнал', 'foot:Настройки',
     ]);

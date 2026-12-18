@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { notFound } from '../../lib/errors.js';
 import { calcValue, type Values } from '../../lib/register-values.js';
-import { todayIso } from '../../lib/today.js';
+import { addDaysIso, todayIso } from '../../lib/today.js';
 import { calendarFor, dateOf, isClosed, loadRegister, toRecordDtos, type RegisterDef } from '../registers/definition.js';
 import { VULN_REGISTER_KEY, vulnFields, type VulnFields } from './definition.js';
 import { recordExtensions } from './extensions.service.js';
@@ -40,16 +40,20 @@ export async function overview(db: Db) {
     select: { nodeId: true, record: { select: { values: true } } },
   });
   const critical = vf.crit.options.find((o) => o.systemKey === 'critical')?.id;
-  const stats = new Map<string, { open: number; overdue: number; critical: number; notHandedOver: number; fixed: number; total: number }>();
+  const stats = new Map<string, { open: number; overdue: number; soon: number; critical: number; notHandedOver: number; fixed: number; total: number }>();
+  // «≤ 7 дн» (1.16.0, «Мой день»): открыта, срок идёт и наступает в ближайшие 7 дней.
+  const soonTo = addDaysIso(today, 7);
   for (const r of records) {
     const values = r.record.values as Values;
-    const state = stateOf(reg, vf, values, dateOf(reg, vf.due, values, calendar), today);
-    const s = stats.get(r.nodeId) ?? { open: 0, overdue: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0 };
+    const due = dateOf(reg, vf.due, values, calendar);
+    const state = stateOf(reg, vf, values, due, today);
+    const s = stats.get(r.nodeId) ?? { open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0 };
     s.total++;
     if (state === 'fixed' || state === 'accepted') s.fixed++;
     else {
       s.open++;
       if (state === 'overdue') s.overdue++;
+      else if (state === 'in_work' && due && due <= soonTo) s.soon++;
       if (state === 'not_handed') s.notHandedOver++;
       if (values[vf.crit.id] === critical) s.critical++;
     }
@@ -72,7 +76,7 @@ export async function overview(db: Db) {
       const fresh = n.systemKey ? { ageDays: null, stale: false } : scanFreshness(first ? iso(first.scanDate) : null, today, scanMaxAgeDays);
       return {
         nodeId: n.id,
-        ...(stats.get(n.id) ?? { open: 0, overdue: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0 }),
+        ...(stats.get(n.id) ?? { open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0 }),
         lastScan: first ? { id: first.id, scanDate: iso(first.scanDate), handedOver: first.handedOverOn !== null } : null,
         scans: own.slice(0, 50).map((s) => ({ id: s.id, scanDate: iso(s.scanDate), fileName: s.fileName, handedOver: s.handedOverOn !== null })),
         scanAgeDays: fresh.ageDays,

@@ -1,7 +1,7 @@
 // Разделы сайдбара как в прототипе. Скрытие по правам — только удобство:
 // доступ всегда проверяет backend.
 
-export type IconName = 'dash' | 'monitor' | 'builder' | 'bug' | 'assets' | 'tasks' | 'docs' | 'evidence' | 'mail' | 'duty' | 'journal' | 'assess' | 'settings';
+export type IconName = 'today' | 'dash' | 'monitor' | 'builder' | 'bug' | 'assets' | 'tasks' | 'docs' | 'evidence' | 'mail' | 'duty' | 'journal' | 'assess' | 'settings';
 
 /** Группа меню (1.16.0, «Дизайн v2», задание, раздел 2); foot — внизу меню. */
 export type NavGroup = 'work' | 'registers' | 'control' | 'overview' | 'foot';
@@ -36,6 +36,8 @@ export const isKiosk = (permissions: readonly string[]) => permissions.includes(
 
 // Порядок — как в меню; первый доступный раздел — стартовая страница (homePath).
 export const NAV: NavItem[] = [
+  // «Мой день» (1.16.0, задание, раздел 5): стартовая страница всех с ib.work; дашборд — в «Обзоре».
+  { path: '/today', title: 'Мой день', icon: 'today', perm: 'ib.work', group: 'work' },
   { path: '/tasks', title: 'Задачи', icon: 'tasks', perm: 'ib.work', group: 'work' },
   { path: '/vulns', title: 'Уязвимости', icon: 'bug', perm: 'ib.work', group: 'registers' },
   { path: '/assets', title: 'Активы', icon: 'assets', perm: 'ib.work', group: 'registers' },

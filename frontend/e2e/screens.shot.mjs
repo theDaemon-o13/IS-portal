@@ -10,6 +10,7 @@ const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5174';
 const DIR = process.env.SHOTS_DIR ?? new URL('../../docs/design/v2/screens/', import.meta.url).pathname;
 const ONLY = (process.env.SHOTS ?? '').split(',').filter(Boolean);
 const SCREENS = [
+  ['today', '/today'],
   ['dashboard', '/dashboard'],
   ['tasks', '/tasks'],
   ['registers', '/registers'],
