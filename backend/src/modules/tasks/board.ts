@@ -22,6 +22,47 @@ export interface BoardFilter {
   q?: string;
   /** «Группировать по цепочкам»: системные цепочки — карточками, без задач цепочек без активных (1.14.0). */
   group: boolean;
+  /** Быстрый вид (1.16.0): мои, не назначенные, просроченные, жду проверки (я проверяющий); без вида — «Все». */
+  view?: TaskView;
+  /** Кто смотрит: для «Мои» и «Жду проверки». */
+  me?: string;
+  /** Исполнители (1.16.0): id пользователей, 'none' — без исполнителя. Несколько — «или». */
+  assignees?: string[];
+  /** Срок (1.16.0): просрочено, сегодня, 7 дней (сегодня и 6 следующих), без срока. */
+  due?: DueFilter;
+  /** Источники (1.16.0) — категории задач, несколько — «или»; categoryId — прежний одиночный фильтр. */
+  categoryIds?: string[];
+  priorityId?: string;
+  /** «Выполнено» за период (1.16.0, tasks.board): выполненные раньше этой даты на доске не видны. */
+  doneSince?: string;
+}
+
+export const TASK_VIEWS = ['mine', 'unassigned', 'overdue', 'review'] as const;
+export type TaskView = (typeof TASK_VIEWS)[number];
+export const DUE_FILTERS = ['overdue', 'today', 'week', 'none'] as const;
+export type DueFilter = (typeof DUE_FILTERS)[number];
+
+const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Условие быстрого вида. «Жду проверки» — открытая задача «На проверке», где я проверяющий (ADR-0028). */
+export function viewWhere(view: TaskView, me: string | undefined, today: string): Prisma.TaskWhereInput {
+  switch (view) {
+    case 'mine': return { assigneeId: me ?? '00000000-0000-0000-0000-000000000000', completedAt: null };
+    case 'unassigned': return { assigneeId: null, completedAt: null };
+    case 'overdue': return overdueTaskWhere(today);
+    case 'review': return { status: { systemKey: 'review' }, completedAt: null, reviewerId: me ?? '00000000-0000-0000-0000-000000000000' };
+  }
+}
+
+/** Условие срока; «просрочено» — то же правило, что везде (overdueTaskWhere). */
+export function dueWhere(due: DueFilter, today: string): Prisma.TaskWhereInput {
+  switch (due) {
+    case 'overdue': return overdueTaskWhere(today);
+    case 'today': return { dueDate: day(today) };
+    case 'week': return { dueDate: { gte: day(today), lte: day(addDays(today, 6)) } };
+    case 'none': return { dueDate: null };
+  }
 }
 
 /** Системные цепочки свёрнуты в карточки только на обычной доске: с фильтром по правилу или цепочке — задачи по одной. */
@@ -65,9 +106,24 @@ export async function boardContext(db: Db): Promise<BoardContext> {
  * Одно условие доски. skip — какой фильтр не применять: чипы категорий считаются без фильтра по категории,
  * список правил — без фильтра по правилу, остальные фильтры — те же.
  */
-export function boardWhere(f: BoardFilter, today: string, ctx: BoardContext, skip: { category?: boolean; automation?: boolean } = {}): Prisma.TaskWhereInput {
+export function boardWhere(
+  f: BoardFilter, today: string, ctx: BoardContext, skip: { category?: boolean; automation?: boolean; view?: boolean; done?: boolean } = {},
+): Prisma.TaskWhereInput {
   const and: Prisma.TaskWhereInput[] = [{ deletedAt: null, archivedAt: f.archived ? { not: null } : null }];
   if (f.categoryId && !skip.category) and.push({ categoryId: f.categoryId });
+  if (f.categoryIds?.length && !skip.category) and.push({ categoryId: { in: f.categoryIds } });
+  if (f.view && !skip.view) and.push(viewWhere(f.view, f.me, today));
+  if (f.assignees?.length) {
+    const ids = f.assignees.filter((a) => a !== 'none');
+    const or: Prisma.TaskWhereInput[] = [];
+    if (ids.length) or.push({ assigneeId: { in: ids } });
+    if (f.assignees.includes('none')) or.push({ assigneeId: null });
+    and.push({ OR: or });
+  }
+  if (f.due) and.push(dueWhere(f.due, today));
+  if (f.priorityId) and.push({ priorityId: f.priorityId });
+  // Выполненные раньше периода — не на доске (в архиве и в списке «Все выполненные» период не действует).
+  if (f.doneSince && !f.archived && !skip.done) and.push({ OR: [{ completedAt: null }, { completedAt: { gte: day(f.doneSince) } }] });
   if (f.automationId && !skip.automation) and.push({ automationId: f.automationId });
   if (f.overdue && !f.archived) and.push(overdueTaskWhere(today));
   if (f.chainId) and.push({ chainId: f.chainId });
@@ -182,6 +238,7 @@ export async function boardView(db: Db, actorId: string, f: BoardFilter, statusI
 
   return {
     total: byStatus.reduce((s, x) => s + x._count._all, 0),
+    views: await viewCounts(db, f, today, ctx),
     archivedTotal,
     categories: byCategory.map((c) => ({ categoryId: c.categoryId, count: c._count._all })),
     automations: byAutomation.flatMap((a) => (a.automationId ? [{ automationId: a.automationId, count: a._count._all }] : [])),
@@ -189,5 +246,81 @@ export async function boardView(db: Db, actorId: string, f: BoardFilter, statusI
     workload: workloadRows
       .map((w) => ({ userId: w.assigneeId, fullName: w.assigneeId ? names.get(w.assigneeId) ?? 'Сотрудник' : 'Не назначен', count: w._count._all }))
       .sort((a, b) => b.count - a.count || a.fullName.localeCompare(b.fullName, 'ru')),
+  };
+}
+
+/** Числа быстрых видов (1.16.0) при тех же остальных фильтрах: «Все» и четыре вида. */
+export async function viewCounts(db: Db, f: BoardFilter, today: string, ctx: BoardContext) {
+  const base = boardWhere(f, today, ctx, { view: true });
+  const n = (w?: Prisma.TaskWhereInput) => db.task.count({ where: w ? { AND: [base, w] } : base });
+  const [all, mine, unassigned, overdue, review] = await Promise.all([
+    n(), ...TASK_VIEWS.map((v) => n(viewWhere(v, f.me, today))),
+  ]);
+  return { all: all ?? 0, mine: mine ?? 0, unassigned: unassigned ?? 0, overdue: overdue ?? 0, review: review ?? 0 };
+}
+
+export const LIST_SORTS = ['due', 'status', 'assignee', 'source', 'created', 'number'] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
+export const LIST_PAGE = 50;
+export const LIST_PAGE_MAX = 200;
+
+/** Порядок списка: выбранное поле, затем номер — порядок устойчив между страницами. */
+export function listOrder(sort: ListSort, dir: 'asc' | 'desc'): Prisma.TaskOrderByWithRelationInput[] {
+  const tail: Prisma.TaskOrderByWithRelationInput = { number: dir };
+  switch (sort) {
+    case 'due': return [{ dueDate: { sort: dir, nulls: 'last' } }, tail];
+    case 'status': return [{ status: { sortOrder: dir } }, tail];
+    case 'assignee': return [{ assignee: { fullName: dir } }, tail];
+    case 'source': return [{ category: { value: dir } }, tail];
+    case 'created': return [{ createdAt: dir }, tail];
+    case 'number': return [tail];
+  }
+}
+
+export interface ListQuery { sort: ListSort; dir: 'asc' | 'desc'; cursor?: string; limit: number }
+
+/**
+ * Список задач (1.16.0): порция по курсору, полное число, числа быстрых видов и, при группировке, строки системных
+ * цепочек (их задачи в порцию не входят). Условие — то же boardWhere, что у доски.
+ */
+export async function taskList(db: Db, f: BoardFilter, q: ListQuery) {
+  const today = todayIso();
+  const ctx = await boardContext(db);
+  const where = boardWhere(f, today, ctx);
+  const grouped = systemGrouped(f) && ctx.system.length > 0;
+  const rowsWhere: Prisma.TaskWhereInput = grouped ? { AND: [where, { OR: [{ chainId: null }, { chainId: { notIn: ctx.system } }] }] } : where;
+  const inSystem: Prisma.TaskWhereInput = { AND: [where, { chainId: { in: ctx.system } }] };
+  const offset = offsetOf(q.cursor);
+  const byChain = (w: Prisma.TaskWhereInput) => db.task.groupBy({ by: ['chainId'], where: w, _count: { _all: true } });
+  const [rows, total, rowsTotal, views, chains, chainsOverdue, chainsSoon, chainsUnassigned, chainsOpen] = await Promise.all([
+    db.task.findMany({ where: rowsWhere, include: taskInclude, orderBy: listOrder(q.sort, q.dir), skip: offset, take: q.limit + 1 }),
+    db.task.count({ where }),
+    grouped ? db.task.count({ where: rowsWhere }) : Promise.resolve(-1),
+    viewCounts(db, f, today, ctx),
+    grouped ? byChain(inSystem) : Promise.resolve([]),
+    grouped ? byChain({ AND: [inSystem, overdueTaskWhere(today)] }) : Promise.resolve([]),
+    grouped ? byChain({ AND: [inSystem, { completedAt: null, dueDate: { gte: day(today), lte: day(addDays(today, 7)) } }] }) : Promise.resolve([]),
+    grouped ? byChain({ AND: [inSystem, { assigneeId: null, completedAt: null }] }) : Promise.resolve([]),
+    grouped ? byChain({ AND: [inSystem, { completedAt: null }] }) : Promise.resolve([]),
+  ]);
+  const ids = chains.map((c) => c.chainId).filter((x): x is string => !!x);
+  const titles = new Map((ids.length ? await db.taskChain.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } }) : []).map((c) => [c.id, c.title]));
+  const m = (cells: { chainId: string | null; _count: { _all: number } }[]) => new Map(cells.map((c) => [c.chainId, c._count._all]));
+  const ov = m(chainsOverdue), sn = m(chainsSoon), un = m(chainsUnassigned), op = m(chainsOpen);
+  return {
+    total,
+    /** Строк задач в порции по всем страницам (без задач системных цепочек при группировке). */
+    rowsTotal: rowsTotal < 0 ? total : rowsTotal,
+    views,
+    items: rows.slice(0, q.limit).map((t) => toTaskDto(t, today)),
+    nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
+    systemChains: chains
+      .filter((c) => c.chainId)
+      .map((c) => {
+        const count = c._count._all, open = op.get(c.chainId) ?? 0, overdue = ov.get(c.chainId) ?? 0, soon = sn.get(c.chainId) ?? 0;
+        // Полоса сроков: открытые — просрочено · ≤ 7 дн · позже (и без срока); выполненные — только в count.
+        return { chain: { id: c.chainId as string, title: titles.get(c.chainId as string) ?? 'Цепочка' }, count, open, overdue, soon, later: Math.max(0, open - overdue - soon), unassigned: un.get(c.chainId) ?? 0 };
+      })
+      .sort((a, b) => b.overdue - a.overdue || a.chain.title.localeCompare(b.chain.title, 'ru')),
   };
 }

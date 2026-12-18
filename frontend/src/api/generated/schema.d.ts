@@ -28625,6 +28625,12 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
+                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    assignees?: string;
+                    sources?: string;
+                    due?: "overdue" | "today" | "week" | "none";
+                    priorityId?: string;
+                    done?: "period" | "all";
                     perColumn?: number;
                 };
                 header?: never;
@@ -28642,6 +28648,14 @@ export interface paths {
                         "application/json": {
                             total: number;
                             archivedTotal: number;
+                            views: {
+                                all: number;
+                                mine: number;
+                                unassigned: number;
+                                overdue: number;
+                                review: number;
+                            };
+                            doneDays: number;
                             categories: {
                                 categoryId: string;
                                 count: number;
@@ -28925,6 +28939,12 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
+                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    assignees?: string;
+                    sources?: string;
+                    due?: "overdue" | "today" | "week" | "none";
+                    priorityId?: string;
+                    done?: "period" | "all";
                     statusId: string;
                     cursor?: string;
                     limit?: number;
@@ -29168,6 +29188,592 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Список задач (1.16.0): порция по курсору с сортировкой, полное число, числа быстрых видов; при группировке — строки системных цепочек с полосой сроков. Фильтры — как у доски */
+        get: {
+            parameters: {
+                query?: {
+                    archived?: "true" | "false";
+                    categoryId?: string;
+                    automationId?: string;
+                    overdue?: "true" | "false";
+                    chainId?: string;
+                    q?: string;
+                    group?: "true" | "false";
+                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    assignees?: string;
+                    sources?: string;
+                    due?: "overdue" | "today" | "week" | "none";
+                    priorityId?: string;
+                    done?: "period" | "all";
+                    sort?: "due" | "status" | "assignee" | "source" | "created" | "number";
+                    dir?: "asc" | "desc";
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: number;
+                            rowsTotal: number;
+                            views: {
+                                all: number;
+                                mine: number;
+                                unassigned: number;
+                                overdue: number;
+                                review: number;
+                            };
+                            items: {
+                                id: string;
+                                number: number;
+                                title: string;
+                                description: string;
+                                status: {
+                                    id: string;
+                                    value: string;
+                                    color: string | null;
+                                    systemKey: string | null;
+                                };
+                                priority: {
+                                    id: string;
+                                    value: string;
+                                    color: string | null;
+                                    systemKey: string | null;
+                                };
+                                category: {
+                                    id: string;
+                                    value: string;
+                                    color: string | null;
+                                    systemKey: string | null;
+                                };
+                                assignee: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                candidates: {
+                                    id: string;
+                                    fullName: string;
+                                }[];
+                                reviewer: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                dueDate: string | null;
+                                overdue: boolean;
+                                urgent: boolean;
+                                source: string;
+                                origin: ({
+                                    /** @enum {string} */
+                                    kind: "schedule";
+                                    rule: {
+                                        id: string;
+                                        title: string;
+                                    };
+                                    plannedDate: string;
+                                    letter: {
+                                        id: string;
+                                        number: number;
+                                        /** @enum {string} */
+                                        status: "draft" | "review" | "approved" | "sent";
+                                        deleted: boolean;
+                                    } | null;
+                                    stages: {
+                                        /** @enum {string} */
+                                        key: "draft" | "review" | "send";
+                                        due: string;
+                                        done: boolean;
+                                        overdue: boolean;
+                                    }[];
+                                    letterSent: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "letter";
+                                    /** @enum {string} */
+                                    reason: "urgent" | "rework";
+                                    letter: {
+                                        id: string;
+                                        number: number;
+                                        /** @enum {string} */
+                                        status: "draft" | "review" | "approved" | "sent";
+                                        deleted: boolean;
+                                    };
+                                    letterSent: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "document_control";
+                                    document: {
+                                        id: string;
+                                        number: number;
+                                        title: string;
+                                    };
+                                    automation: {
+                                        id: string;
+                                        title: string;
+                                    };
+                                    control: {
+                                        position: number;
+                                        requirement: string;
+                                    } | null;
+                                    nominalDate: string;
+                                }) | null;
+                                record: {
+                                    id: string;
+                                    registerId: string;
+                                    number: number;
+                                } | null;
+                                automationId: string | null;
+                                recipientLabel: string | null;
+                                document: {
+                                    id: string;
+                                    number: number;
+                                    /** @enum {string} */
+                                    reason: "review" | "returned" | "stage";
+                                } | null;
+                                evidence: {
+                                    id: string;
+                                    number: number;
+                                    /** @enum {string} */
+                                    reason: "rejected" | "expiring";
+                                } | null;
+                                completedAt: string | null;
+                                chain: {
+                                    id: string;
+                                    number: number;
+                                    title: string;
+                                    /** @enum {string} */
+                                    status: "open" | "closed";
+                                    /** @enum {string} */
+                                    kind: "manual" | "system";
+                                } | null;
+                                createdBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                archived: boolean;
+                                commentCount: number;
+                                version: number;
+                                actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
+                            }[];
+                            nextCursor: string | null;
+                            systemChains: {
+                                chain: {
+                                    id: string;
+                                    title: string;
+                                };
+                                count: number;
+                                open: number;
+                                overdue: number;
+                                soon: number;
+                                later: number;
+                                unassigned: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/bulk/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Массовое действие, до 500 задач: take — взять себе, assign — назначить (tasks.assign), status — статус (tasks.status.override), due — срок, priority — приоритет, archive / restore. Что нельзя — в results с причиной, остальное применяется */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    action: "take" | "assign" | "status" | "due" | "priority" | "archive" | "restore";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        items: {
+                            version: number;
+                            /** Format: uuid */
+                            id: string;
+                        }[];
+                        assigneeId?: string | null;
+                        /** Format: uuid */
+                        statusId?: string;
+                        dueDate?: string | null;
+                        /** Format: uuid */
+                        priorityId?: string;
+                        comment?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            done: number;
+                            failed: number;
+                            results: {
+                                id: string;
+                                ok: boolean;
+                                number?: number;
+                                before?: {
+                                    assigneeId: string | null;
+                                    dueDate: string | null;
+                                    priorityId: string;
+                                    statusId: string;
+                                };
+                                task?: {
+                                    id: string;
+                                    number: number;
+                                    title: string;
+                                    description: string;
+                                    status: {
+                                        id: string;
+                                        value: string;
+                                        color: string | null;
+                                        systemKey: string | null;
+                                    };
+                                    priority: {
+                                        id: string;
+                                        value: string;
+                                        color: string | null;
+                                        systemKey: string | null;
+                                    };
+                                    category: {
+                                        id: string;
+                                        value: string;
+                                        color: string | null;
+                                        systemKey: string | null;
+                                    };
+                                    assignee: {
+                                        id: string;
+                                        fullName: string;
+                                    } | null;
+                                    candidates: {
+                                        id: string;
+                                        fullName: string;
+                                    }[];
+                                    reviewer: {
+                                        id: string;
+                                        fullName: string;
+                                    } | null;
+                                    dueDate: string | null;
+                                    overdue: boolean;
+                                    urgent: boolean;
+                                    source: string;
+                                    origin: ({
+                                        /** @enum {string} */
+                                        kind: "schedule";
+                                        rule: {
+                                            id: string;
+                                            title: string;
+                                        };
+                                        plannedDate: string;
+                                        letter: {
+                                            id: string;
+                                            number: number;
+                                            /** @enum {string} */
+                                            status: "draft" | "review" | "approved" | "sent";
+                                            deleted: boolean;
+                                        } | null;
+                                        stages: {
+                                            /** @enum {string} */
+                                            key: "draft" | "review" | "send";
+                                            due: string;
+                                            done: boolean;
+                                            overdue: boolean;
+                                        }[];
+                                        letterSent: boolean;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "letter";
+                                        /** @enum {string} */
+                                        reason: "urgent" | "rework";
+                                        letter: {
+                                            id: string;
+                                            number: number;
+                                            /** @enum {string} */
+                                            status: "draft" | "review" | "approved" | "sent";
+                                            deleted: boolean;
+                                        };
+                                        letterSent: boolean;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "document_control";
+                                        document: {
+                                            id: string;
+                                            number: number;
+                                            title: string;
+                                        };
+                                        automation: {
+                                            id: string;
+                                            title: string;
+                                        };
+                                        control: {
+                                            position: number;
+                                            requirement: string;
+                                        } | null;
+                                        nominalDate: string;
+                                    }) | null;
+                                    record: {
+                                        id: string;
+                                        registerId: string;
+                                        number: number;
+                                    } | null;
+                                    automationId: string | null;
+                                    recipientLabel: string | null;
+                                    document: {
+                                        id: string;
+                                        number: number;
+                                        /** @enum {string} */
+                                        reason: "review" | "returned" | "stage";
+                                    } | null;
+                                    evidence: {
+                                        id: string;
+                                        number: number;
+                                        /** @enum {string} */
+                                        reason: "rejected" | "expiring";
+                                    } | null;
+                                    completedAt: string | null;
+                                    chain: {
+                                        id: string;
+                                        number: number;
+                                        title: string;
+                                        /** @enum {string} */
+                                        status: "open" | "closed";
+                                        /** @enum {string} */
+                                        kind: "manual" | "system";
+                                    } | null;
+                                    createdBy: {
+                                        id: string;
+                                        fullName: string;
+                                    } | null;
+                                    createdAt: string;
+                                    updatedAt: string;
+                                    archived: boolean;
+                                    commentCount: number;
+                                    version: number;
+                                    actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
+                                };
+                                error?: {
+                                    code: string;
+                                    message: string;
+                                };
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
