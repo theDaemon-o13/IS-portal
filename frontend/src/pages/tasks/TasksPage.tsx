@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerE
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ApiError, type Me } from '../../api/client';
 import { settingsApi } from '../../api/settings';
-import { chainsApi, tasksApi, tkeys, type Task } from '../../api/tasks';
+import { chainsApi, tasksApi, tkeys, type BoardFilter, type Task } from '../../api/tasks';
 import { ChipScroller } from '../../components/ChipScroller';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
 import {
-  actionNeedsComment, candidatesChip, candidatesLabel, cardStep, categoryTone, chainCounts, columnEntries, dueLabel, GROUP_CHAINS_KEY, idleSystemChains, initials, matchTask, needsComment,
-  sortColumn, sourceChip, todayLocal, type ProcessAction, workload, WORKLOAD_KEY, workloadOpen,
+  actionNeedsComment, candidatesChip, candidatesLabel, cardStep, categoryTone, chainCounts, columnEntries, dueLabel, GROUP_CHAINS_KEY, initials, needsComment,
+  sortColumn, sourceChip, todayLocal, type ProcessAction, WORKLOAD_KEY, workloadOpen,
 } from './logic';
 import { ChainPanel } from './ChainPanel';
 import { SystemChainCard } from './SystemChainCard';
@@ -175,6 +175,12 @@ export function TasksPage() {
   const [group, setGroup] = useState(loadGroupChains);
   const toggleGroup = () => setGroup((v) => { saveGroupChains(!v); return !v; });
   const [search, setSearch] = useState('');
+  // Поиск — на сервере (1.15.1), запрос уходит через 300 мс после последнего ввода.
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setQuery(search.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [search]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -204,14 +210,31 @@ export function TasksPage() {
   const cols = statuses.data?.items ?? [];
   const categories = useQuery({ queryKey: tkeys.categories, queryFn: () => settingsApi.items('task_categories', false) });
   const people = useQuery({ queryKey: ['settings', 'userOptions'], queryFn: settingsApi.userOptions });
-  const tasks = useQuery({
-    queryKey: tkeys.list(archived, categoryId, overdue, automationId, chainId),
-    queryFn: () => tasksApi.list({ archived, categoryId: categoryId || undefined, automationId: automationId || undefined, overdue, chainId: chainId || undefined }),
-  });
+  // Доска (1.15.1): числа чипов, колонок, карточек цепочек и загрузки — с сервера по одному фильтру; колонка — первая порция.
+  // В режиме «Выбрать» системные цепочки — задачами по одной (как в 1.14.0).
+  const filter: BoardFilter = {
+    archived, categoryId: categoryId || undefined, automationId: automationId || undefined, overdue, chainId: chainId || undefined,
+    q: query || undefined, group: group && !picking,
+  };
+  const tasks = useQuery({ queryKey: tkeys.board(filter), queryFn: () => tasksApi.board(filter) });
+  // Следующие порции колонок: «Показать ещё». Новый ответ доски (фильтр, обновление после действия) сбрасывает их.
+  const [more, setMore] = useState<Record<string, { items: Task[]; cursor: string | null }>>({});
+  const [loadingMore, setLoadingMore] = useState<string | null>(null);
+  useEffect(() => setMore({}), [tasks.data]);
+  const loadMore = async (statusId: string, cursor: string) => {
+    setLoadingMore(statusId);
+    try {
+      const p = await tasksApi.boardColumn(filter, statusId, cursor);
+      setMore((m) => ({ ...m, [statusId]: { items: [...(m[statusId]?.items ?? []), ...p.items], cursor: p.nextCursor } }));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Не удалось загрузить карточки', 'error');
+    } finally {
+      setLoadingMore(null);
+    }
+  };
   // Счётчики цепочек (все задачи цепочки, а не только колонки): для свёрнутых карточек и фильтра.
   const chainList = useQuery({ queryKey: tkeys.chainList({ board: true }), queryFn: () => chainsApi.list({}) });
   const chainInfo = new Map((chainList.data?.items ?? []).map((c) => [c.id, c]));
-  const all = useQuery({ queryKey: tkeys.list(archived, ''), queryFn: () => tasksApi.list({ archived }), enabled: !!categoryId || !!automationId });
 
   const setParam = useCallback((patch: Record<string, string | null>) => {
     setParams((p) => {
@@ -344,18 +367,20 @@ export function TasksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag !== null]);
 
-  const boardAll = tasks.data?.items ?? [];
-  // Системная цепочка без активных задач (1.14.0) на доске не видна — и её выполненные задачи тоже; без группировки — как есть.
-  // Системные цепочки свёрнуты только на обычной доске: в режиме «Выбрать» и с фильтром по правилу или цепочке — по одной.
+  // Системная цепочка без активных задач (1.14.0) на доске не видна; системные цепочки свёрнуты только на обычной доске:
+  // в режиме «Выбрать» и с фильтром по правилу или цепочке — по одной. Всё это решает сервер (board.ts).
   const systemGroup = group && !picking && !automationId && !chainId;
-  const idle = systemGroup ? idleSystemChains(chainList.data?.items ?? []) : new Set<string>();
-  const onBoard = idle.size ? boardAll.filter((t) => !(t.chain && idle.has(t.chain.id))) : boardAll;
-  const list = search.trim() ? onBoard.filter((t) => matchTask(t, search)) : onBoard;
-  const counts = (categoryId ? all.data : tasks.data)?.categories ?? [];
+  const columnsData = new Map((tasks.data?.columns ?? []).map((c) => [c.statusId, c]));
+  const columnItems = (statusId: string): Task[] => [...(columnsData.get(statusId)?.items ?? []), ...(more[statusId]?.items ?? [])];
+  const columnCursor = (statusId: string) => (more[statusId] ? more[statusId].cursor : columnsData.get(statusId)?.nextCursor ?? null);
+  const list = cols.flatMap((c) => columnItems(c.id));
+  const counts = tasks.data?.categories ?? [];
   const totalCount = counts.reduce((s, c) => s + c.count, 0);
+  const fmt = (n: number) => n.toLocaleString('ru-RU');
+  const workloadRows = tasks.data?.workload ?? [];
   const submitQuick = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
   const filterCats = (categories.data?.items ?? []).filter((c) => counts.some((x) => x.categoryId === c.id) || c.id === categoryId || !c.archived);
-  const automations = (automationId ? all.data ?? tasks.data : tasks.data)?.automations ?? [];
+  const automations = tasks.data?.automations ?? [];
   const visibleIds = list.map((t) => t.id);
   const stopPicking = () => { setPicking(false); setPicked(new Set()); };
   const canDelete = me.permissions.includes('tasks.delete');
@@ -378,14 +403,14 @@ export function TasksPage() {
       </div>
       <div className="toolbar" aria-label="Фильтры доски">
         <ChipScroller label="Фильтр по категории" className="toolbar-grow">
-          <button type="button" aria-pressed={!categoryId} onClick={() => setParam({ category: null })}>Все <span className="mono">{totalCount}</span></button>
+          <button type="button" aria-pressed={!categoryId} onClick={() => setParam({ category: null })}>Все <span className="mono">{fmt(totalCount)}</span></button>
           {filterCats.map((c) => (
             <button key={c.id} type="button" aria-pressed={categoryId === c.id} onClick={() => setParam({ category: c.id })}>
-              {c.value} <span className="mono">{counts.find((x) => x.categoryId === c.id)?.count ?? 0}</span>
+              {c.value} <span className="mono">{fmt(counts.find((x) => x.categoryId === c.id)?.count ?? 0)}</span>
             </button>
           ))}
           <button type="button" className="arch-btn" aria-pressed={archived} onClick={() => setParam({ archive: archived ? null : '1', category: null })}>
-            Архив <span className="mono">{tasks.data?.archivedTotal ?? 0}</span>
+            Архив <span className="mono">{fmt(tasks.data?.archivedTotal ?? 0)}</span>
           </button>
         </ChipScroller>
         {(automations.length > 0 || automationId) && (
@@ -409,7 +434,8 @@ export function TasksPage() {
       {picking && (
         <div className="bulk-bar tasks-bulk" role="toolbar" aria-label="Действия с выбранными задачами">
           <b>Выбрано: {picked.size}</b>
-          <button className="btn ghost sm" type="button" onClick={() => setPicked(new Set(visibleIds))} disabled={!visibleIds.length}>Выбрать все на доске ({visibleIds.length})</button>
+          <button className="btn ghost sm" type="button" onClick={() => setPicked(new Set(visibleIds))} disabled={!visibleIds.length}
+            title="Только показанные карточки: «Показать ещё» в колонке добавляет следующие">Выбрать показанные ({visibleIds.length})</button>
           {!archived && <button className="btn sm" type="button" disabled={!picked.size} onClick={() => setBulk({ action: 'archive', ids: [...picked] })}>Архивировать выбранные</button>}
           {canDelete && <button className="btn sm danger-t" type="button" disabled={!picked.size} onClick={() => setBulk({ action: 'delete', ids: [...picked] })}>Удалить выбранные</button>}
           <span className="hint">Щелчок по карточке отмечает её.</span>
@@ -449,10 +475,26 @@ export function TasksPage() {
       <div className={`tasks-grid${showWorkload ? '' : ' wide'}`}>
         <div ref={boardRef} className={`board${drag?.moving ? ' is-dragging' : ''}`}>
           {cols.map((c) => {
-            const items = sortColumn(list.filter((t) => t.status.id === c.id));
+            const col = columnsData.get(c.id);
+            const items = sortColumn(columnItems(c.id));
+            const cursor = columnCursor(c.id);
+            const chainHere = new Map((col?.chainCounts ?? []).map((x) => [x.chainId, x.count]));
             return (
               <div key={c.id} className={`col${drag?.moving && drag.over === c.id && drag.task.status.id !== c.id ? ' over' : ''}`} data-status={c.id} aria-label={`Колонка «${c.value}»`}>
-                <div className="col-h"><span>{c.value}</span><span className="mono">{items.length}</span></div>
+                <div className="col-h"><span>{c.value}</span><span className="mono" data-testid="col-total">{fmt(col?.total ?? 0)}</span></div>
+                {systemGroup && (col?.systemChains ?? []).map((cell) => {
+                  const key = `${cell.chain.id}:${c.id}`;
+                  const isOpen = expanded.has(key);
+                  const toggle = () => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+                  return (
+                    <SystemChainCard key={key} cell={cell} statusId={c.id} archived={archived} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: cell.chain.id })}
+                      renderTask={(t) => (
+                        <Card key={t.id} t={t} today={today} archived={archived} drag={drag} canDrag={canOverride} onPointerDown={onPointerDown} onOpen={openTask}
+                          onStep={onStep} picking={picking} picked={picked.has(t.id)} onPick={togglePick} selected={openId === t.id} />
+                      )}
+                      onTakeAll={onTakeAll} taking={takeAll.isPending} />
+                  );
+                })}
                 {columnEntries(items, group, systemGroup).map((e) => {
                   // Метка цепочки — у отдельной карточки; внутри раскрытой цепочки она не нужна.
                   const card = (t: Task, standalone = true) => (
@@ -463,24 +505,17 @@ export function TasksPage() {
                   if (e.kind === 'task') return card(e.t);
                   const key = `${e.chain.id}:${c.id}`;
                   const isOpen = expanded.has(key) || e.tasks.some((t) => t.id === openId);
-                  const toggle = () => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-                  if (e.chain.kind === 'system') {
-                    return (
-                      <SystemChainCard key={key} chain={e.chain} tasks={e.tasks} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: e.chain.id })}
-                        renderTask={(t) => card(t, false)} onTakeAll={onTakeAll} taking={takeAll.isPending} />
-                    );
-                  }
                   const info = chainInfo.get(e.chain.id);
                   return (
                     <div key={key} className={`chain-group${isOpen ? ' open' : ''}`} data-chain={e.chain.title}>
                       <div className="chain-card">
                         <button type="button" className="cc-toggle" aria-expanded={isOpen}
-                          aria-label={`Цепочка «${e.chain.title}»: ${isOpen ? 'свернуть' : 'показать задачи'} (${e.tasks.length} в колонке)`}
+                          aria-label={`Цепочка «${e.chain.title}»: ${isOpen ? 'свернуть' : 'показать задачи'} (${chainHere.get(e.chain.id) ?? e.tasks.length} в колонке)`}
                           onClick={() => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; })}>
                           <span className="cc-t">{e.chain.title}</span>
                         </button>
                         <div className="cc-row">
-                          <span className="cc-m">{info ? `${chainCounts(info.counts)} · ` : ''}здесь {e.tasks.length}</span>
+                          <span className="cc-m">{info ? `${chainCounts(info.counts)} · ` : ''}здесь {chainHere.get(e.chain.id) ?? e.tasks.length}</span>
                           <button type="button" className="btn ghost sm" onClick={() => setParam({ chain: e.chain.id })}>Цепочка</button>
                         </div>
                       </div>
@@ -488,7 +523,12 @@ export function TasksPage() {
                     </div>
                   );
                 })}
-                {tasks.isSuccess && items.length === 0 && (
+                {cursor && (
+                  <button type="button" className="btn ghost sm col-more" disabled={loadingMore === c.id} onClick={() => void loadMore(c.id, cursor)}>
+                    {loadingMore === c.id ? 'Загрузка…' : `Показать ещё · показано ${fmt(items.length)} из ${fmt(Math.max(items.length, (col?.total ?? 0) - (col?.systemChains ?? []).reduce((s0, x) => s0 + x.count, 0)))}`}
+                  </button>
+                )}
+                {tasks.isSuccess && (col?.total ?? 0) === 0 && (
                   <div className="col-empty">{archived ? 'В архиве таких задач нет' : canOverride ? 'Перетащите сюда карточку' : 'Задач в этой колонке нет'}</div>
                 )}
               </div>
@@ -504,17 +544,17 @@ export function TasksPage() {
             <div className="panel-b hint wl-sub">открытые задачи</div>
             <div className="panel-b">
               <div className="bars">
-                {workload(boardAll).map((w) => {
-                  const max = Math.max(1, ...workload(boardAll).map((x) => x.count));
+                {workloadRows.map((w) => {
+                  const max = Math.max(1, ...workloadRows.map((x) => x.count));
                   return (
-                    <div key={w.name} className="bar">
-                      <span className="t" title={w.name}>{w.name}</span>
+                    <div key={w.userId ?? 'none'} className="bar">
+                      <span className="t" title={w.fullName}>{w.fullName}</span>
                       <span className="track"><span className="fill" style={{ width: `${(w.count / max) * 100}%` }} /></span>
-                      <span className="n mono">{w.count}</span>
+                      <span className="n mono">{fmt(w.count)}</span>
                     </div>
                   );
                 })}
-                {tasks.isSuccess && workload(boardAll).length === 0 && <div className="hint">Открытых задач нет</div>}
+                {tasks.isSuccess && workloadRows.length === 0 && <div className="hint">Открытых задач нет</div>}
               </div>
             </div>
           </section>
