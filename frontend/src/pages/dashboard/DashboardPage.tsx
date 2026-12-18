@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ApiError, type Me } from '../../api/client';
 import { dashboardApi, dashkeys, type Kpi, type LayoutItem, type WidgetRef } from '../../api/dashboard';
 import { Icon } from '../../components/Icons';
 import { useToast } from '../../components/Toast';
-import { groupOf, moveEntry, patchEntry, sizeClass, timeOf, type LayoutGroup } from './logic';
+import { fillSpans, gridOf, groupOf, moveEntry, patchEntry, timeOf, unitsOf, type LayoutGroup } from './logic';
 import { TilesDrawer } from './TilesDrawer';
 import { KpiCard, TilePanel, WidgetPanel } from './Widgets';
 import { Select } from '../../components/Select';
@@ -29,6 +29,20 @@ function cacheItems(items: LayoutItem[]) {
 }
 
 const SIZES = [['s', 'S'], ['m', 'M'], ['l', 'L']] as const;
+
+/** Ширина области дашборда: раскладка рядами пересчитывается при изменении окна и меню. */
+function useWidth(): [(el: HTMLDivElement | null) => void, number] {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(1200);
+  useEffect(() => {
+    if (!el) return undefined;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => { if (e) setWidth(Math.round(e.contentRect.width)); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, width];
+}
 
 /** Дашборд отдела ИБ: KPI, плитки-счётчики и виджеты; порядок, размер и видимость — по раскладке (релиз 1.1.0). */
 export function DashboardPage() {
@@ -126,8 +140,9 @@ export function DashboardPage() {
     };
   }, [dragging]);
 
-  const cell = (item: LayoutItem, group: LayoutGroup, body: ReactNode) => (
-    <div key={item.key} className={`lay-cell ${sizeClass(group, item.size)}${dragging === item.key ? ' dragging' : ''}`} data-layout-key={item.key}>
+  const [measure, width] = useWidth();
+  const cell = (item: LayoutItem, group: LayoutGroup, body: ReactNode, span: number) => (
+    <div key={item.key} className={`lay-cell${dragging === item.key ? ' dragging' : ''}`} style={{ gridColumn: `span ${span}` }} data-layout-key={item.key}>
       {editing && (
         <div className="lay-tools" role="group" aria-label={`Настройка «${titleOf(item.key)}»`}>
           <button type="button" className="lay-handle" aria-label={`Перетащить «${titleOf(item.key)}»`} title="Перетащить" onPointerDown={(e) => onHandleDown(e, item.key)}>⠿</button>
@@ -141,17 +156,25 @@ export function DashboardPage() {
     </div>
   );
   const visible = (group: LayoutGroup) => items.filter((i) => !i.hidden && groupOf(i.key) === group);
-  const kpiCells = visible('kpi').map((i) => {
+  /** Только элементы с данными, ряды — на всю ширину (1.16.0: без пустых мест). */
+  const place = (group: LayoutGroup, body: (i: LayoutItem) => ReactNode | null) => {
+    const shown = visible(group).map((i) => ({ i, node: body(i) })).filter((x) => x.node !== null);
+    const cols = gridOf(group, width);
+    const spans = fillSpans(shown.map(({ i }) => unitsOf(group, i.size, width, cols)), cols);
+    const style: CSSProperties = { gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` };
+    return { style, cells: shown.map(({ i, node }, n) => cell(i, group, node, spans[n] ?? cols)) };
+  };
+  const kpiGrid = place('kpi', (i) => {
     const k: Kpi | undefined = kpiByKey.get(i.key);
-    return k ? cell(i, 'kpi', <KpiCard k={k} />) : null;
+    return k ? <KpiCard k={k} /> : null;
   });
-  const tileCells = visible('tile').map((i) => {
+  const tileGrid = place('tile', (i) => {
     const w = partByKey.get(i.key);
-    return w ? cell(i, 'tile', <TilePanel w={w} />) : null;
+    return w ? <TilePanel w={w} /> : null;
   });
-  const widgetCells = visible('widget').map((i) => {
+  const widgetGrid = place('widget', (i) => {
     const w = partByKey.get(i.key);
-    return w ? cell(i, 'widget', <WidgetPanel w={w} bare />) : null;
+    return w ? <WidgetPanel w={w} bare /> : null;
   });
   const hidden = items.filter((i) => i.hidden);
 
@@ -194,17 +217,17 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className={`kpis kpis-8${editing ? ' lay-edit' : ''}`} aria-label="Ключевые показатели">
+      <div ref={measure} className="dash-area">
         {kpis.isPending && <div className="hint">Загрузка…</div>}
         {kpis.isError && !kpis.data && <div className="hint">Не удалось загрузить показатели</div>}
-        {kpiCells}
+        {kpiGrid.cells.length > 0 && (
+          <div className={`kpis kpis-8${editing ? ' lay-edit' : ''}`} style={kpiGrid.style} aria-label="Ключевые показатели">{kpiGrid.cells}</div>
+        )}
+        {tileGrid.cells.length > 0 && (
+          <div className={`tiles${editing ? ' lay-edit' : ''}`} style={tileGrid.style} aria-label="Плитки-счётчики">{tileGrid.cells}</div>
+        )}
+        {widgetGrid.cells.length > 0 && <div className={`dash${editing ? ' lay-edit' : ''}`} style={widgetGrid.style}>{widgetGrid.cells}</div>}
       </div>
-
-      {tileCells.some(Boolean) && (
-        <div className={`tiles${editing ? ' lay-edit' : ''}`} aria-label="Плитки-счётчики">{tileCells}</div>
-      )}
-
-      <div className={`dash${editing ? ' lay-edit' : ''}`}>{widgetCells}</div>
       {kpis.data && <p className="hint dash-foot">Обновлено в {timeOf(kpis.data.computedAt)} · данные обновляются раз в минуту</p>}
       {tilesOpen && <TilesDrawer onClose={() => setTilesOpen(false)} />}
     </>
