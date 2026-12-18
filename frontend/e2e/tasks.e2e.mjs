@@ -261,7 +261,7 @@ describe('Кнопки «Обновить / вверх / вниз» (1.13.3)', (
     try {
       await ui.viewport(1440, 800);
       // Список задач доски отвечает только после того, как кнопки уже замерили пустую страницу.
-      ui.holdResponses(/\/api\/v1\/tasks(\?|$)/);
+      ui.holdResponses(/\/api\/v1\/tasks\/board\?/);
       await ui.goto(`/tasks?run=${++navSeq}`);
       await ui.waitFor(`!!${ctl}`, 'кнопки прокрутки на странице');
       // Первый замер и его отложенный пересчёт (60 мс) прошли до ответа.
@@ -292,6 +292,40 @@ describe('Кнопки «Обновить / вверх / вниз» (1.13.3)', (
     } finally {
       ui.releaseResponses();
       await ui.viewport(1440, 1000);
+    }
+  });
+});
+
+describe('Доска считает все задачи (1.15.1)', () => {
+  it('заголовок колонки — полное число с сервера; карточки — порциями по 50 и «Показать ещё»; поиск находит задачу вне первой порции', async () => {
+    const backlogTotal = async () => {
+      const b = await api('GET', '/api/v1/tasks/board?archived=false&group=true');
+      const id = (await api('GET', '/api/v1/catalogs/task_statuses/items')).items.find((s) => s.systemKey === 'new').id;
+      return b.columns.find((c) => c.statusId === id).total;
+    };
+    const made = [];
+    for (let i = 1; i <= 55; i++) made.push(await makeTask(`Порция ${i}`, { assigneeId: null, dueDate: '2099-01-01' }));
+    made.push(await makeTask('Дальняя задача доски', { assigneeId: null, dueDate: '2099-12-31' }));
+    try {
+      const total = await backlogTotal();
+      assert.ok(total >= 56, `в Backlog не меньше 56 задач: ${total}`);
+      await openBoard();
+      const cards = `${col('Backlog')}.querySelectorAll('.card[data-task]').length`;
+      await ui.waitFor(`${col('Backlog')}?.querySelector('[data-testid=col-total]')?.textContent.replace(/\\s/g, '') === ${JSON.stringify(String(total))}`, `заголовок Backlog — ${total}`);
+      assert.equal(await ui.evaluate(cards), 50, 'первая порция — 50 карточек');
+      assert.equal(await ui.evaluate(`!!${card('Дальняя задача доски')}`), false, 'дальняя задача — не в первой порции');
+      const more = `[...${col('Backlog')}.querySelectorAll('button')].find((b) => b.textContent.startsWith('Показать ещё'))`;
+      await ui.click(more);
+      await ui.waitFor(`${cards} > 50`, 'следующая порция догружена');
+      assert.ok(await ui.evaluate(`${col('Backlog')}.querySelector('[data-testid=col-total]').textContent.replace(/\\s/g, '') === ${JSON.stringify(String(total))}`), 'заголовок не изменился');
+      // Поиск — на сервере: находит задачу, которой не было в первой порции.
+      await openBoard();
+      await ui.type(`document.querySelector('input[aria-label="Поиск по доске"]')`, 'Дальняя задача доски');
+      await ui.waitFor(`${cards} === 1 && !!${card('Дальняя задача доски')}`, 'найдена одна задача');
+      await ui.waitFor(`${col('Backlog')}.querySelector('[data-testid=col-total]').textContent === '1'`, 'заголовок — 1');
+    } finally {
+      // Свои задачи — в архив: следующие тесты ищут карточки в первой порции Backlog.
+      for (const t of made) await api('POST', `/api/v1/tasks/${t.id}/archive`, { version: t.version });
     }
   });
 });

@@ -160,6 +160,8 @@ export interface TaskListQuery {
   overdue?: boolean;
   /** Только задачи цепочки (1.7.0). */
   chainId?: string;
+  /** Только задачи колонки (1.15.1). */
+  statusId?: string;
   limit: number;
   cursor?: string;
 }
@@ -172,6 +174,7 @@ export async function listTasks(db: Db, q: TaskListQuery) {
     ...scope, ...(q.categoryId ? { categoryId: q.categoryId } : {}), ...(q.automationId ? { automationId: q.automationId } : {}),
     ...(q.overdue && !q.archived ? overdueTaskWhere(today) : {}),
     ...(q.chainId ? { chainId: q.chainId } : {}),
+    ...(q.statusId ? { statusId: q.statusId } : {}),
   };
   const [rows, total, byCategory, archivedTotal, byAutomation] = await Promise.all([
     db.task.findMany({

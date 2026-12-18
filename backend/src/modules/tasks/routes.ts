@@ -5,6 +5,7 @@ import { ErrorResponse } from '../../plugins/errors.js';
 import { requirePerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
 import { describeRules } from '../automations/service.js';
+import * as board from './board.js';
 import * as bulk from './bulk.js';
 import type { TaskActor } from './flow.js';
 import { PROCESS_ACTIONS, runAction, TAKE_MANY_MAX, takeMany, withActions } from './process.js';
@@ -126,6 +127,8 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
         overdue: z.enum(['true', 'false']).optional(),
         /** Только задачи цепочки (1.7.0). */
         chainId: z.string().uuid().optional(),
+        /** Только задачи колонки (1.15.1): раскрытая карточка системной цепочки. */
+        statusId: z.string().uuid().optional(),
         limit: z.coerce.number().int().min(1).max(svc.BOARD_LIMIT).default(svc.BOARD_LIMIT),
         cursor: z.string().max(20).optional(),
       }),
@@ -142,11 +145,80 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     const q = request.query;
     const page = await svc.listTasks(db, {
       archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true', chainId: q.chainId,
-      limit: q.limit, cursor: q.cursor,
+      statusId: q.statusId, limit: q.limit, cursor: q.cursor,
     });
     const names = await describeRules(db, page.automations.map((a) => a.automationId));
     const automations = page.automations.map((a) => ({ ...a, label: names.get(a.automationId) ?? 'Правило' })).sort((a, b) => a.label.localeCompare(b.label, 'ru'));
     return { ...page, items: (await withActions(db, taskActor(request), page.items)).map(asTask), automations };
+  });
+
+  // Доска (1.15.1): все числа — на сервере одним условием, колонки — первой порцией с полным числом в заголовке.
+  const BoardQuery = z.object({
+    archived: z.enum(['true', 'false']).optional(),
+    categoryId: z.string().uuid().optional(),
+    automationId: z.string().uuid().optional(),
+    overdue: z.enum(['true', 'false']).optional(),
+    chainId: z.string().uuid().optional(),
+    q: z.string().max(board.SEARCH_MAX).optional(),
+    group: z.enum(['true', 'false']).optional(),
+  });
+  type BoardQ = z.infer<typeof BoardQuery>;
+  const filterOf = (q: BoardQ): board.BoardFilter => ({
+    archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
+    chainId: q.chainId, q: q.q, group: q.group === 'true',
+  });
+  const SystemChainCell = z.object({
+    chain: z.object({ id: z.string(), title: z.string() }),
+    count: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), nearestDue: z.string().nullable(), takeable: z.number().int(),
+  });
+  app.get('/tasks/board', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Доска: колонки с полным числом и первой порцией карточек, карточки системных цепочек, чипы и загрузка — по одному фильтру',
+      querystring: BoardQuery.extend({ perColumn: z.coerce.number().int().min(1).max(board.COLUMN_PAGE_MAX).default(board.COLUMN_PAGE) }),
+      response: {
+        200: z.object({
+          total: z.number().int(), archivedTotal: z.number().int(),
+          categories: z.array(z.object({ categoryId: z.string(), count: z.number().int() })),
+          automations: z.array(z.object({ automationId: z.string(), label: z.string(), count: z.number().int() })),
+          columns: z.array(z.object({
+            statusId: z.string(), total: z.number().int(), items: z.array(Task), nextCursor: z.string().nullable(),
+            systemChains: z.array(SystemChainCell),
+            chainCounts: z.array(z.object({ chainId: z.string(), count: z.number().int() })),
+          })),
+          workload: z.array(z.object({ userId: z.string().nullable(), fullName: z.string(), count: z.number().int() })),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => {
+    const q = request.query;
+    const statuses = await db.catalogItem.findMany({
+      where: { catalogCode: 'task_statuses', archivedAt: null, deletedAt: null }, select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { value: 'asc' }],
+    });
+    const actor = taskActor(request);
+    const v = await board.boardView(db, actor.id, filterOf(q), statuses.map((s) => s.id), q.perColumn);
+    const names = await describeRules(db, v.automations.map((a) => a.automationId));
+    const automations = v.automations.map((a) => ({ ...a, label: names.get(a.automationId) ?? 'Правило' })).sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+    const columns = await Promise.all(v.columns.map(async (c) => ({ ...c, items: (await withActions(db, actor, c.items)).map(asTask) })));
+    return { ...v, automations, columns };
+  });
+
+  app.get('/tasks/board/column', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Следующая порция карточек колонки доски с теми же фильтрами',
+      querystring: BoardQuery.extend({
+        statusId: z.string().uuid(),
+        cursor: z.string().max(20).optional(),
+        limit: z.coerce.number().int().min(1).max(board.COLUMN_PAGE_MAX).default(board.COLUMN_PAGE),
+      }),
+      response: { 200: z.object({ items: z.array(Task), nextCursor: z.string().nullable() }), ...errors },
+    },
+  }, async (request) => {
+    const q = request.query;
+    const page = await board.boardColumnPage(db, filterOf(q), q.statusId, q.cursor, q.limit);
+    return { ...page, items: (await withActions(db, taskActor(request), page.items)).map(asTask) };
   });
 
   app.get('/tasks/summary', {

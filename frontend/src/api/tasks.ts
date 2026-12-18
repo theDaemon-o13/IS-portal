@@ -9,6 +9,21 @@ type Res<P extends keyof paths, M extends keyof paths[P], S extends number = 200
 type Body<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extends { requestBody?: infer B } ? JsonOf<NonNullable<B>> : never;
 
 export type TaskPage = Res<'/api/v1/tasks', 'get'>;
+/** Доска (1.15.1): колонки с полным числом и первой порцией, карточки системных цепочек — всё считает сервер. */
+export type TaskBoard = Res<'/api/v1/tasks/board', 'get'>;
+export type BoardColumn = TaskBoard['columns'][number];
+export type SystemChainCell = BoardColumn['systemChains'][number];
+export type BoardColumnPage = Res<'/api/v1/tasks/board/column', 'get'>;
+export interface BoardFilter { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; q?: string; group: boolean }
+const boardQs = (f: BoardFilter) => {
+  const p = new URLSearchParams({ archived: String(f.archived), group: String(f.group) });
+  if (f.categoryId) p.set('categoryId', f.categoryId);
+  if (f.automationId) p.set('automationId', f.automationId);
+  if (f.overdue) p.set('overdue', 'true');
+  if (f.chainId) p.set('chainId', f.chainId);
+  if (f.q?.trim()) p.set('q', f.q.trim());
+  return p;
+};
 export type Task = TaskPage['items'][number];
 export type TaskDetail = Res<'/api/v1/tasks/{id}', 'get'>;
 export type TaskComment = Res<'/api/v1/tasks/{id}/comments', 'get'>['items'][number];
@@ -40,8 +55,15 @@ export type DiscoverApply = Body<'/api/v1/task-chains/discover/apply', 'post'>;
 export type SystemDiscoverPreview = Res<'/api/v1/task-chains/discover-system/preview', 'post'>;
 
 export const tasksApi = {
-  list: (q: { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string }) =>
-    request<TaskPage>('GET', `/api/v1/tasks?archived=${q.archived}${q.categoryId ? `&categoryId=${q.categoryId}` : ''}${q.automationId ? `&automationId=${q.automationId}` : ''}${q.overdue ? '&overdue=true' : ''}${q.chainId ? `&chainId=${q.chainId}` : ''}`),
+  list: (q: { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; statusId?: string }) =>
+    request<TaskPage>('GET', `/api/v1/tasks?archived=${q.archived}${q.categoryId ? `&categoryId=${q.categoryId}` : ''}${q.automationId ? `&automationId=${q.automationId}` : ''}${q.overdue ? '&overdue=true' : ''}${q.chainId ? `&chainId=${q.chainId}` : ''}${q.statusId ? `&statusId=${q.statusId}` : ''}`),
+  board: (f: BoardFilter) => request<TaskBoard>('GET', `/api/v1/tasks/board?${boardQs(f).toString()}`),
+  boardColumn: (f: BoardFilter, statusId: string, cursor: string) => {
+    const p = boardQs(f);
+    p.set('statusId', statusId);
+    p.set('cursor', cursor);
+    return request<BoardColumnPage>('GET', `/api/v1/tasks/board/column?${p.toString()}`);
+  },
   // Выбранные на доске (релиз 1.1.0): архив — ib.work, удаление — tasks.delete.
   bulkPreview: (action: 'archive' | 'delete', ids: string[]) => request<TaskBulkPreview>('POST', `/api/v1/tasks/bulk-${action}/preview`, { ids }),
   bulkApply: (action: 'archive' | 'delete', ids: string[], expected: { total: number; affected: number }) =>
@@ -115,6 +137,9 @@ export const chainsApi = {
 export const tkeys = {
   all: ['tasks'] as const,
   list: (archived: boolean, categoryId: string, overdue = false, automationId = '', chainId = '') => ['tasks', 'list', archived, categoryId, overdue, automationId, chainId] as const,
+  board: (f: BoardFilter) => ['tasks', 'board', f] as const,
+  /** Задачи системной цепочки в колонке — раскрытая карточка и «Взять себе все». */
+  chainColumn: (archived: boolean, chainId: string, statusId: string) => ['tasks', 'list', archived, 'chain-column', chainId, statusId] as const,
   detail: (id: string) => ['tasks', 'detail', id] as const,
   comments: (id: string) => ['tasks', 'comments', id] as const,
   history: (id: string) => ['tasks', 'history', id] as const,
