@@ -1,0 +1,49 @@
+Портал ИБ 1.15.1 — обновление прода с 1.15.0. Задачи: доска считает все задачи (числа на чипах, в колонках и на
+карточках цепочек сходятся). Меняются образы backend и frontend. Миграций, новых переменных .env, прав и seed нет —
+шаг migrate НЕ выполнять. Образ db по содержимому тот же, что у 1.15.0. Подробно — RELEASE.md в архиве.
+Порядок с прода 1.13.6: 1.13.7 → 1.13.9 → 1.13.10 (с migrate) → 1.13.11 → 1.13.12 (с migrate) → 1.14.0 (с migrate)
+→ 1.15.0 (с migrate) → 1.15.1, каждый по своему архиву и devops.txt.
+
+0. ПРОВЕРКА ИСТОЧНИКА
+   Если есть клон репозитория: git fetch --tags --force
+     git rev-parse v1.15.1            → fe2859050d16be74b6cedd2f72dfe056349be947   (объект тега)
+     git rev-parse 'v1.15.1^{commit}' → 99b3ba3afe2a3f5150c3ca6d6686a662f1448693   (коммит)
+   Архив: ibportal-1.15.1.tar.gz + ibportal-1.15.1.tar.gz.sha256 (GitHub Release v1.15.1)
+     sha256 ibportal-1.15.1.tar.gz = d96ad3b4ab9527ac21ef46046ea4b7d4888de02fcc93a4a765cd84a12508e4ee
+     cd /srv/ibportal/releases && sha256sum -c ibportal-1.15.1.tar.gz.sha256           → OK
+     tar -xzf ibportal-1.15.1.tar.gz && cd ibportal-1.15.1 && sha256sum -c SHA256SUMS → все OK
+     docker load -i ibportal-images-1.15.1.tar.gz
+   Не совпало — стоп, сообщить разработчику.
+
+1. ДО ВЫКЛАДКИ (на работающей 1.15.0)
+   cd /srv/ibportal/deploy && ./scripts/smoke.sh --before
+   ./scripts/backup.sh  → «Копия создана: <N>»; копию вынести за пределы тома. Нет копии — стоп.
+   Для сверки:
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT count(*) FILTER (WHERE deleted_at IS NULL AND archived_at IS NULL), count(*) FILTER (WHERE deleted_at IS NULL AND archived_at IS NOT NULL), (SELECT count(*) FROM task_chains WHERE deleted_at IS NULL) FROM tasks;"'
+     → три числа: задач на доске | задач в архиве | цепочек
+
+2. ВЫКЛАДКА — замена backend и frontend, БЕЗ migrate
+   cp /srv/ibportal/releases/ibportal-1.15.1/docker-compose.yml .
+   cp /srv/ibportal/releases/ibportal-1.15.1/scripts/*.sh scripts/
+   sed -i 's/^VERSION=.*/VERSION=1.15.1/' .env
+   docker compose up -d backend frontend
+   (db перезапустится с образом ibportal-db:1.15.1 — по содержимому тот же, что 1.15.0; данные в томе не трогаются.)
+
+3. ПОСЛЕ
+   docker compose ps                → backend healthy, frontend Up
+   ./scripts/smoke.sh --after       → «Smoke-проверка пройдена», число записей не изменилось
+   SQL из шага 1                    → те же три числа (выкладка данные не меняет)
+   Вручную в Chrome на Windows:
+     - «Задачи»: сумма чисел в заголовках пяти колонок = числу на выбранном чипе («Все», затем «Реестр»).
+     - Внизу длинной колонки (Backlog) есть «Показать ещё» — нажать, карточек становится больше.
+     - Поиск над доской: ввести номер задачи с дальним сроком — находится.
+   Числа на доске станут больше, чем были: раньше доска показывала только первые 500 задач.
+   Открытые до выкладки вкладки доски — обновить (F5).
+
+4. ОТКАТ НА 1.15.0 (образы backend и frontend, база не меняется)
+   sed -i 's/^VERSION=.*/VERSION=1.15.0/' .env && docker compose up -d backend frontend
+   Схема не менялась; доска снова покажет первые 500 задач. Образы 1.15.0 не удалять минимум неделю.
+
+5. СТОП и сообщить разработчику: sha256 не совпал; копия не создалась; backend не стал healthy; любой «✗» в smoke.
+
+6. В журнал выкладок: дата, версия 1.15.1 (с 1.15.0), кто, имя копии и место хранения, результат.
