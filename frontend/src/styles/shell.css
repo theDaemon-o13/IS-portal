@@ -696,3 +696,5 @@ textarea.inp{resize:vertical;line-height:1.45}
 .tl.compact .avatar.sm{width:20px;height:20px;font-size:9px}
 .tl .tl-pr,.tl .tl-cr{width:110px;white-space:nowrap}
 .tl-tools .seg{width:auto}
+/* Телефон: ↑/↓ в шапке карточки не нужны (списка рядом нет) — место названию. */
+@media (max-width:640px){.dp-head-act .icon-btn:not(a){display:none}}
