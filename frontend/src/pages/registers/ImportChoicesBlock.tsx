@@ -57,7 +57,7 @@ export function ImportChoicesBlock({ choices, value, onChange }: { choices: Impo
       {choices.hint && <p className="hint">{choices.hint}</p>}
       <div className="tbl-wrap imp-errors">
         <table className="cat-tbl" aria-label="Ручное сопоставление">
-          <thead><tr><th>Строка</th><th>Из отчёта</th><th>Почему</th><th>Сотрудник</th></tr></thead>
+          <thead><tr><th scope="col">Строка</th><th scope="col">Из отчёта</th><th scope="col">Почему</th><th scope="col">Сотрудник</th></tr></thead>
           <tbody>
             {choices.rows.map((r) => {
               const key = String(r.row);

@@ -157,13 +157,13 @@ export function TaskStatsPage() {
                 <thead>
                   <tr>
                     {COLUMNS.map((c) => (
-                      <th key={c.key} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <th scope="col" key={c.key} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                         <button type="button" className="st-sort" onClick={() => sortBy(c.key)}>
                           {c.title}{sort.key === c.key ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}
                         </button>
                       </th>
                     ))}
-                    <th>Закрыта</th>
+                    <th scope="col">Закрыта</th>
                   </tr>
                 </thead>
                 <tbody>

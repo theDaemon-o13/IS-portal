@@ -158,9 +158,9 @@ export function CompareDialog({ reg, importId, file, onClose }: {
                 <table className="cat-tbl">
                   <thead>
                     <tr>
-                      <th><input type="checkbox" aria-label="Отметить все" checked={result.missing.length > 0 && picked.size === result.missing.length}
+                      <th scope="col"><input type="checkbox" aria-label="Отметить все" checked={result.missing.length > 0 && picked.size === result.missing.length}
                         onChange={(e) => setPicked(e.target.checked ? new Set(result.missing.map((m) => m.id)) : new Set())} /></th>
-                      <th>№</th><th>Запись</th><th>Ключ</th><th>Сейчас</th><th>Новый статус</th>
+                      <th scope="col">№</th><th scope="col">Запись</th><th scope="col">Ключ</th><th scope="col">Сейчас</th><th scope="col">Новый статус</th>
                     </tr>
                   </thead>
                   <tbody>

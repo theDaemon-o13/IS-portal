@@ -50,7 +50,7 @@ function TypeChange({ reg, field, onDone }: { reg: RegisterDetail; field: Regist
           {preview.newOptions.length > 0 && <div className="hint">Будут созданы значения списка: {preview.newOptions.join(', ')}</div>}
           {preview.samples.length > 0 && (
             <table className="cat-tbl">
-              <thead><tr><th>Запись</th><th>Было</th><th>Станет</th></tr></thead>
+              <thead><tr><th scope="col">Запись</th><th scope="col">Было</th><th scope="col">Станет</th></tr></thead>
               <tbody>{preview.samples.map((s) => <tr key={s.number}><td className="mono">#{s.number}</td><td>{s.from}</td><td>{s.to}</td></tr>)}</tbody>
             </table>
           )}

@@ -65,7 +65,7 @@ before(async () => {
 });
 
 after(async () => {
-  if (timings.length) console.log(`\nЗамеры на ${N} задачах:\n${timings.map(([k, v]) => `  ${k.padEnd(46)} ${String(Math.round(v)).padStart(5)} мс`).join('\n')}`);
+  if (timings.length) process.stdout.write(`\nЗамеры на ${N} задачах:\n${timings.map(([k, v]) => `  ${k.padEnd(46)} ${String(Math.round(v)).padStart(5)} мс`).join('\n')}\n`);
   ui?.close();
   await backendTsx(`import('./scripts/e2e-db.ts').then(async (m) => {
     const { Client } = await import('pg');
@@ -76,7 +76,7 @@ after(async () => {
     await c.query(\`UPDATE task_chains SET deleted_at = now() WHERE kind = 'system' AND source_type = 'register' AND source_id IN (\${regs}) AND deleted_at IS NULL\`);
     await c.query("UPDATE registers SET deleted_at = now() WHERE name LIKE 'Синтетика · Сервис %' AND deleted_at IS NULL");
     await c.end();
-  })`).catch((e) => console.error(`уборка синтетики: ${e.message}`));
+  })`).catch((e) => process.stderr.write(`уборка синтетики: ${e.message}\n`));
 });
 
 describe(`«Задачи» на ${N} задачах`, () => {

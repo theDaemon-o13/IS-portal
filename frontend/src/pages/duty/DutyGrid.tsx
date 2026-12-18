@@ -75,20 +75,20 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
       <table className={`duty-grid${s.canEdit ? ' editable' : ''}`} ref={table} role="grid" aria-label={`График ${s.label}`} onKeyDown={onKey} aria-busy={busy}>
         <thead>
           <tr>
-            <th rowSpan={2} className="dg-name">Дежурный</th>
+            <th scope="col" rowSpan={2} className="dg-name">Дежурный</th>
             {s.days.map((d) => (
-              <th key={d.date} colSpan={hs.length} className={`dg-day${d.working ? '' : ' off'}${d.holiday ? ' hol' : ''}`} title={d.title ?? (d.working ? undefined : 'Выходной')}>
+              <th scope="col" key={d.date} colSpan={hs.length} className={`dg-day${d.working ? '' : ' off'}${d.holiday ? ' hol' : ''}`} title={d.title ?? (d.working ? undefined : 'Выходной')}>
                 <span className="dg-n">{Number(d.date.slice(8))}</span>
                 <span className="dg-w">{WEEKDAY_SHORT[d.weekday]}</span>
               </th>
             ))}
-            <th rowSpan={2} className="dg-tot">Смен</th>
-            <th rowSpan={2} className="dg-tot">Часов</th>
-            <th rowSpan={2} className="dg-tot">Ночных</th>
+            <th scope="col" rowSpan={2} className="dg-tot">Смен</th>
+            <th scope="col" rowSpan={2} className="dg-tot">Часов</th>
+            <th scope="col" rowSpan={2} className="dg-tot">Ночных</th>
           </tr>
           <tr>
             {s.days.flatMap((d) => hs.map((h) => (
-              <th key={`${d.date}${h.id}`} className={`dg-half-h${d.working ? '' : ' off'}`} title={`${h.name}: ${h.startsAt}–${h.endsAt}`}>{h.letter.toLowerCase()}</th>
+              <th scope="col" key={`${d.date}${h.id}`} className={`dg-half-h${d.working ? '' : ' off'}`} title={`${h.name}: ${h.startsAt}–${h.endsAt}`}>{h.letter.toLowerCase()}</th>
             )))}
           </tr>
         </thead>

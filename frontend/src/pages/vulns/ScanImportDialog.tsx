@@ -231,11 +231,11 @@ function PreviewStep({ preview, nodeLabel, onClose, onDone }: { preview: ScanPre
           <thead>
             <tr>
               {selectable && (
-                <th><input type="checkbox" aria-label={`Выбрать все: ${group?.title}`} checked={groupCount(s, tab) > 0 && sel[tab].size === groupCount(s, tab)} onChange={() => setSel(toggleAll(sel, tab, s))} /></th>
+                <th scope="col"><input type="checkbox" aria-label={`Выбрать все: ${group?.title}`} checked={groupCount(s, tab) > 0 && sel[tab].size === groupCount(s, tab)} onChange={() => setSel(toggleAll(sel, tab, s))} /></th>
               )}
-              <th>Пакет / идентификатор</th>
-              <th>{tab === 'changed' ? 'Что изменилось' : tab === 'gone' ? 'Статус' : 'Критичность'}</th>
-              <th>Срок</th>
+              <th scope="col">Пакет / идентификатор</th>
+              <th scope="col">{tab === 'changed' ? 'Что изменилось' : tab === 'gone' ? 'Статус' : 'Критичность'}</th>
+              <th scope="col">Срок</th>
             </tr>
           </thead>
           <tbody>
@@ -274,7 +274,7 @@ function PreviewStep({ preview, nodeLabel, onClose, onDone }: { preview: ScanPre
           <summary className="eyebrow">Пропущенные строки ({s.errorRows})</summary>
           <div className="tbl-wrap imp-errors">
             <table className="cat-tbl">
-              <thead><tr><th>Лист</th><th>Строка</th><th>Причина</th></tr></thead>
+              <thead><tr><th scope="col">Лист</th><th scope="col">Строка</th><th scope="col">Причина</th></tr></thead>
               <tbody>{s.errors.map((e, i) => <tr key={i}><td>{e.sheet}</td><td className="mono">{e.row}</td><td>{e.message}</td></tr>)}</tbody>
             </table>
           </div>
@@ -285,7 +285,7 @@ function PreviewStep({ preview, nodeLabel, onClose, onDone }: { preview: ScanPre
           <summary className="eyebrow">Значения считаются пустыми ({s.notes.length})</summary>
           <div className="tbl-wrap imp-errors">
             <table className="cat-tbl">
-              <thead><tr><th>Лист</th><th>Строка</th><th>Сообщение</th></tr></thead>
+              <thead><tr><th scope="col">Лист</th><th scope="col">Строка</th><th scope="col">Сообщение</th></tr></thead>
               <tbody>{s.notes.map((e, i) => <tr key={i}><td>{e.sheet}</td><td className="mono">{e.row}</td><td>{e.message}</td></tr>)}</tbody>
             </table>
           </div>

@@ -201,7 +201,7 @@ export function TemplatesTab() {
       <section className="panel">
         <div className="tbl-wrap">
           <table className="docs-tbl aw-letters" data-testid="templates-table">
-            <thead><tr><th>Шаблон</th><th>Переменные</th><th>Правил</th><th /><th>Изменён</th></tr></thead>
+            <thead><tr><th scope="col">Шаблон</th><th scope="col">Переменные</th><th scope="col">Правил</th><th scope="col" /><th scope="col">Изменён</th></tr></thead>
             <tbody>
               {items.map(row)}
               {list.isSuccess && items.length === 0 && <tr><td colSpan={5} className="hint">{search || archived ? 'Ничего не найдено' : 'Шаблонов пока нет'}</td></tr>}

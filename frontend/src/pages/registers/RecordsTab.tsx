@@ -364,7 +364,7 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
           <thead>
             <tr>
               {selectable && (
-                <th ref={boxRef} className="pin pick-col" style={{ left: 0 }}>
+                <th scope="col" ref={boxRef} className="pin pick-col" style={{ left: 0 }}>
                   <input type="checkbox" aria-label="Выбрать все на странице" checked={pageAllPicked}
                     onChange={(e) => setPicked(pickPage(picked, pageIds, e.target.checked))} />
                 </th>
@@ -373,7 +373,7 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
                 const canSort = sortable(c);
                 const active = sort.key === c.key;
                 return (
-                  <th key={c.key} ref={(el) => { headRefs.current[i] = el; }} className={pinClass(i)} style={pinStyle(i)}
+                  <th scope="col" key={c.key} ref={(el) => { headRefs.current[i] = el; }} className={pinClass(i)} style={pinStyle(i)}
                     aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                     {canSort ? (
                       <button type="button" className="th-sort" onClick={() => sortBy(c)}>

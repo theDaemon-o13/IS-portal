@@ -249,7 +249,7 @@ function RulePanel({ id, onClose, onOpen }: { id: string; onClose: () => void; o
             <div className="aw-block">
               <div className="eyebrow">Последние запуски</div>
               <table className="cat-tbl" data-testid="rule-runs">
-                <thead><tr><th>Отправка</th><th>Задача</th><th>Письмо</th></tr></thead>
+                <thead><tr><th scope="col">Отправка</th><th scope="col">Задача</th><th scope="col">Письмо</th></tr></thead>
                 <tbody>
                   {r.runs.map((x) => (
                     <tr key={x.id}>
@@ -308,7 +308,7 @@ export function ScheduleTab() {
       <section className="panel">
         <div className="tbl-wrap">
           <table className="docs-tbl aw-letters" data-testid="rules-table">
-            <thead><tr><th>Правило</th><th>Роль</th><th>Шаблон</th><th>Ближайшая</th><th>Состояние</th></tr></thead>
+            <thead><tr><th scope="col">Правило</th><th scope="col">Роль</th><th scope="col">Шаблон</th><th scope="col">Ближайшая</th><th scope="col">Состояние</th></tr></thead>
             <tbody>
               {items.map(row)}
               {list.isSuccess && items.length === 0 && <tr><td colSpan={5} className="hint">{archived ? 'В архиве правил нет' : 'Правил пока нет'}</td></tr>}

@@ -98,7 +98,7 @@ export function CalendarEditor({ canEdit }: { canEdit: boolean }) {
       <div className="tbl-wrap">
         <table className="cat-tbl">
           <thead>
-            <tr><th>Дата</th><th>Вид</th><th>Название</th><th /></tr>
+            <tr><th scope="col">Дата</th><th scope="col">Вид</th><th scope="col">Название</th><th scope="col" /></tr>
           </thead>
           <tbody>
             {days.isPending && <tr><td colSpan={4} className="hint">Загрузка…</td></tr>}

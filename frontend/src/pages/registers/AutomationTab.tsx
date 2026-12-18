@@ -306,7 +306,7 @@ function RunLog({ reg, canManage }: { reg: RegisterDetail; canManage: boolean })
       )}
       <div className="tbl-wrap">
         <table className="cat-tbl events-tbl">
-          <thead><tr><th>Начат</th><th>Запуск</th><th>Правил</th><th>Записей</th><th>Событий</th><th>Задач</th><th>Итог</th></tr></thead>
+          <thead><tr><th scope="col">Начат</th><th scope="col">Запуск</th><th scope="col">Правил</th><th scope="col">Записей</th><th scope="col">Событий</th><th scope="col">Задач</th><th scope="col">Итог</th></tr></thead>
           <tbody>
             {runs.isSuccess && items.length === 0 && <tr><td colSpan={7} className="hint">Запусков нет</td></tr>}
             {items.map((r) => (
@@ -352,7 +352,7 @@ function EventLog({ reg }: { reg: RegisterDetail }) {
       </div>
       <div className="tbl-wrap">
         <table className="cat-tbl events-tbl">
-          <thead><tr><th>Когда</th><th>Запись</th><th>Событие</th><th>Кому</th><th>Задачи</th></tr></thead>
+          <thead><tr><th scope="col">Когда</th><th scope="col">Запись</th><th scope="col">Событие</th><th scope="col">Кому</th><th scope="col">Задачи</th></tr></thead>
           <tbody>
             {events.isSuccess && items.length === 0 && <tr><td colSpan={5} className="hint">Событий нет</td></tr>}
             {items.map((e) => (

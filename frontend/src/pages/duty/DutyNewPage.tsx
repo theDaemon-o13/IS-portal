@@ -245,8 +245,8 @@ function WizardForm({ w, onPeriodStart }: { w: Wizard; onPeriodStart: (iso: stri
               <table className="duty-grid dw-preview">
                 <thead>
                   <tr>
-                    <th className="dg-name">Дежурный</th>
-                    {preview.preview.dates.map((d) => <th key={d} className="dg-day"><span className="dg-n">{Number(d.slice(8))}</span><span className="dg-w">{WEEKDAY_SHORT[((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1]}</span></th>)}
+                    <th scope="col" className="dg-name">Дежурный</th>
+                    {preview.preview.dates.map((d) => <th scope="col" key={d} className="dg-day"><span className="dg-n">{Number(d.slice(8))}</span><span className="dg-w">{WEEKDAY_SHORT[((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7) + 1]}</span></th>)}
                   </tr>
                 </thead>
                 <tbody>

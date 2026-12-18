@@ -205,15 +205,15 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
         <table className="cat-tbl">
           <thead>
             <tr>
-              <th>{isMail ? 'Категория письма' : isRecipients ? 'Метка' : 'Значение'}</th>
-              {isMail && <th>Ключевые слова</th>}
-              {isSystems && <th>Владелец системы</th>}
-              {isStatuses && <th title="Без комментария переход не выполнится">Комментарий обязателен</th>}
-              {isRecipients && <th>Участники (задачи)</th>}
-              {isRecipients && <th title="Для справки: портал письма не отправляет">E-mail (для справки)</th>}
-              {isMail ? <th>Ответственный</th> : <th title="Сколько записей ссылается на значение">Используется</th>}
-              <th>Статус</th>
-              <th />
+              <th scope="col">{isMail ? 'Категория письма' : isRecipients ? 'Метка' : 'Значение'}</th>
+              {isMail && <th scope="col">Ключевые слова</th>}
+              {isSystems && <th scope="col">Владелец системы</th>}
+              {isStatuses && <th scope="col" title="Без комментария переход не выполнится">Комментарий обязателен</th>}
+              {isRecipients && <th scope="col">Участники (задачи)</th>}
+              {isRecipients && <th scope="col" title="Для справки: портал письма не отправляет">E-mail (для справки)</th>}
+              {isMail ? <th scope="col">Ответственный</th> : <th scope="col" title="Сколько записей ссылается на значение">Используется</th>}
+              <th scope="col">Статус</th>
+              <th scope="col" />
             </tr>
           </thead>
           <tbody>

@@ -13,6 +13,7 @@ import { ACTION_LABEL, actionNeedsComment, candidatesLabel, initials, needsComme
 import { TaskOriginBlock } from './TaskOriginBlock';
 import { TaskLetterActions } from '../awareness/TaskLetterActions';
 import { Select } from '../../components/Select';
+import { useHotkey } from '../../components/hotkeys';
 
 interface Draft {
   title: string;
@@ -55,7 +56,12 @@ const DOC_REASON: Record<NonNullable<TaskDetail['document']>['reason'], { label:
   stage: { label: 'этап маршрута', hint: 'Действие выполняется в карточке документа. Задача закроется сама, когда документ перейдёт на следующий этап.' },
 };
 
-export function TaskDrawer({ id, canDelete, onClose, onOpenTask }: { id: string; canDelete: boolean; onClose: () => void; onOpenTask?: (id: string) => void }) {
+export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, returnFocus }: {
+  id: string; canDelete: boolean; onClose: () => void; onOpenTask?: (id: string) => void;
+  /** Список задач под панелью остаётся рабочим (1.16.0): без затемнения, J/K листают задачи. */
+  modeless?: boolean;
+  returnFocus?: () => HTMLElement | null;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const task = useQuery({ queryKey: tkeys.detail(id), queryFn: () => tasksApi.get(id) });
@@ -195,6 +201,11 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask }: { id: string;
   const swapOptions = people0.filter((p) => p.id !== t?.assignee?.id && p.id !== t?.reviewer?.id);
 
   const formId = useId();
+  // Ctrl+S (1.16.0, раздел 8) — «Сохранить» карточки: та же кнопка, с её проверками; браузер страницу не сохраняет.
+  useHotkey('ctrl+s', () => {
+    const btn = document.querySelector<HTMLButtonElement>(`button[type=submit][form="${CSS.escape(formId)}"]`);
+    if (btn && !btn.disabled) btn.click();
+  }, { inInputs: true, inModals: true });
   const canStep = !!t && !readOnly && (t.actions.length > 0 || !!hint);
   // Подвал карточки (1.6.5): шаг процесса и «Сохранить» всегда на виду, как бы ни была длинна история.
   const footer = t && (canStep || !readOnly) ? (
@@ -234,7 +245,7 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask }: { id: string;
   ) : undefined;
 
   return (
-    <DetailPanel label="Задача" onClose={onClose} scrollKey={id}
+    <DetailPanel label="Задача" onClose={onClose} scrollKey={id} modeless={modeless} returnFocus={returnFocus}
       eyebrow={t ? <>Задача #{t.number}. {t.category.value}, {originText(t)}</> : 'Задача'}
       title={t?.title ?? 'Загрузка…'}
       badges={t && (t.urgent || t.overdue || t.archived || !t.assignee) ? <>

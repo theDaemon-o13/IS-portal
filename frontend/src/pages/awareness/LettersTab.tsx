@@ -116,7 +116,7 @@ export function LettersTab() {
       <section className="panel">
         <div className="tbl-wrap">
           <table className="docs-tbl aw-letters" data-testid="letters-table">
-            <thead><tr><th>№</th><th>Письмо</th><th>Тип</th><th>Статус</th><th>Версия</th><th>Автор, изменено</th></tr></thead>
+            <thead><tr><th scope="col">№</th><th scope="col">Письмо</th><th scope="col">Тип</th><th scope="col">Статус</th><th scope="col">Версия</th><th scope="col">Автор, изменено</th></tr></thead>
             <tbody>
               {items.map(row)}
               {list.isSuccess && items.length === 0 && (

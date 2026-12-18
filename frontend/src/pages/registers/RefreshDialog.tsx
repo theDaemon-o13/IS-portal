@@ -50,7 +50,7 @@ export function RefreshDialog({ reg, onClose }: { reg: RegisterDetail; onClose: 
           {items.length > 0 && (
             <div className="tbl-wrap imp-errors">
               <table className="cat-tbl" aria-label="Что изменится">
-                <thead><tr><th aria-label="Отметить" /><th>ФИО</th><th>Тест</th><th>Дата</th><th>Сотрудник</th><th>Подразделение</th></tr></thead>
+                <thead><tr><th scope="col" aria-label="Отметить" /><th scope="col">ФИО</th><th scope="col">Тест</th><th scope="col">Дата</th><th scope="col">Сотрудник</th><th scope="col">Подразделение</th></tr></thead>
                 <tbody>
                   {items.map((i) => (
                     <tr key={i.recordId} data-record={i.recordId}>

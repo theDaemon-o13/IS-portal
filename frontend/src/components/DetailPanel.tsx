@@ -50,6 +50,11 @@ export interface DetailPanelProps {
   /** Элементы без своей обёртки сразу под шапкой (например, вкладки). */
   children: ReactNode;
   testId?: string;
+  /** Без затемнения (1.16.0, задание п. 7): список под панелью остаётся рабочим (J/K, щелчки), окно не модальное.
+   *  На телефоне — как обычная выезжающая панель. */
+  modeless?: boolean;
+  /** Куда вернуть фокус при закрытии (строка списка открытой записи); без него — туда, где он был при открытии. */
+  returnFocus?: () => HTMLElement | null;
 }
 
 /**
@@ -57,9 +62,13 @@ export interface DetailPanelProps {
  * Одна разметка для всех экранов: шапка, прокручиваемое содержимое, прилипший подвал с действиями.
  * Классы .drawer, .dr-h, .dr-title, .dr-b сохранены: на них опираются e2e и стили карточек.
  */
-export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, badges, onClose, footer, scrollKey, className, children, testId }: DetailPanelProps) {
+export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, badges, onClose, footer, scrollKey, className, children, testId, modeless, returnFocus }: DetailPanelProps) {
+  const returnTo = useRef(returnFocus);
+  returnTo.current = returnFocus;
   const narrow = useMediaQuery(DETAIL_NARROW_QUERY);
+  const phone = useMediaQuery('(max-width: 640px)');
   const asSheet = variant === 'sheet' || (narrow && !!onClose);
+  const free = !!modeless && !phone;
   const body = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
 
@@ -73,11 +82,13 @@ export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, ba
     if (!asSheet || !onClose) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Без затемнения поверх может быть окно страницы (подтверждение массового действия): Esc — ему.
+      if (free && document.querySelector('[aria-modal="true"]')) return;
       onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [asSheet, onClose]);
+  }, [asSheet, onClose, free]);
 
   // Фокус: при открытии sheet — на панель (если поле внутри не взяло его само), при закрытии — туда, где был.
   useEffect(() => {
@@ -85,7 +96,8 @@ export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, ba
     const before = document.activeElement as HTMLElement | null;
     if (panel.current && !panel.current.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
     return () => {
-      if (before && document.contains(before)) before.focus({ preventScroll: true });
+      const target = returnTo.current?.() ?? before;
+      if (target && document.contains(target)) target.focus({ preventScroll: true });
     };
   }, [asSheet]);
 
@@ -112,9 +124,9 @@ export function DetailPanel({ label, variant = 'sheet', wide, eyebrow, title, ba
   if (asSheet) {
     return (
       <Overlay>
-        <div className="backdrop drawer-backdrop" role="presentation" onClick={onClose} />
-        <aside ref={panel} tabIndex={-1} className={`drawer dp dp-sheet${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true"
-          aria-label={label} data-testid={testId}>
+        {!free && <div className="backdrop drawer-backdrop" role="presentation" onClick={onClose} />}
+        <aside ref={panel} tabIndex={-1} className={`drawer dp dp-sheet${wide ? ' wide' : ''}${free ? ' dp-free' : ''}${className ? ` ${className}` : ''}`} role="dialog"
+          aria-modal={free ? undefined : 'true'} aria-label={label} data-testid={testId}>
           {inner}
         </aside>
       </Overlay>

@@ -130,7 +130,7 @@ export function FormTemplatesEditor({ canEdit }: { canEdit: boolean }) {
       {t && (
         <div className="tbl-wrap">
           <table className="cat-tbl">
-            <thead><tr><th>Поле формы</th><th>Тип проверки</th><th>Требование</th><th /></tr></thead>
+            <thead><tr><th scope="col">Поле формы</th><th scope="col">Тип проверки</th><th scope="col">Требование</th><th scope="col" /></tr></thead>
             <tbody>
               {t.fields.length === 0 && <tr><td colSpan={4} className="hint">В шаблоне пока нет полей</td></tr>}
               {t.fields.map((f, i) =>

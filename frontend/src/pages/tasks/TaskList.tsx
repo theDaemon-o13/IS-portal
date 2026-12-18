@@ -35,6 +35,8 @@ interface Props {
 }
 
 /** Что сделать с выбранными — окно перед применением. */
+/** С какого числа задач массовое действие подтверждается вводом числа. */
+export const CONFIRM_TYPE = 50;
 type Pending = { action: BulkAction; refs: TaskRef[]; label: string; body: Parameters<typeof tasksApi.bulk>[2] };
 
 const ACTION_DONE: Record<BulkAction, string> = {
@@ -97,8 +99,17 @@ export function TaskList(p: Props) {
     setCur(next);
     (body.current?.querySelectorAll<HTMLTableRowElement>('tr[data-task]')[next])?.focus();
   };
-  useHotkey('j', () => focusRow(cur + 1), { enabled: rows.length > 0 });
-  useHotkey('k', () => focusRow(cur - 1), { enabled: rows.length > 0 });
+  // Открыта задача — J/K листают задачи в панели (она без затемнения), курсор — от открытой строки.
+  const at = p.openId ? rows.findIndex((r) => r.id === p.openId) : -1;
+  const step = (d: number) => {
+    const from = at >= 0 ? at : cur;
+    const i = Math.max(0, Math.min(rows.length - 1, from + d));
+    focusRow(i);
+    const t = rows[i];
+    if (at >= 0 && t && t.id !== p.openId) p.onOpen(t.id);
+  };
+  useHotkey('j', () => step(1), { enabled: rows.length > 0 });
+  useHotkey('k', () => step(-1), { enabled: rows.length > 0 });
   useHotkey('x', () => { const t = rows[cur]; if (t) togglePick(t); }, { enabled: cur >= 0 });
   useHotkey('Escape', () => setPicked(new Map()), { enabled: picked.size > 0 });
 
@@ -107,6 +118,15 @@ export function TaskList(p: Props) {
   const [form, setForm] = useState({ assigneeId: p.meId, statusId: '', dueDate: '', comment: '' });
   const [result, setResult] = useState<{ label: string; r: BulkResult } | null>(null);
   const [running, setRunning] = useState(false);
+  /** Больше CONFIRM_TYPE задач — подтверждение вводом числа (задание п. 7). */
+  const [typed, setTyped] = useState('');
+  const confirmRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    setTyped('');
+    if (pending) window.setTimeout(() => confirmRef.current?.querySelector<HTMLElement>('input, select, textarea, button[type=submit]')?.focus(), 0);
+  }, [pending]);
+  const mustType = !!pending && pending.refs.length > CONFIRM_TYPE;
+  const typedOk = !mustType || Number(typed.replace(/\s/g, '')) === pending?.refs.length;
   const [flash, setFlash] = useState<ReadonlySet<string>>(new Set());
   const refs = (): TaskRef[] => [...picked].map(([id, version]) => ({ id, version }));
   const ask = (action: BulkAction, label: string) => setPending({ action, refs: refs(), label, body: {} });
@@ -214,12 +234,12 @@ export function TaskList(p: Props) {
         <table className="tl">
           <thead>
             <tr>
-              <th className="tl-ck"><input type="checkbox" aria-label="Выбрать задачи на странице" checked={allOnPage} disabled={!rows.length} onChange={pickPage} /></th>
-              <th className="tl-n" aria-sort={ariaSort('number')}>{sortBtn('number', '№')}</th>
-              <th aria-sort={ariaSort('source')}>Задача <span className="th-sub">{sortBtn('source', 'источник')}</span></th>
-              <th className="tl-who" aria-sort={ariaSort('assignee')}>{sortBtn('assignee', 'Исполнитель')}</th>
-              <th className="tl-st" aria-sort={ariaSort('status')}>{sortBtn('status', 'Статус')}</th>
-              <th className="tl-due" aria-sort={ariaSort('due')}>{sortBtn('due', 'Срок')}</th>
+              <th scope="col" className="tl-ck"><input type="checkbox" aria-label="Выбрать задачи на странице" checked={allOnPage} disabled={!rows.length} onChange={pickPage} /></th>
+              <th scope="col" className="tl-n" aria-sort={ariaSort('number')}>{sortBtn('number', '№')}</th>
+              <th scope="col" aria-sort={ariaSort('source')}>Задача <span className="th-sub">{sortBtn('source', 'источник')}</span></th>
+              <th scope="col" className="tl-who" aria-sort={ariaSort('assignee')}>{sortBtn('assignee', 'Исполнитель')}</th>
+              <th scope="col" className="tl-st" aria-sort={ariaSort('status')}>{sortBtn('status', 'Статус')}</th>
+              <th scope="col" className="tl-due" aria-sort={ariaSort('due')}>{sortBtn('due', 'Срок')}</th>
             </tr>
           </thead>
           <tbody ref={body}>
@@ -272,9 +292,11 @@ export function TaskList(p: Props) {
       {pending && (
         <Overlay>
           <div className="backdrop" role="presentation">
-            <form className="modal panel" role="dialog" aria-modal="true" aria-labelledby="bulk-title"
+            <form ref={confirmRef} className="modal panel" role="dialog" aria-modal="true" aria-labelledby="bulk-title"
+              onKeyDown={(e) => { if (e.key === 'Escape' && !running) { e.preventDefault(); setPending(null); } }}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!typedOk) return;
                 const extra = pending.action === 'assign' ? { assigneeId: form.assigneeId || null }
                   : pending.action === 'status' ? { statusId: form.statusId, ...(form.comment.trim() ? { comment: form.comment.trim() } : {}) }
                   : pending.action === 'due' ? { dueDate: form.dueDate || null } : {};
@@ -301,9 +323,15 @@ export function TaskList(p: Props) {
               {pending.action === 'due' && (
                 <input className="inp" type="date" aria-label="Новый срок" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
               )}
+              {mustType && (
+                <label className="field mt12">
+                  <span>Чтобы подтвердить, введите число задач: {pending.refs.length}</span>
+                  <input className="inp" inputMode="numeric" autoComplete="off" aria-label="Число задач для подтверждения" value={typed} onChange={(e) => setTyped(e.target.value)} />
+                </label>
+              )}
               <div className="row end mt12">
                 <button className="btn" type="button" onClick={() => setPending(null)} disabled={running}>Отмена</button>
-                <button className="btn primary" type="submit" disabled={running || (pending.action === 'status' && !form.statusId)}>
+                <button className="btn primary" type="submit" disabled={running || !typedOk || (pending.action === 'status' && !form.statusId)}>
                   {running ? 'Применяю…' : `Изменить ${fmt(pending.refs.length)}`}
                 </button>
               </div>

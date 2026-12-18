@@ -622,7 +622,8 @@ export function TasksPage() {
       {openChain && !openId && (
         <ChainPanel key={openChain} id={openChain} onClose={() => setParam({ chain: null })} onOpenTask={(id) => setParam({ chain: null, task: id })} />
       )}
-      {openId && <TaskDrawer key={openId} id={openId} canDelete={canDelete} onClose={() => setParam({ task: null })} onOpenTask={openTask} />}
+      {openId && <TaskDrawer key={openId} id={openId} canDelete={canDelete} onClose={() => setParam({ task: null })} onOpenTask={openTask} modeless={mode === 'list'}
+        returnFocus={() => document.querySelector<HTMLElement>(`[data-task="${CSS.escape(openId)}"]`)} />}
       {bulk && <TaskBulkDialog action={bulk.action} ids={bulk.ids} onClose={() => setBulk(null)} onDone={() => setBulk(null)} />}
       {mailOpen && <MailDrawer meId={me.id} canAssign={canAssign} onClose={() => setMailOpen(false)} onCreated={(id) => { setMailOpen(false); openTask(id); }} />}
       {newOpen && (

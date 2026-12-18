@@ -6,6 +6,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Me } from '../api/client';
 import { isKiosk } from '../nav';
 import { CommandPalette, createActions } from './CommandPalette';
+import { HotkeysHelp } from './HotkeysHelp';
 import { useHotkey } from './hotkeys';
 import { ScrollControls } from './ScrollControls';
 import { Sidebar } from './Sidebar';
@@ -24,6 +25,7 @@ export function Shell({ me }: { me: Me }) {
   const [menu, setMenu] = useState(false);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const [palette, setPalette] = useState(false);
+  const [help, setHelp] = useState(false);
   const back = useRef<HTMLElement | null>(null);
   const loc = useLocation();
   const navigate = useNavigate();
@@ -54,6 +56,7 @@ export function Shell({ me }: { me: Me }) {
   useHotkey('ctrl+k', () => (palette ? closePalette() : openPalette()), { inInputs: true, inModals: palette, enabled: tools && !me.service });
   const create = createActions(me)[0];
   useHotkey('c', () => { if (create) navigate(create.to); }, { enabled: tools && !!create });
+  useHotkey('?', () => setHelp(true), { enabled: tools && !me.service && !help });
   return (
     <div className={`app${menu ? ' menu-open' : ''}${collapsed ? ' rail-collapsed' : ''}`}>
       <Sidebar me={me} collapsed={collapsed} onCollapse={toggleCollapsed} />
@@ -66,6 +69,7 @@ export function Shell({ me }: { me: Me }) {
       </div>
       <ScrollControls />
       {palette && <CommandPalette me={me} onClose={closePalette} />}
+      {help && <HotkeysHelp onClose={() => setHelp(false)} />}
     </div>
   );
 }

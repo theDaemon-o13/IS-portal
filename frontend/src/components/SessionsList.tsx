@@ -13,7 +13,7 @@ export function SessionsList({ items, busy, onRevoke }: { items: readonly Sessio
     <div className="tbl-wrap">
       <table className="cat-tbl sessions-tbl">
         <thead>
-          <tr><th>Устройство</th><th>IP</th><th>Вход</th><th>Последняя активность</th><th>Срок</th><th aria-label="Действие" /></tr>
+          <tr><th scope="col">Устройство</th><th scope="col">IP</th><th scope="col">Вход</th><th scope="col">Последняя активность</th><th scope="col">Срок</th><th scope="col" aria-label="Действие" /></tr>
         </thead>
         <tbody>
           {items.map((s) => (

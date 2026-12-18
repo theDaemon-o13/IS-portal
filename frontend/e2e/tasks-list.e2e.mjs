@@ -156,4 +156,79 @@ describe('«Задачи» — список (1.16.0)', () => {
     await ui.click(`[...document.querySelectorAll('.fpop-view .opt')].find((b) => b.textContent.includes('Мои просроченные'))`, 'вид');
     await ui.waitFor(`/[?&]v=overdue/.test(location.search) && location.search.includes(${JSON.stringify(encodeURIComponent(RUN))}) && ${rows}.length === 2`, 'фильтры вида применены');
   });
+
+  it('клавиатура (раздел 8): «?» — справка, Esc возвращает фокус; в поле клавиши молчат; J/K листают открытую карточку; Ctrl+S сохраняет', async () => {
+    await openList();
+    await ui.waitFor(`${rows}.length === 4`, 'список');
+    await ui.press('j');
+    await ui.waitFor(`document.activeElement?.matches('tr[data-task]')`, 'строка в фокусе');
+    const rowId = await ui.evaluate(`document.activeElement.dataset.task`);
+    await ui.press('?');
+    await ui.waitFor(`!!document.querySelector('[aria-labelledby=hk-title]')`, 'справка по клавишам');
+    assert.match(await ui.text(`document.querySelector('[aria-labelledby=hk-title]')`), /Ctrl K[\s\S]*Ctrl S/);
+    // prefers-reduced-motion (браузер e2e его включает) — окно без анимации.
+    assert.ok(parseFloat(await ui.evaluate(`getComputedStyle(document.querySelector('.hk-help')).animationDuration`)) < 0.01, 'анимации отключены');
+    await ui.press('Escape');
+    await ui.waitFor(`!document.querySelector('[aria-labelledby=hk-title]') && document.activeElement?.dataset.task === ${JSON.stringify(rowId)}`, 'справка закрыта, фокус на прежней строке');
+
+    // В поле поиска J и ? — просто буквы.
+    await ui.click(`document.querySelector('input[aria-label="Поиск задач"]')`, 'поле поиска');
+    await ui.press('j');
+    await ui.press('?');
+    assert.equal(await ui.evaluate(`document.activeElement?.getAttribute('aria-label')`), 'Поиск задач', 'фокус остался в поле');
+    assert.equal(await ui.evaluate(`!!document.querySelector('[aria-labelledby=hk-title]')`), false, 'справка не открылась');
+
+    // Enter открывает карточку без затемнения; J — следующая задача в той же панели.
+    await openList();
+    await ui.waitFor(`${rows}.length === 4`, 'список');
+    await ui.press('j');
+    await ui.waitFor(`document.activeElement?.matches('tr[data-task]')`, 'строка в фокусе');
+    const first = await ui.evaluate(`document.activeElement.dataset.task`);
+    await ui.press('Enter');
+    const drawer = `document.querySelector('aside.drawer[aria-label="Задача"]')`;
+    await ui.waitFor(`new URLSearchParams(location.search).get('task') === ${JSON.stringify(first)} && !!${drawer}?.querySelector('form.task-form')`, 'карточка открыта');
+    assert.equal(await ui.evaluate(`${drawer}.getAttribute('aria-modal')`), null, 'панель не модальная');
+    assert.equal(await ui.evaluate(`!!document.querySelector('.drawer-backdrop')`), false, 'без затемнения');
+    await ui.press('j');
+    await ui.waitFor(`new URLSearchParams(location.search).get('task') !== ${JSON.stringify(first)} && !!${drawer}?.querySelector('form.task-form')`, 'J — следующая задача в панели');
+    const second = await ui.evaluate(`new URLSearchParams(location.search).get('task')`);
+
+    // Ctrl+S — «Сохранить» карточки (из поля ввода тоже).
+    const title = `[...${drawer}.querySelectorAll('form.task-form label')].find((l) => l.firstChild?.textContent?.trim() === 'Название')?.querySelector('input')`;
+    await ui.type(title, `${RUN} Б2 через Ctrl S`);
+    const m = ui.mark();
+    await ui.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true, cancelable: true }))`);
+    const req = await ui.request(m, 'PATCH', `/api/v1/tasks/${second}`);
+    assert.equal(req.status, 200, req.body);
+    assert.match(req.json.title, /через Ctrl S/);
+
+    // Esc закрывает панель, фокус — на строке открытой задачи.
+    await ui.click(`document.querySelector('.stage h1')`, 'вне полей');
+    await ui.press('Escape');
+    await ui.waitFor(`!${drawer} && document.activeElement?.dataset.task === ${JSON.stringify(second)}`, 'панель закрыта, фокус на строке');
+  });
+
+  it('массовое действие больше 50 задач — подтверждение вводом числа; Esc закрывает окно', async () => {
+    const cats = (await api('GET', '/api/v1/catalogs/task_categories/items')).items;
+    const categoryId = (cats.find((c) => !c.systemKey) ?? cats[0]).id;
+    for (let i = 0; i < 51; i++) {
+      const t = await api('POST', '/api/v1/tasks', { title: `${RUN} масса ${i + 1}`, categoryId });
+      tasks[`М${i}`] = t;
+    }
+    await ui.goto(`/tasks?mode=list&q=${encodeURIComponent(`${RUN} масса`)}&n=${++navSeq}`);
+    await ui.waitFor(`${rows}.length === 50`, 'первая порция');
+    await ui.click(`document.querySelector('[data-testid=task-list] thead input[type=checkbox]')`, 'выбрать страницу');
+    await ui.click($.button('Выбрать все 51 по фильтру'));
+    await ui.waitFor(`document.querySelector('.tl-bulk b')?.textContent === 'Выбрано: 51'`, 'выбрано 51');
+    await ui.click($.button('Срок…', `document.querySelector('.tl-bulk')`));
+    const dlg = `document.querySelector('[aria-labelledby=bulk-title]')`;
+    await ui.waitFor(`!!${dlg}?.querySelector('input[aria-label="Число задач для подтверждения"]')`, 'поле ввода числа');
+    assert.equal(await ui.evaluate(`${$.button('Изменить 51', dlg)}?.disabled ?? true`), true, 'без числа кнопка неактивна');
+    await ui.type(`${dlg}.querySelector('input[aria-label="Число задач для подтверждения"]')`, '50');
+    assert.equal(await ui.evaluate(`!${$.button('Изменить 51', dlg)}`), true, 'неверное число — кнопка неактивна');
+    await ui.type(`${dlg}.querySelector('input[aria-label="Число задач для подтверждения"]')`, '51');
+    await ui.waitFor(`!!${$.button('Изменить 51', dlg)}`, 'верное число — кнопка активна');
+    await ui.press('Escape');
+    await ui.waitFor(`!${dlg} && document.querySelector('.tl-bulk b')?.textContent === 'Выбрано: 51'`, 'Esc закрыл окно, выбор остался');
+  });
 });

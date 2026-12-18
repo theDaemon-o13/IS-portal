@@ -153,7 +153,7 @@ export function MonitorSlides() {
         <div className="panel-b hint">Одна настройка на все настенные мониторы. Слайды показываются по порядку, каждый — своё время; длинный список делится на страницы. Изменения мониторы подхватывают сами в течение 1–2 минут, на границе слайда.</div>
         <div className="tbl-wrap">
           <table className="cat-tbl slides-tbl">
-            <thead><tr><th>№</th><th>Слайд</th><th>Вид</th><th>Время</th><th>Пустой</th><th /></tr></thead>
+            <thead><tr><th scope="col">№</th><th scope="col">Слайд</th><th scope="col">Вид</th><th scope="col">Время</th><th scope="col">Пустой</th><th scope="col" /></tr></thead>
             <tbody>
               {list.isSuccess && items.length === 0 && <tr><td colSpan={6} className="hint">Слайдов нет — монитор покажет подсказку</td></tr>}
               {items.map((s, i) => (

@@ -123,7 +123,7 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
                   <div className="eyebrow">Поля формы</div>
                   <div className="tbl-wrap">
                     <table className="checks">
-                      <thead><tr><th>Требование</th><th>Нужно</th><th>Указано</th><th aria-label="Соответствие" /></tr></thead>
+                      <thead><tr><th scope="col">Требование</th><th scope="col">Нужно</th><th scope="col">Указано</th><th scope="col" aria-label="Соответствие" /></tr></thead>
                       <tbody>
                         {e.checks.map((c) => (
                           <tr key={c.fieldId}>

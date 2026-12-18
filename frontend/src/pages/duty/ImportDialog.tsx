@@ -78,7 +78,7 @@ export function ImportDialog({ today, onClose, onDone }: { today: string; onClos
             </div>
           )}
           <table className="cat-tbl di-rows">
-            <thead><tr><th>В форме</th><th>Смен</th><th>Сотрудник портала</th></tr></thead>
+            <thead><tr><th scope="col">В форме</th><th scope="col">Смен</th><th scope="col">Сотрудник портала</th></tr></thead>
             <tbody>
               {p.rows.map((r) => (
                 <tr key={r.line}>

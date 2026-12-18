@@ -65,7 +65,7 @@ export function TaskChainsPage() {
       <section className="panel" aria-label="Цепочки">
         <div className="tbl-wrap">
           <table className="cat-tbl chains-tbl">
-            <thead><tr><th>№</th><th>Цепочка</th><th>Задачи</th><th>Ответственный</th><th>Срок</th><th>Статус</th></tr></thead>
+            <thead><tr><th scope="col">№</th><th scope="col">Цепочка</th><th scope="col">Задачи</th><th scope="col">Ответственный</th><th scope="col">Срок</th><th scope="col">Статус</th></tr></thead>
             <tbody>
               {list.isPending && <tr><td colSpan={6} className="hint">Загрузка…</td></tr>}
               {list.isError && <tr><td colSpan={6} className="form-error">{list.error.message}</td></tr>}

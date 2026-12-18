@@ -106,7 +106,7 @@ export function ImportDialog({ reg, preview, file, onClose }: { reg: RegisterDet
             <div className="eyebrow">Строки с ошибками — не будут применены</div>
             <div className="tbl-wrap imp-errors">
               <table className="cat-tbl">
-                <thead><tr><th>Строка</th><th>ID</th><th>Поле</th><th>Ошибка</th></tr></thead>
+                <thead><tr><th scope="col">Строка</th><th scope="col">ID</th><th scope="col">Поле</th><th scope="col">Ошибка</th></tr></thead>
                 <tbody>
                   {s.errors.map((e, i) => (
                     <tr key={i}><td className="mono">{e.row}</td><td className="mono">{e.id ?? '—'}</td><td>{e.field ?? '—'}</td><td>{e.message}</td></tr>
@@ -128,7 +128,7 @@ export function ImportDialog({ reg, preview, file, onClose }: { reg: RegisterDet
             </div>
             <div className="tbl-wrap imp-errors">
               <table className="cat-tbl" aria-label="Сопоставление строк">
-                <thead><tr><th>Строка</th><th>{s.keyField?.label}</th><th>Запись</th><th>Что будет</th></tr></thead>
+                <thead><tr><th scope="col">Строка</th><th scope="col">{s.keyField?.label}</th><th scope="col">Запись</th><th scope="col">Что будет</th></tr></thead>
                 <tbody>
                   {matches.map((m) => (
                     <tr key={m.row}>
@@ -151,7 +151,7 @@ export function ImportDialog({ reg, preview, file, onClose }: { reg: RegisterDet
                   <p className="hint">Действующие записи, которых нет в файле, — кандидаты на «Выведено». Портал их не меняет: проверьте и закройте вручную.</p>
                   <div className="tbl-wrap imp-errors">
                     <table className="cat-tbl" aria-label="Нет в файле">
-                      <thead><tr><th>Запись</th><th>{s.keyField?.label}</th><th>Заголовок</th></tr></thead>
+                      <thead><tr><th scope="col">Запись</th><th scope="col">{s.keyField?.label}</th><th scope="col">Заголовок</th></tr></thead>
                       <tbody>{s.missing.map((m) => <tr key={m.id}><td className="mono">#{m.number}</td><td>{m.key || '—'}</td><td>{m.title}</td></tr>)}</tbody>
                     </table>
                   </div>
