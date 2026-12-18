@@ -33,6 +33,8 @@ export interface BoardFilter {
   /** Источники (1.16.0) — категории задач, несколько — «или»; categoryId — прежний одиночный фильтр. */
   categoryIds?: string[];
   priorityId?: string;
+  /** Колонка (1.16.0): список «Все выполненные» и выбор статуса в списке. */
+  statusId?: string;
   /** «Выполнено» за период (1.16.0, tasks.board): выполненные раньше этой даты на доске не видны. */
   doneSince?: string;
 }
@@ -122,6 +124,7 @@ export function boardWhere(
   }
   if (f.due) and.push(dueWhere(f.due, today));
   if (f.priorityId) and.push({ priorityId: f.priorityId });
+  if (f.statusId) and.push({ statusId: f.statusId });
   // Выполненные раньше периода — не на доске (в архиве и в списке «Все выполненные» период не действует).
   if (f.doneSince && !f.archived && !skip.done) and.push({ OR: [{ completedAt: null }, { completedAt: { gte: day(f.doneSince) } }] });
   if (f.automationId && !skip.automation) and.push({ automationId: f.automationId });
@@ -292,7 +295,7 @@ export async function taskList(db: Db, f: BoardFilter, q: ListQuery) {
   const inSystem: Prisma.TaskWhereInput = { AND: [where, { chainId: { in: ctx.system } }] };
   const offset = offsetOf(q.cursor);
   const byChain = (w: Prisma.TaskWhereInput) => db.task.groupBy({ by: ['chainId'], where: w, _count: { _all: true } });
-  const [rows, total, rowsTotal, views, chains, chainsOverdue, chainsSoon, chainsUnassigned, chainsOpen] = await Promise.all([
+  const [rows, total, rowsTotal, views, chains, chainsOverdue, chainsSoon, chainsUnassigned, chainsOpen, byCategory, byAutomation, archivedTotal] = await Promise.all([
     db.task.findMany({ where: rowsWhere, include: taskInclude, orderBy: listOrder(q.sort, q.dir), skip: offset, take: q.limit + 1 }),
     db.task.count({ where }),
     grouped ? db.task.count({ where: rowsWhere }) : Promise.resolve(-1),
@@ -302,6 +305,9 @@ export async function taskList(db: Db, f: BoardFilter, q: ListQuery) {
     grouped ? byChain({ AND: [inSystem, { completedAt: null, dueDate: { gte: day(today), lte: day(addDays(today, 7)) } }] }) : Promise.resolve([]),
     grouped ? byChain({ AND: [inSystem, { assigneeId: null, completedAt: null }] }) : Promise.resolve([]),
     grouped ? byChain({ AND: [inSystem, { completedAt: null }] }) : Promise.resolve([]),
+    db.task.groupBy({ by: ['categoryId'], where: boardWhere(f, today, ctx, { category: true }), _count: { _all: true } }),
+    db.task.groupBy({ by: ['automationId'], where: { AND: [boardWhere(f, today, ctx, { automation: true }), { automationId: { not: null } }] }, _count: { _all: true } }),
+    db.task.count({ where: { deletedAt: null, archivedAt: { not: null } } }),
   ]);
   const ids = chains.map((c) => c.chainId).filter((x): x is string => !!x);
   const titles = new Map((ids.length ? await db.taskChain.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } }) : []).map((c) => [c.id, c.title]));
@@ -312,6 +318,9 @@ export async function taskList(db: Db, f: BoardFilter, q: ListQuery) {
     /** Строк задач в порции по всем страницам (без задач системных цепочек при группировке). */
     rowsTotal: rowsTotal < 0 ? total : rowsTotal,
     views,
+    archivedTotal,
+    categories: byCategory.map((c) => ({ categoryId: c.categoryId, count: c._count._all })),
+    automations: byAutomation.flatMap((a) => (a.automationId ? [{ automationId: a.automationId, count: a._count._all }] : [])),
     items: rows.slice(0, q.limit).map((t) => toTaskDto(t, today)),
     nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
     systemChains: chains

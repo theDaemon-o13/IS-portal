@@ -12,7 +12,8 @@ const ONLY = (process.env.SHOTS ?? '').split(',').filter(Boolean);
 const SCREENS = [
   ['today', '/today'],
   ['dashboard', '/dashboard'],
-  ['tasks', '/tasks'],
+  ['tasks', '/tasks?mode=list'],
+  ['tasks-board', '/tasks?mode=board'],
   ['registers', '/registers'],
   ['vulns', '/vulns'],
   ['assets', '/assets'],
@@ -56,6 +57,25 @@ it('скриншоты экранов в обеих темах и на 375 px', 
   await ui.type(`document.querySelector('input[name=password]')`, process.env.E2E_PASSWORD);
   await ui.click(`document.querySelector('form button[type=submit]')`);
   await ui.waitFor(`location.pathname !== '/login'`, 'вход');
+  // Вымышленные задачи для «Задач» (на одноразовой базе e2e пусто): свои, без исполнителя, просроченные.
+  if (SCREENS.some(([n]) => n.startsWith('tasks'))) {
+    const me = await ui.evaluate(`fetch('/api/v1/auth/me').then((r) => r.json()).then((j) => j.user.id)`);
+    const cat = await ui.evaluate(`fetch('/api/v1/catalogs/task_categories/items').then((r) => r.json()).then((j) => (j.items.find((c) => !c.systemKey) ?? j.items[0]).id)`);
+    const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const demo = [
+      ['Обновить пакет openssl на хостах группы «Сервис А» (CVE-2099-10001)', me, day(-3)],
+      ['Проверить права в АБС после увольнения Иванова И.', me, day(0)],
+      ['Согласовать исключение для правила DLP «Отдел Б»', me, day(4)],
+      ['Разобрать письмо: подозрительная рассылка «Счёт на оплату»', null, day(1)],
+      ['Пересмотреть доступ подрядчика к тестовому стенду', null, day(-1)],
+      ['Подготовить отчёт по уязвимостям за месяц', me, day(9)],
+      ['Закрыть CVE-2099-10002 на сервере приложений', null, null],
+    ];
+    for (const [title, assigneeId, dueDate] of demo) {
+      const body = JSON.stringify({ title, categoryId: cat, assigneeId, dueDate });
+      await ui.evaluate(`fetch('/api/v1/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(body)} })`);
+    }
+  }
   for (const [name, path] of SCREENS) {
     await ui.viewport(1440, 1000);
     await ui.goto(path);

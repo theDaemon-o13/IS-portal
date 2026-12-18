@@ -39,7 +39,7 @@ async function shot(name, th, width) {
 }
 async function board(grouped) {
   await ui.evaluate(`localStorage.setItem('ibportal.tasks.groupChains', ${JSON.stringify(grouped ? '1' : '0')})`);
-  await kit.open('/tasks', `document.querySelectorAll('.board .col').length >= 5 && document.querySelectorAll('.board .card, .board .chain-group').length > 0`, 'доска');
+  await kit.open('/tasks?mode=board', `document.querySelectorAll('.board .col').length >= 5 && document.querySelectorAll('.board .card, .board .chain-group').length > 0`, 'доска');
   // Обрезанные названия группы «E2E-…» на снимке не нужны: метка прогона убирается из видимого текста.
   await ui.evaluate(`document.querySelectorAll('.cc-t, .card-t, .dp-title, h2').forEach((el) => { el.childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/${RUN} /g, ''); }); })`);
 }

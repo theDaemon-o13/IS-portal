@@ -28630,6 +28630,7 @@ export interface paths {
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
+                    status?: string;
                     done?: "period" | "all";
                     perColumn?: number;
                 };
@@ -28944,6 +28945,7 @@ export interface paths {
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
+                    status?: string;
                     done?: "period" | "all";
                     statusId: string;
                     cursor?: string;
@@ -29217,6 +29219,7 @@ export interface paths {
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
+                    status?: string;
                     done?: "period" | "all";
                     sort?: "due" | "status" | "assignee" | "source" | "created" | "number";
                     dir?: "asc" | "desc";
@@ -29245,6 +29248,16 @@ export interface paths {
                                 overdue: number;
                                 review: number;
                             };
+                            archivedTotal: number;
+                            categories: {
+                                categoryId: string;
+                                count: number;
+                            }[];
+                            automations: {
+                                automationId: string;
+                                label: string;
+                                count: number;
+                            }[];
                             items: {
                                 id: string;
                                 number: number;

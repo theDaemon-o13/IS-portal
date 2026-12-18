@@ -171,6 +171,8 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     sources: z.string().max(4000).regex(/^([0-9a-f-]{36}(,[0-9a-f-]{36})*)?$/i, 'Источники: id через запятую').optional(),
     due: z.enum(board.DUE_FILTERS).optional(),
     priorityId: z.string().uuid().optional(),
+    /** Колонка — только у списка (у доски колонки и так раздельные). */
+    status: z.string().uuid().optional(),
     /** period — «Выполнено» за период из «Параметров портала» (tasks.board), all — все выполненные. */
     done: z.enum(['period', 'all']).optional(),
   });
@@ -183,7 +185,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     return {
       archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
       chainId: q.chainId, q: q.q, group: q.group === 'true',
-      view: q.view, me, assignees: list(q.assignees), categoryIds: list(q.sources), due: q.due, priorityId: q.priorityId,
+      view: q.view, me, assignees: list(q.assignees), categoryIds: list(q.sources), due: q.due, priorityId: q.priorityId, statusId: q.status,
       doneSince: doneDays > 0 ? addDaysIso(todayIso(), -doneDays) : undefined,
     };
   };
@@ -281,7 +283,9 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       }),
       response: {
         200: z.object({
-          total: z.number().int(), rowsTotal: z.number().int(), views: Views,
+          total: z.number().int(), rowsTotal: z.number().int(), views: Views, archivedTotal: z.number().int(),
+          categories: z.array(z.object({ categoryId: z.string(), count: z.number().int() })),
+          automations: z.array(z.object({ automationId: z.string(), label: z.string(), count: z.number().int() })),
           items: z.array(Task), nextCursor: z.string().nullable(),
           systemChains: z.array(z.object({
             chain: z.object({ id: z.string(), title: z.string() }),
@@ -295,7 +299,9 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     const q = request.query;
     const actor = taskActor(request);
     const r = await board.taskList(db, await filterOf(q, actor.id, 'all'), { sort: q.sort, dir: q.dir, cursor: q.cursor, limit: q.limit });
-    return { ...r, items: (await withActions(db, actor, r.items)).map(asTask) };
+    const names = await describeRules(db, r.automations.map((a) => a.automationId));
+    const automations = r.automations.map((a) => ({ ...a, label: names.get(a.automationId) ?? 'Правило' })).sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+    return { ...r, automations, items: (await withActions(db, actor, r.items)).map(asTask) };
   });
 
   // Массовые действия (1.16.0): каждая задача — как одиночное действие (права, переходы, журнал, уведомления).

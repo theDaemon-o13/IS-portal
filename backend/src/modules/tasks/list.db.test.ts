@@ -70,6 +70,7 @@ describe('задачи 1.16.0: виды и фильтры', () => {
     expect(await list({ assignees: ['none'] })).toEqual(['не назначен просроченный']);
     expect((await list({ assignees: ['none', x.other.id] })).length).toBe(3);
     expect(await list({ categoryIds: [x.cats[1]?.id as string] })).toEqual(['мой сегодня']);
+    expect(await list({ statusId: x.st('done') })).toEqual(['выполнен 90 дней назад', 'выполнен вчера']);
     const since = addDaysIso(x.today, -30);
     expect((await list({ doneSince: since })).filter((t) => t.startsWith('выполнен'))).toEqual(['выполнен вчера']);
     expect((await list({ doneSince: since, archived: true })).length).toBe(0);

@@ -294,3 +294,8 @@ export function sourceChip(t: Pick<Task, 'source' | 'origin'>): { label: string;
 }
 
 export const STAGE_LABEL = { draft: 'Черновик', review: 'Согласование', send: 'Отправка' } as const;
+
+/** На сколько дней просрочен срок (YYYY-MM-DD) относительно сегодня: «−N дн» на карточке (1.16.0). */
+export function overdueDays(dueDate: string, today: string): number {
+  return Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueDate.slice(0, 10)}T00:00:00Z`)) / 86_400_000));
+}
