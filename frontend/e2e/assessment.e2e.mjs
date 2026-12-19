@@ -298,7 +298,7 @@ describe('Самооценка', () => {
     users.staff.password = await loginAs(users.staff.login, users.staff.password);
     await ui.goto(`/tasks?task=${task.id}`);
     await ui.waitFor(`document.querySelector('aside.drawer .dr-title')?.textContent === 'Контроль устранения уязвимостей: усилить'`, 'карточка задачи');
-    await ui.waitFor(`[...document.querySelectorAll('aside.drawer .eyebrow')].some((e) => e.textContent.startsWith('Комментарии'))`, 'карточка загружена');
+    await ui.waitFor(`[...document.querySelectorAll('aside.drawer [role=tab]')].some((e) => e.textContent.startsWith('Обсуждение'))`, 'карточка загружена');
     const card = await ui.evaluate(`document.querySelector('aside.drawer').textContent`);
     for (const trace of ['5.3', 'Самооценк', TITLE2, 'подробность']) assert.ok(!card.includes(trace), `в карточке нет «${trace}»`);
     const dto = JSON.stringify(await ok('GET', `/api/v1/tasks/${task.id}`));

@@ -12,6 +12,7 @@ import { SYSTEM_TYPES_CATALOG } from '../vulns/groups.service.js';
 import { auditSettings, type Actor } from './common.js';
 import { DEFAULT_STAGE_DAYS, DOC_STAGE_DAYS_KEY } from '../documents/status.js';
 import { CHAIN_SUGGEST_KEY, ChainSuggestSchema, DEFAULT_CHAIN_SUGGEST } from '../tasks/chain-settings.js';
+import { DEFAULT_TASK_BOARD, TASK_BOARD_KEY, TaskBoardSchema } from '../tasks/board-settings.js';
 import { AWARENESS_GRADES_KEY, DEFAULT_GRADES, GradesSchema } from '../awareness/grades.js';
 import { AWARENESS_LETTERS_KEY, DEFAULT_LETTERS_SETTINGS, LetterLimitsSchema } from '../awareness-letters/settings.js';
 import { DEFAULT_SESSION_SETTINGS, SESSION_SETTINGS_KEY, SessionSettingsSchema } from '../../lib/session-token.js';
@@ -132,7 +133,11 @@ export const PORTAL_PARAMS: readonly ParamDef[] = [
     key: CHAIN_SUGGEST_KEY, title: 'Задачи: подсказка цепочек', form: 'json',
     description: 'Когда цепочка считается похожей на заголовок задачи: minJaccard — доля общих слов (слова от трёх букв), minCommonWords — общих слов не меньше; closedDays — сколько дней после закрытия цепочка с выполненными задачами ещё предлагается. Формат: { "minJaccard": 0.6, "minCommonWords": 2, "closedDays": 30 }.',
     schema: ChainSuggestSchema, defaults: async () => ({ ...DEFAULT_CHAIN_SUGGEST }),
-  },  {
+  }, {
+    key: TASK_BOARD_KEY, title: 'Задачи: доска', form: 'json',
+    description: 'doneDays — за сколько последних дней колонка «Выполнено» на доске показывает задачи (по дате выполнения); 0 — все выполненные. Остальные выполненные — в списке с фильтром. Формат: { "doneDays": 30 }.',
+    schema: TaskBoardSchema, defaults: async () => ({ ...DEFAULT_TASK_BOARD }),
+  }, {
     key: AWARENESS_GRADES_KEY, title: 'Осведомлённость: пороги оценки', form: 'grades',
     description: 'Оценка результата INDIGO по «Результату, %»: «Отлично», «Хорошо» и «Удовлетворительно» — не ниже своего порога, иначе «Провал». «На пересдачу» — процент ниже своего порога, с порогами оценки не связан. Оценка ставится при загрузке отчёта: новые пороги действуют на новые загрузки.',
     schema: GradesSchema, defaults: async () => ({ ...DEFAULT_GRADES }),

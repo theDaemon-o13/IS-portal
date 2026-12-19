@@ -306,8 +306,8 @@ export function DocumentsPage() {
             <table className="docs-tbl">
               <thead>
                 {view === 'approved'
-                  ? <tr><th>№</th><th>Документ</th><th>Владелец</th><th>Действующая версия</th><th>Утверждён</th><th>Пересмотр до</th>{ibWork && <th>Механизмов контроля</th>}{ibWork && <th>Автоматизаций</th>}<th /></tr>
-                  : <tr><th>Документ</th><th>Владелец</th><th>Версия</th><th>Утверждён</th><th>Пересмотр до</th><th>Согласование</th><th>Статус</th></tr>}
+                  ? <tr><th scope="col">№</th><th scope="col">Документ</th><th scope="col">Владелец</th><th scope="col">Действующая версия</th><th scope="col">Утверждён</th><th scope="col">Пересмотр до</th>{ibWork && <th scope="col">Механизмов контроля</th>}{ibWork && <th scope="col">Автоматизаций</th>}<th scope="col" /></tr>
+                  : <tr><th scope="col">Документ</th><th scope="col">Владелец</th><th scope="col">Версия</th><th scope="col">Утверждён</th><th scope="col">Пересмотр до</th><th scope="col">Согласование</th><th scope="col">Статус</th></tr>}
               </thead>
               <tbody>
                 {sort === 'type'

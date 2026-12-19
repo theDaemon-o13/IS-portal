@@ -74,11 +74,49 @@ export interface LayoutEntry {
 
 export const groupOf = (key: string): LayoutGroup => (key.startsWith('kpi:') ? 'kpi' : key.startsWith('tile:') ? 'tile' : 'widget');
 
-/** Ширина в сетке виджетов: треть, половина, вся ширина; плитки — 1, 2 ячейки, вся строка. */
-export function sizeClass(group: LayoutGroup, size: LayoutSize): string {
-  if (group === 'widget') return size === 'l' ? 'w12' : size === 'm' ? 'w6' : 'w4';
-  if (group === 'tile') return size === 'l' ? 'tile-l' : size === 'm' ? 'tile-m' : '';
-  return '';
+/**
+ * Дашборд без пустых мест (1.16.0): сколько колонок у сетки группы при ширине контейнера и сколько занимает элемент.
+ * Показатели — 4 / 2 / 1 в ряд; плитки — по 240 px; виджеты — сетка 12: треть, половина, вся ширина
+ * (на средней ширине треть становится половиной, на узкой всё — во всю ширину).
+ */
+export function gridOf(group: LayoutGroup, width: number): number {
+  if (group === 'kpi') return width >= 900 ? 4 : width >= 440 ? 2 : 1;
+  if (group === 'tile') return Math.max(1, Math.floor((width + 12) / (240 + 12)));
+  return 12;
+}
+
+export function unitsOf(group: LayoutGroup, size: LayoutSize, width: number, cols: number): number {
+  if (group === 'kpi') return 1;
+  if (group === 'tile') return size === 'l' ? cols : size === 'm' ? Math.min(2, cols) : 1;
+  if (width < 600 || size === 'l') return 12;
+  return size === 'm' || width < 900 ? 6 : 4;
+}
+
+/**
+ * Разложить элементы по рядам в порядке раскладки и растянуть каждый ряд на всю ширину: остаток ряда делится
+ * между его элементами поровну, лишняя единица — последним. Так в конце ряда не остаётся пустой ячейки.
+ */
+export function fillSpans(widths: readonly number[], cols: number): number[] {
+  const out: number[] = [];
+  let row: number[] = [];
+  let used = 0;
+  const flush = () => {
+    if (!row.length) return;
+    const left = cols - used;
+    const add = Math.floor(left / row.length);
+    const rem = left - add * row.length;
+    row.forEach((w, i) => out.push(w + add + (i >= row.length - rem ? 1 : 0)));
+    row = [];
+    used = 0;
+  };
+  for (const raw of widths) {
+    const w = Math.min(Math.max(1, Math.round(raw)), cols);
+    if (used + w > cols) flush();
+    row.push(w);
+    used += w;
+  }
+  flush();
+  return out;
 }
 
 /** Перенести элемент from на место to (перетаскивание мышью). */

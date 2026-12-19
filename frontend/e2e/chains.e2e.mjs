@@ -40,7 +40,7 @@ async function makeChain(title, taskTitle = title) {
 }
 
 async function openBoard() {
-  await ui.goto(`/tasks?run=${++navSeq}`);
+  await ui.goto(`/tasks?mode=board&run=${++navSeq}`);
   await ui.waitFor(`document.querySelectorAll('.board .col').length >= 5`, 'доска');
 }
 
@@ -107,6 +107,8 @@ describe('Цепочки задач (1.7.0)', () => {
     const theme = `Тестовая тема ${RUN}`;
     const chain = await makeChain(theme);
     await openBoard();
+    await ui.click($.button('+ Задача'), '«+ Задача»');
+    await ui.waitFor(`!!document.querySelector('form.quick input[aria-label="Новая задача"]')`, 'окно новой задачи');
     await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, `RE: ${theme}`);
     await ui.waitFor(`!!${suggestItem(theme)}`, 'подсказка «Похоже на цепочку»');
     assert.match(await ui.text(suggestItem(theme)), /1 задача, 0 выполнено/);
@@ -175,6 +177,8 @@ describe('Цепочки задач (1.7.0)', () => {
     const closed = await api('POST', `/api/v1/task-chains/${chain.id}/close`, { version: chain.version });
     assert.equal(closed.status, 'closed');
     await openBoard();
+    await ui.click($.button('+ Задача'), '«+ Задача»');
+    await ui.waitFor(`!!document.querySelector('form.quick input[aria-label="Новая задача"]')`, 'окно новой задачи');
     await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, `Отв: ${theme}`);
     await ui.waitFor(`!!${suggestItem(theme)}`, 'подсказка с закрытой цепочкой');
     assert.match(await ui.text(suggestItem(theme)), /закрыта, есть незавершённые задачи/);
@@ -211,18 +215,22 @@ describe('Цепочки задач (1.7.0)', () => {
     // Задача внутри цепочки — обычная карточка: открывается щелчком.
     await ui.click(`${assigned}.querySelector('article.card[data-task="${b.id}"]')`, 'открыть задачу из цепочки');
     await ui.waitFor(`!!${drawer}?.querySelector('[data-testid=chain-block]')`, 'карточка задачи с блоком цепочки');
-    await ui.goto(`/tasks?run=${++navSeq}`);
+    await ui.goto(`/tasks?mode=board&run=${++navSeq}`);
     await ui.waitFor(`${groups}.length === 1`, 'доска');
     await ui.click($.button('Группировать по цепочкам'));
     await ui.waitFor(`${groups}.length === 0 && !!document.querySelector('article.card[data-task="${c.id}"] .card-chain')`, 'без группировки — метка цепочки на карточке');
     await ui.click($.button('Группировать по цепочкам'));
     // Поиск над доской — по названию цепочки; фильтр «Цепочка» — запрос с chainId.
-    await ui.type(`document.querySelector('input[aria-label="Поиск по доске"]')`, theme);
+    await ui.type(`document.querySelector('input[aria-label="Поиск задач"]')`, theme);
     await ui.waitFor(`${groups}.length === 1 && document.querySelectorAll('.board .chain-group, .board > .col > article.card').length === 2`, 'на доске только задачи цепочки');
+    // Фильтр «Цепочка» (1.16.0) — кнопка с выбором из списка открытых цепочек.
     const m = ui.mark();
-    await ui.select(`document.querySelector('select[aria-label="Цепочка"]')`, chain.id);
+    await ui.click(`document.querySelector('[data-testid=f-chain]')`, '«Цепочка»');
+    await ui.click(`[...document.querySelectorAll('.fpop-p button')].find((b) => b.textContent.includes(${JSON.stringify(theme)}))`, theme);
     await ui.request(m, 'GET', `chainId=${chain.id}`);
     await ui.waitFor(`location.search.includes('chainId=${chain.id}')`, 'фильтр в адресе');
+    await ui.click($.button('Сбросить'), '«Сбросить»');
+    await ui.waitFor(`!location.search.includes('chainId=')`, 'фильтр снят');
   });
 
   it('панель цепочки: все задачи выполнены — «Закрыть цепочку»; удаление с диалогом — задачи отвязаны и остаются', async () => {

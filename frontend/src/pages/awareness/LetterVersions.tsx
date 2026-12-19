@@ -59,7 +59,7 @@ export function LetterVersions({ letter, signature, onRestore, busy }: {
   return (
     <div className="aw-versions" data-testid="letter-versions">
       <table className="cat-tbl">
-        <thead><tr><th>Версия</th><th>Что</th><th>Кто, когда</th><th /></tr></thead>
+        <thead><tr><th scope="col">Версия</th><th scope="col">Что</th><th scope="col">Кто, когда</th><th scope="col" /></tr></thead>
         <tbody>
           {letter.versions.map((v) => (
             <tr key={v.no} className={view === v.no ? 'sel' : undefined}>

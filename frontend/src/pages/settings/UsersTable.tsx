@@ -167,7 +167,7 @@ export function UsersTable({ canEdit }: { canEdit: boolean }) {
       {!canEdit && <div className="panel-b"><ReadOnlyNote who="роль с правом «Настройки: пользователи, роли и права»" /></div>}
       <div className="tbl-wrap">
         <table className="cat-tbl users-tbl">
-          <thead><tr><th>Пользователь</th><th>Должность</th><th>Роли</th><th>Статус</th><th /></tr></thead>
+          <thead><tr><th scope="col">Пользователь</th><th scope="col">Должность</th><th scope="col">Роли</th><th scope="col">Статус</th><th scope="col" /></tr></thead>
           <tbody>
             {users.isPending && <tr><td colSpan={5} className="hint">Загрузка…</td></tr>}
             {rows.map((u) => {

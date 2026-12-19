@@ -125,7 +125,9 @@ const ScanDetail = ScanBrief.extend({
   }).nullable(),
 });
 const NodeStats = z.object({
-  nodeId: z.string(), open: z.number().int(), overdue: z.number().int(), critical: z.number().int(), notHandedOver: z.number().int(),
+  nodeId: z.string(), open: z.number().int(), overdue: z.number().int(),
+  /** Открытые со сроком в ближайшие 7 дней (1.16.0, «Мой день»). */
+  soon: z.number().int(), critical: z.number().int(), notHandedOver: z.number().int(),
   fixed: z.number().int(), total: z.number().int(),
   lastScan: z.object({ id: z.string(), scanDate: z.string(), handedOver: z.boolean() }).nullable(),
   scans: z.array(z.object({ id: z.string(), scanDate: z.string(), fileName: z.string(), handedOver: z.boolean() })),

@@ -31,12 +31,14 @@ let q;
 let button;
 let open;
 const startsWith = (text, within = 'document') => `[...(${within}).querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)}) && !b.disabled)`;
-const col = (key) => `document.querySelector('.board .col[data-status="' + (window.__cols?.[${JSON.stringify(key)}] ?? '') + '"]')`;
+// 1.16.0: системные цепочки — в дорожке «Автозадачи реестров» (колонки .acol с тем же data-status), обычные задачи — в .board .col.
+const col = (key) => `document.querySelector('.lane-auto .acol[data-status="' + (window.__cols?.[${JSON.stringify(key)}] ?? '') + '"]')`;
+const mainCol = (key) => `document.querySelector('.board .col[data-status="' + (window.__cols?.[${JSON.stringify(key)}] ?? '') + '"]')`;
 const chainCard = (colExpr, title) => `(${colExpr})?.querySelector(${JSON.stringify(`[data-chain="${title}"]`)})`;
 let cols = {};
 
 async function openBoard() {
-  await open('/tasks', `document.querySelectorAll('.board .col').length >= 5`, 'доска');
+  await open('/tasks?mode=board', `document.querySelectorAll('.board .col').length >= 5`, 'доска');
   await ui.evaluate(`window.__cols = ${JSON.stringify(cols)}`);
 }
 
@@ -85,7 +87,7 @@ describe('Системные цепочки автозадач реестров 
       assert.match(text, /авто/);
     }
     // Ни одной отдельной карточки задач этих цепочек вне карточек цепочек.
-    const loose = await ui.evaluate(`[...${col('new')}.querySelectorAll('article.card')].filter((c) => !c.closest('.chain-group') && /CVE-2099-(10|20)/.test(c.textContent)).length`);
+    const loose = await ui.evaluate(`[...${mainCol('new')}.querySelectorAll('article.card')].filter((c) => !c.closest('.chain-group') && /CVE-2099-(10|20)/.test(c.textContent)).length`);
     assert.equal(loose, 0);
   });
 

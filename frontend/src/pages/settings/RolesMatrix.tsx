@@ -47,9 +47,9 @@ export function RolesMatrix({ canEdit }: { canEdit: boolean }) {
         <table className="cat-tbl rbac">
           <thead>
             <tr>
-              <th>Право</th>
+              <th scope="col">Право</th>
               {list.map((r) => (
-                <th key={r.id} className="rc">
+                <th scope="col" key={r.id} className="rc">
                   {canEdit && editId === r.id ? (
                     <form onSubmit={(e) => { e.preventDefault(); rename.mutate(r); }}>
                       <input className="inp" required autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} aria-label="Название роли" />

@@ -24,7 +24,7 @@ import '../../styles/vulns.css';
 import { Select } from '../../components/Select';
 
 type Go = (v: VulnView) => void;
-const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
+const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
 
 function Tree({ groups, stats, view, go, canManage, onNewGroup }: { groups: VulnGroup[]; stats: NodeStats[]; view: VulnView; go: Go; canManage: boolean; onNewGroup: () => void }) {
   const cur = (kind: VulnView['kind'], id?: string) => (view.kind === kind && (kind === 'root' || (view as { id?: string }).id === id) ? 'true' : undefined);
@@ -120,7 +120,7 @@ function RootView({ groups, ov, go, canManage, onNewGroup, legacyNodeId }: {
           <div className="panel-h"><h3>Группы</h3><span className="hint">Нажмите строку, чтобы открыть группу</span></div>
           <div className="tbl-wrap">
             <table className="cat-tbl v-click">
-              <thead><tr><th>Группа</th><th>Вид</th><th>Типы систем</th><th className="v-r">Открыто</th><th className="v-r">Критич.</th><th className="v-r">Просроч.</th><th>Последний скан</th></tr></thead>
+              <thead><tr><th scope="col">Группа</th><th scope="col">Вид</th><th scope="col">Типы систем</th><th scope="col" className="v-r">Открыто</th><th scope="col" className="v-r">Критич.</th><th scope="col" className="v-r">Просроч.</th><th scope="col">Последний скан</th></tr></thead>
               <tbody>
                 {groups.map((g) => {
                   const st = groupStats(g, ov.nodes);
@@ -351,10 +351,10 @@ function NodeView({ node, group, reg, stats, go, me, groups }: { node: VulnNode;
             <table className="cat-tbl v-recs v-click">
               <thead>
                 <tr>
-                  {pickable && <th />}
-                  <th>Пакет / идентификатор</th><th>Уровень</th><th className="v-r">CVSS</th><th className="v-r">Оценка</th><th>Критичность</th><th>Эксплойт</th>
-                  <th className="v-r" title="Не число хостов: одно обнаружение — один найденный пакет">Обн.</th><th>Срок</th><th>Статус</th>
-                  {legacy && canEdit && <th />}
+                  {pickable && <th scope="col" />}
+                  <th scope="col">Пакет / идентификатор</th><th scope="col">Уровень</th><th scope="col" className="v-r">CVSS</th><th scope="col" className="v-r">Оценка</th><th scope="col">Критичность</th><th scope="col">Эксплойт</th>
+                  <th scope="col" className="v-r" title="Не число хостов: одно обнаружение — один найденный пакет">Обн.</th><th scope="col">Срок</th><th scope="col">Статус</th>
+                  {legacy && canEdit && <th scope="col" />}
                 </tr>
               </thead>
               <tbody>
@@ -417,7 +417,7 @@ function ScansTab({ items, go, withAnnulled, onToggle }: { items: ScanBrief[]; g
     <section className="panel">
       <div className="tbl-wrap">
         <table className="cat-tbl v-click">
-          <thead><tr><th>Скан</th><th>Файл</th><th>Охват</th><th className="v-r">Находок</th><th>Изменения</th><th>Передача ИКТ</th></tr></thead>
+          <thead><tr><th scope="col">Скан</th><th scope="col">Файл</th><th scope="col">Охват</th><th scope="col" className="v-r">Находок</th><th scope="col">Изменения</th><th scope="col">Передача ИКТ</th></tr></thead>
           <tbody>
             {items.map((s) => (
               <tr key={s.id} className={s.annulled ? 'v-annulled' : undefined} onClick={() => go({ kind: 'scan', id: s.id })}>
@@ -516,7 +516,7 @@ function ScanView({ id, go, me, groups }: { id: string; go: Go; me: Me; groups: 
           <section className="panel">
             <div className="tbl-wrap">
               <table className="cat-tbl">
-                <thead><tr><th>Пакет / идентификатор</th><th>{group === 'changed' ? 'Что изменилось' : 'Решение при импорте'}</th></tr></thead>
+                <thead><tr><th scope="col">Пакет / идентификатор</th><th scope="col">{group === 'changed' ? 'Что изменилось' : 'Решение при импорте'}</th></tr></thead>
                 <tbody>
                   {list.map((r) => {
                     const changes = (r.changes ?? []) as { label: string; from: string; to: string }[];
@@ -543,7 +543,7 @@ function ScanView({ id, go, me, groups }: { id: string; go: Go; me: Me; groups: 
         <section className="panel">
           <div className="tbl-wrap">
             <table className="cat-tbl v-recs">
-              <thead><tr><th>Пакет / идентификатор</th><th>Уровень</th><th className="v-r">CVSS</th><th className="v-r">Оценка</th><th>Критичность</th><th>Эксплойт</th><th>Сетевой вектор</th><th className="v-r">Обн.</th></tr></thead>
+              <thead><tr><th scope="col">Пакет / идентификатор</th><th scope="col">Уровень</th><th scope="col" className="v-r">CVSS</th><th scope="col" className="v-r">Оценка</th><th scope="col">Критичность</th><th scope="col">Эксплойт</th><th scope="col">Сетевой вектор</th><th scope="col" className="v-r">Обн.</th></tr></thead>
               <tbody>
                 {(s.findings as Row[]).map((f) => (
                   <tr key={str(f, 'key')}>
@@ -565,7 +565,7 @@ function ScanView({ id, go, me, groups }: { id: string; go: Go; me: Me; groups: 
           <div className="panel-h"><h3>{s.coverageTitle || 'Охват скана'}</h3><span className="hint">Хосты не связаны с находками: это только то, что сканировали</span></div>
           <div className="tbl-wrap">
             <table className="cat-tbl">
-              <thead><tr><th>Имя хоста</th><th>IP-адрес</th><th>ОС</th><th /></tr></thead>
+              <thead><tr><th scope="col">Имя хоста</th><th scope="col">IP-адрес</th><th scope="col">ОС</th><th scope="col" /></tr></thead>
               <tbody>
                 {s.hosts.map((h) => (
                   <tr key={`${h.name}-${h.status}`}>

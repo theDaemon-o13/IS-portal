@@ -1,12 +1,25 @@
 // Разделы сайдбара как в прототипе. Скрытие по правам — только удобство:
 // доступ всегда проверяет backend.
 
-export type IconName = 'dash' | 'monitor' | 'builder' | 'bug' | 'assets' | 'tasks' | 'docs' | 'evidence' | 'mail' | 'duty' | 'journal' | 'assess' | 'settings';
+export type IconName = 'today' | 'dash' | 'monitor' | 'builder' | 'bug' | 'assets' | 'tasks' | 'docs' | 'evidence' | 'mail' | 'duty' | 'journal' | 'assess' | 'settings';
+
+/** Группа меню (1.16.0, «Дизайн v2», задание, раздел 2); foot — внизу меню. */
+export type NavGroup = 'work' | 'registers' | 'control' | 'overview' | 'foot';
+export const NAV_GROUPS: { id: NavGroup; title: string }[] = [
+  { id: 'work', title: 'Работа' },
+  { id: 'registers', title: 'Реестры' },
+  { id: 'control', title: 'Контроль' },
+  { id: 'overview', title: 'Обзор' },
+  { id: 'foot', title: '' },
+];
 
 export interface NavItem {
   path: string;
   title: string;
   icon: IconName;
+  group: NavGroup;
+  /** Короткая подпись в меню, если полное название длинное (полное — в подсказке). */
+  short?: string;
   /** Право (или любое из прав), без которого пункт скрыт. undefined — виден всем вошедшим. */
   perm?: NavPerm | readonly NavPerm[];
   /** Доступен учётной записи настенного монитора (monitor.kiosk). */
@@ -21,25 +34,28 @@ type NavPerm = 'ib.work' | 'audit.view' | 'assessment.manage' | 'settings.manage
 export const KIOSK_PERMISSION = 'monitor.kiosk';
 export const isKiosk = (permissions: readonly string[]) => permissions.includes(KIOSK_PERMISSION);
 
+// Порядок — как в меню; первый доступный раздел — стартовая страница (homePath).
 export const NAV: NavItem[] = [
-  { path: '/dashboard', title: 'Дашборд', icon: 'dash', perm: 'ib.work' },
-  { path: '/monitor', title: 'Мониторинг', icon: 'monitor', perm: 'ib.work', kiosk: true },
-  { path: '/registers', title: 'Конструктор реестров', icon: 'builder', perm: 'ib.work' },
-  { path: '/vulns', title: 'Уязвимости', icon: 'bug', perm: 'ib.work' },
-  { path: '/assets', title: 'Активы', icon: 'assets', perm: 'ib.work' },
-  { path: '/tasks', title: 'Задачи', icon: 'tasks', perm: 'ib.work' },
-  { path: '/documents', title: 'Документы', icon: 'docs' },
-  { path: '/evidence', title: 'Доказательства', icon: 'evidence', perm: 'ib.work' },
-  // Учебные письма и расписание рассылок (1.9.0). Служебной учётной записи — нет (без service).
-  { path: '/awareness', title: 'Осведомлённость', icon: 'mail', perm: 'ib.work' },
-  // Дежурство SOC (1.15.0, ADR-0054): график дежурств. Служебной учётной записи — нет (без service).
-  { path: '/duty', title: 'Дежурство SOC', icon: 'duty', perm: 'ib.work' },
-  // Журнал действий (релиз 1.2.0, ADR-0021): только по праву «Журнал действий», ib.work не нужен.
-  { path: '/audit', title: 'Журнал', icon: 'journal', perm: 'audit.view' },
+  // «Мой день» (1.16.0, задание, раздел 5): стартовая страница всех с ib.work; дашборд — в «Обзоре».
+  { path: '/today', title: 'Мой день', icon: 'today', perm: 'ib.work', group: 'work' },
+  { path: '/tasks', title: 'Задачи', icon: 'tasks', perm: 'ib.work', group: 'work' },
+  { path: '/vulns', title: 'Уязвимости', icon: 'bug', perm: 'ib.work', group: 'registers' },
+  { path: '/assets', title: 'Активы', icon: 'assets', perm: 'ib.work', group: 'registers' },
+  { path: '/registers', title: 'Конструктор реестров', short: 'Конструктор', icon: 'builder', perm: 'ib.work', group: 'registers' },
+  { path: '/documents', title: 'Документы', icon: 'docs', group: 'control' },
+  { path: '/evidence', title: 'Доказательства', icon: 'evidence', perm: 'ib.work', group: 'control' },
   // Самооценка (этап Д, ADR-0026): личный раздел, только по праву «Самооценка», ib.work не нужен.
-  { path: '/assessment', title: 'Самооценка', icon: 'assess', perm: 'assessment.manage' },
+  { path: '/assessment', title: 'Самооценка', icon: 'assess', perm: 'assessment.manage', group: 'control' },
+  // Учебные письма и расписание рассылок (1.9.0). Служебной учётной записи — нет (без service).
+  { path: '/awareness', title: 'Осведомлённость', icon: 'mail', perm: 'ib.work', group: 'control' },
+  // Дежурство SOC (1.15.0, ADR-0054): график дежурств. Служебной учётной записи — нет (без service).
+  { path: '/duty', title: 'Дежурство SOC', icon: 'duty', perm: 'ib.work', group: 'control' },
+  { path: '/dashboard', title: 'Дашборд', icon: 'dash', perm: 'ib.work', group: 'overview' },
+  { path: '/monitor', title: 'Мониторинг', icon: 'monitor', perm: 'ib.work', kiosk: true, group: 'overview' },
+  // Журнал действий (релиз 1.2.0, ADR-0021): только по праву «Журнал действий», ib.work не нужен.
+  { path: '/audit', title: 'Журнал', icon: 'journal', perm: 'audit.view', group: 'foot' },
   // Настройки: сотрудники ИБ и те, кто ведёт настройки или пользователей (служебный администратор, ADR-0036).
-  { path: '/settings', title: 'Настройки', icon: 'settings', perm: ['ib.work', 'settings.manage', 'users.manage'], service: true },
+  { path: '/settings', title: 'Настройки', icon: 'settings', perm: ['ib.work', 'settings.manage', 'users.manage'], service: true, group: 'foot' },
 ];
 
 /** service — служебная учётная запись (/auth/me): видит только пункты с service (backend закрывает остальное). */

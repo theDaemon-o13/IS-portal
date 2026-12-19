@@ -105,7 +105,7 @@ export function FilePreview({ file }: { file: PreviewFile }) {
         {state.csv ? (
           <div className="tbl-wrap">
             <table className="csv-tbl">
-              <tbody>{state.csv.map((r, i) => <tr key={i}>{r.map((c, j) => (i === 0 ? <th key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody>
+              <tbody>{state.csv.map((r, i) => <tr key={i}>{r.map((c, j) => (i === 0 ? <th scope="col" key={j}>{c}</th> : <td key={j}>{c}</td>))}</tr>)}</tbody>
             </table>
           </div>
         ) : state.text !== undefined && <pre>{state.text}</pre>}

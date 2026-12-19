@@ -21,8 +21,10 @@ import { RegistersPage } from './pages/registers/RegistersPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { StubPage } from './pages/stub/StubPage';
 import { TasksPage } from './pages/tasks/TasksPage';
+import { TodayPage } from './pages/today/TodayPage';
 import { TaskStatsPage } from './pages/tasks/TaskStatsPage';
 import { TaskChainsPage } from './pages/tasks/TaskChainsPage';
+import { TaskPage } from './pages/tasks/TaskPage';
 import { VulnsPage } from './pages/vulns/VulnsPage';
 
 export function App() {
@@ -37,7 +39,9 @@ export function App() {
       <Route element={<ProtectedShell />}>
         <Route index element={<HomeRedirect />} />
         {NAV.filter((item) => item.path !== '/monitor').map((item) =>
-          item.path === '/dashboard' ? (
+          item.path === '/today' ? (
+            <Route key={item.path} path="/today" element={<Section item={item}><TodayPage /></Section>} />
+          ) : item.path === '/dashboard' ? (
             <Route key={item.path} path="/dashboard" element={<Section item={item}><DashboardPage /></Section>} />
           ) : item.path === '/settings' ? (
             <Route key={item.path} path="/settings/:tab?" element={<Section item={item}><SettingsPage /></Section>} />
@@ -48,6 +52,8 @@ export function App() {
               <Route path="/tasks/report" element={<Section item={item}><TaskStatsPage /></Section>} />
               {/* Цепочки задач (1.7.0): список и панель цепочки. */}
               <Route path="/tasks/chains" element={<Section item={item}><TaskChainsPage /></Section>} />
+              {/* Задача на всю страницу (1.16.0): та же карточка, своя ссылка. */}
+              <Route path="/tasks/item/:id" element={<Section item={item}><TaskPage /></Section>} />
             </Fragment>
           ) : item.path === '/documents' ? (
             <Route key={item.path} path="/documents/:view?" element={<Section item={item}><DocumentsPage /></Section>} />

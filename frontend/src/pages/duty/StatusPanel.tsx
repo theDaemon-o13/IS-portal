@@ -228,7 +228,7 @@ function DiffView({ id }: { id: string }) {
       {d.members.removed.length > 0 && <p>Сняты: {d.members.removed.map((m) => m.name).join(', ')}</p>}
       {d.cells.length > 0 && (
         <table className="cat-tbl">
-          <thead><tr><th>Дата</th><th>Дежурный</th><th>Было</th><th>Стало</th></tr></thead>
+          <thead><tr><th scope="col">Дата</th><th scope="col">Дежурный</th><th scope="col">Было</th><th scope="col">Стало</th></tr></thead>
           <tbody>
             {d.cells.map((c) => (
               <tr key={`${c.date}${c.userId}`}><td>{ddmm(c.date)}</td><td>{c.name}</td><td>{c.before ?? '—'}</td><td>{c.after ?? '—'}</td></tr>

@@ -29,7 +29,7 @@ export function Plan({ a }: { a: Assessment }) {
         <div className="panel-h"><h3>Разрывы и задачи</h3><span className="hint">Целевой уровень задаётся в чек-листе. Задачи живут на общей доске «Задачи».</span></div>
         <div className="tbl-wrap">
           <table className="sa-plan">
-            <thead><tr><th>Раздел</th><th>Сейчас → цель</th><th>Задача</th><th>Исполнитель</th><th>Срок</th><th>Статус задачи</th></tr></thead>
+            <thead><tr><th scope="col">Раздел</th><th scope="col">Сейчас → цель</th><th scope="col">Задача</th><th scope="col">Исполнитель</th><th scope="col">Срок</th><th scope="col">Статус задачи</th></tr></thead>
             <tbody>
               {!s.gaps.length && <tr><td colSpan={6} className="hint">Целевые уровни не заданы. Задайте их в чек-листе, и здесь появятся разрывы.</td></tr>}
               {s.gaps.map((g) => {

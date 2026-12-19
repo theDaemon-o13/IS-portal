@@ -91,7 +91,7 @@ after(async () => {
 
 describe('Сессия', () => {
   it('опрос по таймеру — с X-Background: 1; действие пользователя — без него', async () => {
-    await ui.goto(`/tasks?n=${++navSeq}`);
+    await ui.goto(`/tasks?mode=board&n=${++navSeq}`);
     await ui.waitFor(`document.querySelectorAll('.board .col').length >= 5`, 'доска');
     await new Promise((r) => setTimeout(r, 5500));
     // Возвращение на вкладку — повторный опрос без щелчка.
@@ -100,7 +100,7 @@ describe('Сессия', () => {
     const polled = await ui.request(m, 'GET', '/api/v1/tasks');
     assert.equal(polled.headers['X-Background'], '1', 'фоновый опрос помечен');
     m = ui.mark();
-    await ui.click(`document.querySelector('.filters .arch-btn')`, '«Архив»');
+    await ui.click(`document.querySelector('.fbar .arch-btn')`, '«Архив»');
     const clicked = await ui.request(m, 'GET', 'archived=true');
     assert.equal(clicked.headers['X-Background'], undefined, 'запрос по щелчку — действие пользователя');
   });

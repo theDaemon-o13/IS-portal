@@ -64,7 +64,7 @@ export function ExtensionDialog({ scope, onClose }: { scope: { nodeId?: string; 
         </>}>
         <div className="tbl-wrap v-list">
           <table className="cat-tbl">
-            <thead><tr><th>Пакет / идентификатор</th><th>Уровень</th><th className="v-r">Дней</th><th>Было</th><th>Станет</th></tr></thead>
+            <thead><tr><th scope="col">Пакет / идентификатор</th><th scope="col">Уровень</th><th scope="col" className="v-r">Дней</th><th scope="col">Было</th><th scope="col">Станет</th></tr></thead>
             <tbody>
               {p.items.map((i) => (
                 <tr key={i.recordId}>
@@ -91,7 +91,7 @@ export function ExtensionDialog({ scope, onClose }: { scope: { nodeId?: string; 
       {conflict && <div className="note" role="status">Записи изменились, пока окно было открыто. Проверьте число и подтвердите ещё раз.</div>}
       <div className="tbl-wrap">
         <table className="cat-tbl">
-          <thead><tr><th>Уровень сканера</th><th className="v-r">Записей</th><th className="v-r">Дней (0–365)</th></tr></thead>
+          <thead><tr><th scope="col">Уровень сканера</th><th scope="col" className="v-r">Записей</th><th scope="col" className="v-r">Дней (0–365)</th></tr></thead>
           <tbody>
             {p?.levels.map((l) => (
               <tr key={l.id}>

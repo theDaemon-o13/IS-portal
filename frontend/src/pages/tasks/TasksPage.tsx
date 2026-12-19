@@ -1,16 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ApiError, type Me } from '../../api/client';
 import { settingsApi } from '../../api/settings';
-import { chainsApi, tasksApi, tkeys, type BoardFilter, type Task } from '../../api/tasks';
-import { ChipScroller } from '../../components/ChipScroller';
+import { chainsApi, tasksApi, tkeys, type Task, type TaskListPage } from '../../api/tasks';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
 import {
   actionNeedsComment, candidatesChip, candidatesLabel, cardStep, categoryTone, chainCounts, columnEntries, dueLabel, GROUP_CHAINS_KEY, initials, needsComment,
-  sortColumn, sourceChip, todayLocal, type ProcessAction, WORKLOAD_KEY, workloadOpen,
+  overdueDays, sortColumn, sourceChip, todayLocal, type ProcessAction,
 } from './logic';
+import { FilterBar, FilterPop, type Option } from './FilterBar';
+import { TaskList } from './TaskList';
+import {
+  apiFilter, deleteView, FILTER_KEYS, isDefault, loadLast, loadLayout, loadMode, loadViews, parseFilters, saveLast, saveLayout, saveMode, saveView,
+  writeFilters, type ListLayout, type Mode, type SavedView, type TaskFilters,
+} from './filters';
 import { ChainPanel } from './ChainPanel';
 import { SystemChainCard } from './SystemChainCard';
 import { ChainSuggest, chainParam, type ChainChoice } from './ChainSuggest';
@@ -18,6 +23,7 @@ import { MailDrawer } from './MailDrawer';
 import { TaskDrawer } from './TaskDrawer';
 import { TaskBulkDialog } from './TaskBulkDialog';
 import { Select } from '../../components/Select';
+import { useMediaQuery } from '../../components/DetailPanel';
 
 /** Сдвиг указателя, после которого нажатие на карточку — перетаскивание, а не щелчок. */
 const DRAG_PX = 5;
@@ -43,13 +49,6 @@ function plusDays(n: number): string {
   return todayLocal(d);
 }
 
-function loadWorkloadOpen(): boolean {
-  try {
-    return workloadOpen(window.localStorage.getItem(WORKLOAD_KEY), window.innerWidth);
-  } catch {
-    return workloadOpen(null, window.innerWidth);
-  }
-}
 /** «Группировать по цепочкам» (1.7.0): по умолчанию включено, выбор запоминается. */
 function loadGroupChains(): boolean {
   try {
@@ -65,16 +64,10 @@ function saveGroupChains(on: boolean) {
     // хранилище недоступно — выбор просто не запомнится
   }
 }
-function saveWorkloadOpen(open: boolean) {
-  try {
-    window.localStorage.setItem(WORKLOAD_KEY, open ? '1' : '0');
-  } catch {
-    // хранилище недоступно — выбор просто не запомнится
-  }
-}
-
-function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep, picking, picked, onPick, selected = false, ghost = false, onOpenChain }: {
+function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep, picking, picked, onPick, selected = false, ghost = false, onOpenChain, statusMenu }: {
   t: Task; today: string; archived: boolean; drag: Drag | null;
+  /** 375 px (1.16.0, п. 6.3): перетаскивания нет — «Сменить статус» списком на карточке (то же право и те же проверки). */
+  statusMenu?: { statuses: readonly { id: string; value: string }[]; onPick: (t: Task, statusId: string) => void };
   /** Метка цепочки на карточке (1.7.0): без группировки или одна задача цепочки в колонке; щелчок открывает цепочку. */
   onOpenChain?: (chainId: string) => void;
   /** Карточка открыта справа — подсвечена на доске. */
@@ -115,7 +108,7 @@ function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep
       </div>
       <div className="meta card-top">
         <span className={`tag ${categoryTone(t.category)}`} title={t.category.value}><span className="tag-t">{t.category.value}</span></span>
-        <span className={`mono card-due${due.late ? ' late-t' : ''}`}>{due.text}</span>
+        <span className={`mono card-due${due.late ? ' late-t' : ''}`} title={due.text}>{t.overdue && t.dueDate ? `−${overdueDays(t.dueDate, today)} дн` : due.text}</span>
       </div>
       <div className="meta">
         {t.assignee
@@ -127,7 +120,7 @@ function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep
                 <span className="cand-k">Могут взять</span><span className="cand-n">{cand.first}</span>{cand.more > 0 && <span className="cand-more">+{cand.more}</span>}
               </span>
             )
-            : <span className="chip high" title={t.recipientLabel ? `Получатели: ${t.recipientLabel}` : undefined}>не назначен</span>}
+            : <span className="row nowrap gap6 who" title={t.recipientLabel ? `Получатели: ${t.recipientLabel}` : 'Не назначена'}><span className="avatar sm ghost" aria-hidden="true">?</span><span className="who-n hint">не назначена</span></span>}
         <span className="row nowrap gap6 card-ind">
           {t.commentCount > 0 && (
             <span className="clip card-cmt" title={`Комментариев: ${t.commentCount}`} aria-label={`Комментариев: ${t.commentCount}`} data-testid="card-comments">
@@ -149,6 +142,14 @@ function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep
           </button>
         </div>
       )}
+      {statusMenu && !archived && !ghost && (
+        <div className="card-step" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <Select className="inp sm" aria-label={`Сменить статус: ${t.title}`} value="" onChange={(e) => { if (e.target.value) statusMenu.onPick(t, e.target.value); }}>
+            <option value="">Сменить статус…</option>
+            {statusMenu.statuses.filter((x) => x.id !== t.status.id).map((x) => <option key={x.id} value={x.id}>{x.value}</option>)}
+          </Select>
+        </div>
+      )}
       {step && (
         <div className="card-step">
           <button className="btn sm" type="button" onPointerDown={(e) => e.stopPropagation()}
@@ -165,58 +166,71 @@ export function TasksPage() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const openId = params.get('task');
-  const archived = params.get('archive') === '1';
-  const categoryId = params.get('category') ?? '';
-  // ?automation=<id> — задачи, созданные правилом автоматизации (релиз 1.1.0).
-  const automationId = params.get('automation') ?? '';
-  // Цепочки (1.7.0): ?chainId= — только задачи цепочки, ?chain= — открыта панель цепочки.
-  const chainId = params.get('chainId') ?? '';
+  // Цепочки (1.7.0): ?chain= — открыта панель цепочки.
   const openChain = params.get('chain');
+  const f = useMemo(() => parseFilters(params), [params]);
+  // Режим (1.16.0): список — главный вид; выбор запоминается, ?mode= в адресе главнее.
+  const mode: Mode = params.get('mode') === 'board' ? 'board' : params.get('mode') === 'list' ? 'list' : loadMode();
+  const setMode = (m: Mode) => { saveMode(m); setParams((pp) => { const n = new URLSearchParams(pp); n.set('mode', m); return n; }); };
+  const setFilters = useCallback((nf: TaskFilters) => {
+    saveLast(me.id, nf);
+    setParams((pp) => writeFilters(pp, nf));
+  }, [me.id, setParams]);
+  // Без фильтров в адресе — последний набор этого пользователя (перезагрузка и переход из меню его не сбрасывают).
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    // Ссылка на задачу или цепочку (уведомление, «Мой день», возврат после входа) открывается как есть.
+    if (FILTER_KEYS.some((k) => params.has(k)) || params.has('task') || params.has('chain')) return;
+    const last = loadLast(me.id);
+    if (last && !isDefault(last)) setParams((pp) => writeFilters(pp, last), { replace: true });
+  }, [me.id, params, setParams]);
   const [group, setGroup] = useState(loadGroupChains);
   const toggleGroup = () => setGroup((v) => { saveGroupChains(!v); return !v; });
-  const [search, setSearch] = useState('');
   // Поиск — на сервере (1.15.1), запрос уходит через 300 мс после последнего ввода.
-  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState(f.q);
   useEffect(() => {
-    const t = window.setTimeout(() => setQuery(search.trim()), 300);
+    const t = window.setTimeout(() => { if (search.trim() !== f.q) setFilters({ ...f, q: search.trim() }); }, 300);
     return () => window.clearTimeout(t);
-  }, [search]);
+  }, [search, f, setFilters]);
+  useEffect(() => setSearch((s) => (s.trim() === f.q ? s : f.q)), [f.q]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [picking, setPicking] = useState(false);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [bulk, setBulk] = useState<{ action: 'archive' | 'delete'; ids: string[] } | null>(null);
-  // Сменился фильтр — выбор сбрасывается: действие не должно задеть невидимые задачи.
-  useEffect(() => setPicked(new Set()), [archived, categoryId, automationId, chainId]);
-  const togglePick = useCallback((id: string) => setPicked((s) => {
-    const n = new Set(s);
-    if (n.has(id)) n.delete(id);
-    else n.add(id);
-    return n;
-  }), []);
-  // ?overdue=1 — ссылка с дашборда «Просроченные задачи».
-  const overdue = params.get('overdue') === '1' && !archived;
   const [mailOpen, setMailOpen] = useState(false);
-  // «Загрузка сотрудников» сворачивается, чтобы пять колонок помещались на 1366–1440 px без прокрутки.
-  const [showWorkload, setShowWorkload] = useState(loadWorkloadOpen);
-  const toggleWorkload = () => setShowWorkload((v) => { saveWorkloadOpen(!v); return !v; });
+  const [newOpen, setNewOpen] = useState(false);
+  // «Создать» в верхней панели и клавиша C (1.16.0): /tasks?create=task — окно новой задачи, create=mail — из письма.
+  const quickTitle = useRef<HTMLInputElement>(null);
+  const createParam = params.get('create');
+  useEffect(() => {
+    if (!createParam) return;
+    if (createParam === 'mail') setMailOpen(true);
+    else setNewOpen(true);
+    setParams((pp) => { const n = new URLSearchParams(pp); n.delete('create'); return n; }, { replace: true });
+  }, [createParam, setParams]);
+  const [autoOpen, setAutoOpen] = useState(() => { try { return window.localStorage.getItem('ibportal.tasks.autoLane') !== '0'; } catch { return true; } });
+  const toggleAuto = () => setAutoOpen((v) => { try { window.localStorage.setItem('ibportal.tasks.autoLane', v ? '0' : '1'); } catch { /* не критично */ } return !v; });
   const [drag, setDrag] = useState<Drag | null>(null);
   // Перетаскивание в колонку, где нужен комментарий: окно «Комментарий к переходу».
   const [pendingMove, setPendingMove] = useState<{ t: Task; statusId: string; comment: string } | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  // 375 px (п. 6.3): одна колонка на экран, переключатель сегментами с числами.
+  const phone = useMediaQuery('(max-width: 640px)');
+  const [phoneCol, setPhoneCol] = useState<string | null>(null);
   const today = todayLocal();
 
   const statuses = useQuery({ queryKey: tkeys.statuses, queryFn: () => settingsApi.items('task_statuses', false) });
   const cols = statuses.data?.items ?? [];
   const categories = useQuery({ queryKey: tkeys.categories, queryFn: () => settingsApi.items('task_categories', false) });
+  const priorities = useQuery({ queryKey: ['settings', 'items', 'task_priorities'], queryFn: () => settingsApi.items('task_priorities', false) });
   const people = useQuery({ queryKey: ['settings', 'userOptions'], queryFn: settingsApi.userOptions });
-  // Доска (1.15.1): числа чипов, колонок, карточек цепочек и загрузки — с сервера по одному фильтру; колонка — первая порция.
-  // В режиме «Выбрать» системные цепочки — задачами по одной (как в 1.14.0).
-  const filter: BoardFilter = {
-    archived, categoryId: categoryId || undefined, automationId: automationId || undefined, overdue, chainId: chainId || undefined,
-    q: query || undefined, group: group && !picking,
-  };
-  const tasks = useQuery({ queryKey: tkeys.board(filter), queryFn: () => tasksApi.board(filter) });
+  const filter = apiFilter(f, group);
+  // Доска (1.15.1): числа — с сервера по одному фильтру; колонка — первая порция. «Выполнено» — за период (tasks.board).
+  const tasks = useQuery({ queryKey: tkeys.board(filter), queryFn: () => tasksApi.board(filter), enabled: mode === 'board' });
+  const [listMeta, setListMeta] = useState<TaskListPage | undefined>(undefined);
+  const [listIds, setListIds] = useState<string[]>([]);
+  const meta = mode === 'board' ? tasks.data : listMeta;
   // Следующие порции колонок: «Показать ещё». Новый ответ доски (фильтр, обновление после действия) сбрасывает их.
   const [more, setMore] = useState<Record<string, { items: Task[]; cursor: string | null }>>({});
   const [loadingMore, setLoadingMore] = useState<string | null>(null);
@@ -224,8 +238,8 @@ export function TasksPage() {
   const loadMore = async (statusId: string, cursor: string) => {
     setLoadingMore(statusId);
     try {
-      const p = await tasksApi.boardColumn(filter, statusId, cursor);
-      setMore((m) => ({ ...m, [statusId]: { items: [...(m[statusId]?.items ?? []), ...p.items], cursor: p.nextCursor } }));
+      const pg = await tasksApi.boardColumn(filter, statusId, cursor);
+      setMore((m) => ({ ...m, [statusId]: { items: [...(m[statusId]?.items ?? []), ...pg.items], cursor: pg.nextCursor } }));
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Не удалось загрузить карточки', 'error');
     } finally {
@@ -237,8 +251,8 @@ export function TasksPage() {
   const chainInfo = new Map((chainList.data?.items ?? []).map((c) => [c.id, c]));
 
   const setParam = useCallback((patch: Record<string, string | null>) => {
-    setParams((p) => {
-      const n = new URLSearchParams(p);
+    setParams((pp) => {
+      const n = new URLSearchParams(pp);
       for (const [k, v] of Object.entries(patch)) if (v === null) n.delete(k); else n.set(k, v);
       return n;
     });
@@ -247,6 +261,7 @@ export function TasksPage() {
 
   const canOverride = me.permissions.includes('tasks.status.override');
   const canAssign = me.permissions.includes('tasks.assign');
+  const canDelete = me.permissions.includes('tasks.delete');
   const [quick, setQuick] = useState({ title: '', categoryId: '', assigneeId: me.id, dueDate: plusDays(5) });
   const quickCategories = (categories.data?.items ?? []).filter((c) => c.systemKey !== 'register' && c.systemKey !== 'mail' && c.systemKey !== 'documents' && c.systemKey !== 'evidence');
   const quickCategory = quick.categoryId || quickCategories[0]?.id || '';
@@ -259,11 +274,13 @@ export function TasksPage() {
     onSuccess: async (t) => {
       setQuick({ ...quick, title: '' });
       setQuickChain(null);
+      setNewOpen(false);
       await qc.invalidateQueries({ queryKey: tkeys.all });
       toast(`Задача #${t.number} назначена${t.assignee ? `: ${t.assignee.fullName}` : ''}${t.chain ? `, цепочка «${t.chain.title}»` : ''}`);
     },
     onError: (e) => toast(e instanceof Error ? e.message : 'Не удалось поставить задачу', 'error'),
   });
+  useEffect(() => { if (newOpen) window.setTimeout(() => quickTitle.current?.focus(), 0); }, [newOpen]);
   const moved = async (t: Task) => {
     setPendingMove(null);
     await qc.invalidateQueries({ queryKey: tkeys.all });
@@ -307,10 +324,18 @@ export function TasksPage() {
   };
   // Шаг с карточки: без комментария — сразу; с обязательным комментарием и «Проверить» — открыть карточку.
   const onStep = (t: Task, a: ProcessAction | 'review') => {
-    // Колонки ещё не загружены — неизвестно, нужен ли комментарий: открыть карточку, а не отправлять шаг без комментария.
     if (a === 'review' || !statuses.isSuccess || actionNeedsComment(cols, t, a)) openTask(t.id);
     else step.mutate({ t, action: a });
   };
+
+  // «Сменить статус» на карточке (телефон): как отпускание карточки над колонкой.
+  const pickStatus = (t: Task, statusId: string) => {
+    if (needsComment(cols, t.status.id, statusId)) {
+      move.reset();
+      setPendingMove({ t, statusId, comment: '' });
+    } else move.mutate({ t, statusId });
+  };
+  const statusMenu = phone && canOverride ? { statuses: cols, onPick: pickStatus } : undefined;
 
   // Перетаскивание: нажатие → сдвиг больше DRAG_PX → карточка едет за указателем; отпускание над колонкой меняет статус.
   // Без сдвига это щелчок — открывается карточка.
@@ -330,7 +355,6 @@ export function TasksPage() {
       const dy = e.clientY - d.y0;
       const moving = d.moving || Math.hypot(dx, dy) > DRAG_PX;
       const col = moving ? (document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('col')) as HTMLElement | undefined) : undefined;
-      // У края доски — прокрутить её: колонки за краем окна тоже принимают карточку.
       const board = boardRef.current;
       if (moving && board) {
         const b = board.getBoundingClientRect();
@@ -367,23 +391,92 @@ export function TasksPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag !== null]);
 
-  // Системная цепочка без активных задач (1.14.0) на доске не видна; системные цепочки свёрнуты только на обычной доске:
-  // в режиме «Выбрать» и с фильтром по правилу или цепочке — по одной. Всё это решает сервер (board.ts).
-  const systemGroup = group && !picking && !automationId && !chainId;
+  // Системная цепочка без активных задач (1.14.0) на доске не видна; системные цепочки свёрнуты только на обычной доске.
+  const systemGroup = group && !f.automationId && !f.chainId;
   const columnsData = new Map((tasks.data?.columns ?? []).map((c) => [c.statusId, c]));
   const columnItems = (statusId: string): Task[] => [...(columnsData.get(statusId)?.items ?? []), ...(more[statusId]?.items ?? [])];
   const columnCursor = (statusId: string) => (more[statusId] ? more[statusId].cursor : columnsData.get(statusId)?.nextCursor ?? null);
-  const list = cols.flatMap((c) => columnItems(c.id));
-  const counts = tasks.data?.categories ?? [];
-  const totalCount = counts.reduce((s, c) => s + c.count, 0);
   const fmt = (n: number) => n.toLocaleString('ru-RU');
-  const workloadRows = tasks.data?.workload ?? [];
   const submitQuick = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
-  const filterCats = (categories.data?.items ?? []).filter((c) => counts.some((x) => x.categoryId === c.id) || c.id === categoryId || !c.archived);
-  const automations = tasks.data?.automations ?? [];
-  const visibleIds = list.map((t) => t.id);
-  const stopPicking = () => { setPicking(false); setPicked(new Set()); };
-  const canDelete = me.permissions.includes('tasks.delete');
+
+  // Подписи и варианты фильтров.
+  const catCounts = new Map((meta?.categories ?? []).map((c) => [c.categoryId, c.count]));
+  const sourceOpts: Option[] = (categories.data?.items ?? [])
+    .filter((c) => !c.archived || catCounts.has(c.id) || f.sources.includes(c.id))
+    .map((c) => ({ id: c.id, label: c.value, count: catCounts.get(c.id) ?? 0, muted: !catCounts.get(c.id) }));
+  const peopleOpts: Option[] = (people.data?.items ?? []).map((x) => ({ id: x.id, label: x.id === me.id ? `${x.fullName} (я)` : x.fullName }));
+  const chainOpts: Option[] = (chainList.data?.items ?? []).filter((c) => c.status === 'open' || c.id === f.chainId).map((c) => ({ id: c.id, label: c.title }));
+  const autoOpts: Option[] = (meta?.automations ?? []).map((a) => ({ id: a.automationId, label: a.label, count: a.count }));
+  const prioOpts: Option[] = (priorities.data?.items ?? []).map((x) => ({ id: x.id, label: x.value }));
+  const nameOf = (list: Option[], fallback: string) => (id: string) => list.find((o) => o.id === id)?.label ?? fallback;
+  const names = {
+    source: nameOf(sourceOpts, 'источник'), person: nameOf(peopleOpts, 'сотрудник'), chain: (id: string) => chainInfo.get(id)?.title ?? 'выбранная',
+    automation: nameOf(autoOpts, 'правило'), priority: nameOf(prioOpts, 'приоритет'), status: (id: string) => cols.find((c) => c.id === id)?.value ?? 'статус',
+  };
+  const [saved, setSaved] = useState<SavedView[]>(() => loadViews(me.id));
+  const [layout, setLayoutState] = useState<ListLayout>(() => loadLayout(me.id));
+  const setLayout = (l: ListLayout) => { setLayoutState(l); saveLayout(me.id, l); };
+  const [naming, setNaming] = useState<string | null>(null);
+  const onSaveView = () => setNaming('');
+  const commitView = (e: FormEvent) => {
+    e.preventDefault();
+    if (naming === null) return;
+    try {
+      setSaved(saveView(me.id, naming, f, mode, undefined, layout));
+      toast(`Вид «${naming.trim()}» сохранён`);
+      setNaming(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Не удалось сохранить вид', 'error');
+    }
+  };
+  const onApplyView = (v: SavedView) => {
+    saveMode(v.mode);
+    saveLast(me.id, v.filters);
+    setSearch(v.filters.q);
+    if (v.layout) setLayout(v.layout);
+    setParams((pp) => { const n = writeFilters(pp, v.filters); n.set('mode', v.mode); return n; });
+  };
+  const onDeleteView = (v: SavedView) => setSaved(deleteView(me.id, v.id));
+
+  const doneCol = cols.find((c) => c.systemKey === 'done');
+  const doneDays = tasks.data?.doneDays ?? 0;
+  const workloadRows = tasks.data?.workload ?? [];
+  const autoChains = cols.flatMap((c) => columnsData.get(c.id)?.systemChains ?? []);
+  const autoSummary = {
+    chains: new Set(autoChains.map((x) => x.chain.id)).size,
+    records: autoChains.reduce((s0, x) => s0 + x.count, 0),
+    overdue: autoChains.reduce((s0, x) => s0 + x.overdue, 0),
+  };
+  const showAutoLane = mode === 'board' && systemGroup && !f.archived && autoSummary.chains > 0;
+  const activeCol = phone ? (cols.find((c) => c.id === phoneCol) ?? cols.find((c) => (columnsData.get(c.id)?.total ?? 0) > 0) ?? cols[0])?.id : undefined;
+
+  // ↑/↓ карточки: соседи по списку или по колонкам доски слева направо, сверху вниз.
+  const navIds = mode === 'list' ? listIds : cols.flatMap((c) => sortColumn(columnItems(c.id)).map((t) => t.id));
+  const navIndex = openId ? navIds.indexOf(openId) : -1;
+
+  const workload = (
+    <FilterPop label="Загрузка" active={false} testid="workload" wide>
+      {(close) => (
+        <div className="fpop-list" aria-label="Загрузка сотрудников">
+          <div className="fpop-h">Загрузка сотрудников · открытые задачи</div>
+          <div className="bars">
+            {workloadRows.map((w) => {
+              const max = Math.max(1, ...workloadRows.map((x) => x.count));
+              return (
+                <button key={w.userId ?? 'none'} type="button" className="bar bar-btn" title={`Показать задачи: ${w.fullName}`}
+                  onClick={() => { setFilters({ ...f, assignees: [w.userId ?? 'none'] }); close(); }}>
+                  <span className="t">{w.fullName}</span>
+                  <span className="track"><span className="fill" style={{ width: `${(w.count / max) * 100}%` }} /></span>
+                  <span className="n mono">{fmt(w.count)}</span>
+                </button>
+              );
+            })}
+            {tasks.isSuccess && workloadRows.length === 0 && <div className="hint">Открытых задач нет</div>}
+          </div>
+        </div>
+      )}
+    </FilterPop>
+  );
 
   return (
     <>
@@ -391,175 +484,177 @@ export function TasksPage() {
         <div>
           <h1>Задачи</h1>
           <p>
-            Почта, проекты, оперплан и автоматизации реестров — на одной доске. Нажмите карточку, чтобы открыть её.
-            {canOverride ? ' Перетащите карточку в другую колонку, чтобы сменить статус.' : ' Статус меняется кнопками в карточке.'}
+            Почта, проекты, оперплан и автоматизации реестров. Нажмите задачу, чтобы открыть её.
+            {mode === 'board' && (canOverride ? ' Перетащите карточку в другую колонку, чтобы сменить статус.' : ' Статус меняется кнопками в карточке.')}
           </p>
         </div>
         <div className="row">
+          <div className="seg" role="group" aria-label="Вид">
+            <button type="button" aria-pressed={mode === 'list'} onClick={() => setMode('list')}>Список</button>
+            <button type="button" aria-pressed={mode === 'board'} onClick={() => setMode('board')}>Доска</button>
+          </div>
           <Link className="btn" to="/tasks/chains">Цепочки</Link>
           {me.permissions.includes('tasks.report') && <Link className="btn" to="/tasks/report">Отчёт</Link>}
-          <button className="btn primary" type="button" onClick={() => setMailOpen(true)}>Задача из письма</button>
+          <button className="btn" type="button" onClick={() => setMailOpen(true)}>Задача из письма</button>
+          <button className="btn primary" type="button" onClick={() => setNewOpen(true)}>+ Задача</button>
         </div>
       </div>
-      <div className="toolbar" aria-label="Фильтры доски">
-        <ChipScroller label="Фильтр по категории" className="toolbar-grow">
-          <button type="button" aria-pressed={!categoryId} onClick={() => setParam({ category: null })}>Все <span className="mono">{fmt(totalCount)}</span></button>
-          {filterCats.map((c) => (
-            <button key={c.id} type="button" aria-pressed={categoryId === c.id} onClick={() => setParam({ category: c.id })}>
-              {c.value} <span className="mono">{fmt(counts.find((x) => x.categoryId === c.id)?.count ?? 0)}</span>
-            </button>
-          ))}
-          <button type="button" className="arch-btn" aria-pressed={archived} onClick={() => setParam({ archive: archived ? null : '1', category: null })}>
-            Архив <span className="mono">{fmt(tasks.data?.archivedTotal ?? 0)}</span>
-          </button>
-        </ChipScroller>
-        {(automations.length > 0 || automationId) && (
-          <Select className="inp auto-filter" value={automationId} aria-label="Создано автоматизацией" onChange={(e) => setParam({ automation: e.target.value || null })}>
-            <option value="">Все источники</option>
-            {automations.map((a) => <option key={a.automationId} value={a.automationId}>Автоматизация «{a.label}»: {a.count}</option>)}
-          </Select>
-        )}
-        <button type="button" className="btn" aria-pressed={picking} onClick={() => (picking ? stopPicking() : setPicking(true))}>{picking ? 'Отменить выбор' : 'Выбрать'}</button>
-      </div>
-      <div className="toolbar board-find" aria-label="Поиск и цепочки">
-        <input className="inp grow" type="search" placeholder="Поиск: номер, название задачи или цепочки" aria-label="Поиск по доске" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Select className="inp" aria-label="Цепочка" value={chainId} onChange={(e) => setParam({ chainId: e.target.value || null })}>
-          <option value="">Все цепочки</option>
-          {chainId && !chainInfo.has(chainId) && <option value={chainId}>Выбранная цепочка</option>}
-          {(chainList.data?.items ?? []).filter((c) => c.status === 'open' || c.id === chainId).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </Select>
-        <button type="button" className="btn" aria-pressed={group} onClick={toggleGroup}>Группировать по цепочкам</button>
-        {!showWorkload && <button type="button" className="btn" aria-expanded={false} onClick={toggleWorkload}>Загрузка сотрудников</button>}
-      </div>
-      {picking && (
-        <div className="bulk-bar tasks-bulk" role="toolbar" aria-label="Действия с выбранными задачами">
-          <b>Выбрано: {picked.size}</b>
-          <button className="btn ghost sm" type="button" onClick={() => setPicked(new Set(visibleIds))} disabled={!visibleIds.length}
-            title="Только показанные карточки: «Показать ещё» в колонке добавляет следующие">Выбрать показанные ({visibleIds.length})</button>
-          {!archived && <button className="btn sm" type="button" disabled={!picked.size} onClick={() => setBulk({ action: 'archive', ids: [...picked] })}>Архивировать выбранные</button>}
-          {canDelete && <button className="btn sm danger-t" type="button" disabled={!picked.size} onClick={() => setBulk({ action: 'delete', ids: [...picked] })}>Удалить выбранные</button>}
-          <span className="hint">Щелчок по карточке отмечает её.</span>
-        </div>
-      )}
-      {archived && (
+
+      <FilterBar f={f} set={setFilters} mode={mode} views={meta?.views} search={search} onSearch={setSearch}
+        sources={sourceOpts} people={peopleOpts} chains={chainOpts} automations={autoOpts} priorities={prioOpts} names={names}
+        saved={saved} onSaveView={onSaveView} onApplyView={onApplyView} onDeleteView={onDeleteView} archivedTotal={meta?.archivedTotal}
+        extra={(
+          <div className="fbar-x">
+            <button type="button" className={`btn sm fbtn${group ? ' on' : ''}`} aria-pressed={group} onClick={toggleGroup}>Группировать по цепочкам</button>
+            {mode === 'board' && workload}
+          </div>
+        )} />
+
+      {f.archived && (
         <div className="note arch-note">
-          Показаны задачи в архиве: {tasks.data?.total ?? 0}. Откройте карточку, чтобы вернуть задачу на доску. Чтобы выйти из архива, нажмите «Архив» ещё раз.
+          Показаны задачи в архиве: {fmt(meta?.views.all ?? 0)}. Откройте задачу, чтобы вернуть её. Чтобы выйти из архива, нажмите «Архив» ещё раз.
         </div>
       )}
-      {overdue && (
-        <div className="note arch-note" data-testid="overdue-filter">
-          Показаны только просроченные задачи: {tasks.data?.total ?? 0}.{' '}
-          <button type="button" className="btn ghost sm" onClick={() => setParam({ overdue: null })}>Показать все</button>
-        </div>
-      )}
-      {!archived && (
-        <form className="quick" onSubmit={submitQuick} aria-label="Быстрая задача">
-          <input className="inp" required maxLength={300} placeholder="Новая задача, например: Проверить права в АБС после увольнения" value={quick.title}
-            onChange={(e) => setQuick({ ...quick, title: e.target.value })} aria-label="Новая задача" />
-          <Select className="inp" value={quickCategory} onChange={(e) => setQuick({ ...quick, categoryId: e.target.value })} aria-label="Категория">
-            {quickCategories.map((c) => <option key={c.id} value={c.id}>{c.value}</option>)}
-          </Select>
-          <Select className="inp" value={quick.assigneeId} onChange={(e) => setQuick({ ...quick, assigneeId: e.target.value })} aria-label="Ответственный"
-            title={canAssign ? undefined : 'Поставить задачу другому может пользователь с правом «Задачи: постановка другим»'}>
-            <option value="">— не назначен</option>
-            {canAssign
-              ? people.data?.items.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)
-              : <option value={me.id}>{me.fullName} (я)</option>}
-          </Select>
-          <input className="inp" type="date" value={quick.dueDate} onChange={(e) => setQuick({ ...quick, dueDate: e.target.value })} aria-label="Срок" />
-          <button className="btn primary" type="submit" disabled={create.isPending || !quickCategory}>Назначить</button>
-        </form>
-      )}
-      {!archived && <ChainSuggest title={quick.title} choice={quickChain} onPick={setQuickChain} />}
-      {tasks.isError && <div className="form-error">{tasks.error.message}</div>}
-      <div className={`tasks-grid${showWorkload ? '' : ' wide'}`}>
-        <div ref={boardRef} className={`board${drag?.moving ? ' is-dragging' : ''}`}>
-          {cols.map((c) => {
-            const col = columnsData.get(c.id);
-            const items = sortColumn(columnItems(c.id));
-            const cursor = columnCursor(c.id);
-            const chainHere = new Map((col?.chainCounts ?? []).map((x) => [x.chainId, x.count]));
-            return (
-              <div key={c.id} className={`col${drag?.moving && drag.over === c.id && drag.task.status.id !== c.id ? ' over' : ''}`} data-status={c.id} aria-label={`Колонка «${c.value}»`}>
-                <div className="col-h"><span>{c.value}</span><span className="mono" data-testid="col-total">{fmt(col?.total ?? 0)}</span></div>
-                {systemGroup && (col?.systemChains ?? []).map((cell) => {
-                  const key = `${cell.chain.id}:${c.id}`;
-                  const isOpen = expanded.has(key);
-                  const toggle = () => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-                  return (
-                    <SystemChainCard key={key} cell={cell} statusId={c.id} archived={archived} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: cell.chain.id })}
-                      renderTask={(t) => (
-                        <Card key={t.id} t={t} today={today} archived={archived} drag={drag} canDrag={canOverride} onPointerDown={onPointerDown} onOpen={openTask}
-                          onStep={onStep} picking={picking} picked={picked.has(t.id)} onPick={togglePick} selected={openId === t.id} />
-                      )}
-                      onTakeAll={onTakeAll} taking={takeAll.isPending} />
-                  );
-                })}
-                {columnEntries(items, group, systemGroup).map((e) => {
-                  // Метка цепочки — у отдельной карточки; внутри раскрытой цепочки она не нужна.
-                  const card = (t: Task, standalone = true) => (
-                    <Card key={t.id} t={t} today={today} archived={archived} drag={drag} canDrag={canOverride} onPointerDown={onPointerDown} onOpen={openTask}
-                      onStep={onStep} picking={picking} picked={picked.has(t.id)} onPick={togglePick} selected={openId === t.id}
-                      onOpenChain={picking || !standalone ? undefined : (id: string) => setParam({ chain: id })} />
-                  );
-                  if (e.kind === 'task') return card(e.t);
-                  const key = `${e.chain.id}:${c.id}`;
-                  const isOpen = expanded.has(key) || e.tasks.some((t) => t.id === openId);
-                  const info = chainInfo.get(e.chain.id);
-                  return (
-                    <div key={key} className={`chain-group${isOpen ? ' open' : ''}`} data-chain={e.chain.title}>
-                      <div className="chain-card">
-                        <button type="button" className="cc-toggle" aria-expanded={isOpen}
-                          aria-label={`Цепочка «${e.chain.title}»: ${isOpen ? 'свернуть' : 'показать задачи'} (${chainHere.get(e.chain.id) ?? e.tasks.length} в колонке)`}
-                          onClick={() => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; })}>
-                          <span className="cc-t">{e.chain.title}</span>
-                        </button>
-                        <div className="cc-row">
-                          <span className="cc-m">{info ? `${chainCounts(info.counts)} · ` : ''}здесь {chainHere.get(e.chain.id) ?? e.tasks.length}</span>
-                          <button type="button" className="btn ghost sm" onClick={() => setParam({ chain: e.chain.id })}>Цепочка</button>
-                        </div>
-                      </div>
-                      {isOpen && e.tasks.map((t) => card(t, false))}
-                    </div>
-                  );
-                })}
-                {cursor && (
-                  <button type="button" className="btn ghost sm col-more" disabled={loadingMore === c.id} onClick={() => void loadMore(c.id, cursor)}>
-                    {loadingMore === c.id ? 'Загрузка…' : `Показать ещё · показано ${fmt(items.length)} из ${fmt(Math.max(items.length, (col?.total ?? 0) - (col?.systemChains ?? []).reduce((s0, x) => s0 + x.count, 0)))}`}
-                  </button>
-                )}
-                {tasks.isSuccess && (col?.total ?? 0) === 0 && (
-                  <div className="col-empty">{archived ? 'В архиве таких задач нет' : canOverride ? 'Перетащите сюда карточку' : 'Задач в этой колонке нет'}</div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {showWorkload && <div className="grid-gap">
-          <section className="panel">
-            <div className="panel-h">
-              <h3>Загрузка сотрудников</h3>
-              <button type="button" className="btn ghost sm" aria-expanded onClick={toggleWorkload} title="Скрыть панель: колонкам доски станет шире">Скрыть</button>
+      {f.view === 'overdue' && <div className="sr-only" data-testid="overdue-filter">Показаны только просроченные задачи</div>}
+
+      {mode === 'list' ? (
+        <TaskList filter={{ ...filter, status: f.status || undefined }} sort={f.sort} dir={f.dir} onSort={(sort, dir) => setFilters({ ...f, sort, dir })}
+          openId={openId} onOpen={openTask} onOpenChain={(id) => setParam({ chain: id })} onFilterChain={(id) => setFilters({ ...f, chainId: id })}
+          today={today} meId={me.id} canAssign={canAssign} canOverride={canOverride} canDelete={canDelete}
+          onDelete={(ids) => setBulk({ action: 'delete', ids })}
+          people={(people.data?.items ?? []).map((x) => ({ id: x.id, fullName: x.fullName }))} statuses={cols} onMeta={setListMeta} onRows={setListIds}
+          layout={layout} onLayout={setLayout} canExport={me.permissions.includes('tasks.report')} />
+      ) : (
+        <>
+          {tasks.isError && <div className="form-error">{tasks.error.message}</div>}
+          {phone && (
+            <div className="seg board-seg" role="group" aria-label="Колонка доски">
+              {cols.map((c) => (
+                <button key={c.id} type="button" aria-pressed={c.id === activeCol} onClick={() => setPhoneCol(c.id)}>
+                  {c.value} <span className="count">{fmt(columnsData.get(c.id)?.total ?? 0)}</span>
+                </button>
+              ))}
             </div>
-            <div className="panel-b hint wl-sub">открытые задачи</div>
-            <div className="panel-b">
-              <div className="bars">
-                {workloadRows.map((w) => {
-                  const max = Math.max(1, ...workloadRows.map((x) => x.count));
-                  return (
-                    <div key={w.userId ?? 'none'} className="bar">
-                      <span className="t" title={w.fullName}>{w.fullName}</span>
-                      <span className="track"><span className="fill" style={{ width: `${(w.count / max) * 100}%` }} /></span>
-                      <span className="n mono">{fmt(w.count)}</span>
+          )}
+          <section className="lane" aria-label="Задачи">
+            {showAutoLane && <h2 className="lane-h">Задачи</h2>}
+            <div ref={boardRef} className={`board${drag?.moving ? ' is-dragging' : ''}${phone ? ' phone' : ''}`}>
+              {cols.map((c) => {
+                const col = columnsData.get(c.id);
+                const items = sortColumn(columnItems(c.id));
+                const cursor = columnCursor(c.id);
+                const chainHere = new Map((col?.chainCounts ?? []).map((x) => [x.chainId, x.count]));
+                const total = col?.total ?? 0;
+                const isDone = c.id === doneCol?.id;
+                // Пустая колонка — узкая полоса с названием и нулём (в обеих дорожках одинаково, колонки дорожек совпадают);
+                // узкая полоса принимает карточку при перетаскивании (подсвечивается), раскладка под указателем не прыгает.
+                const collapsed = tasks.isSuccess && total === 0 && !phone;
+                if (phone && c.id !== activeCol) return null;
+                const over = drag?.moving && drag.over === c.id && drag.task.status.id !== c.id;
+                return (
+                  <div key={c.id} className={`col${over ? ' over' : ''}${collapsed ? ' collapsed' : ''}`} data-status={c.id} aria-label={`Колонка «${c.value}»`}>
+                    <div className="col-h">
+                      <span>{c.value}</span>
+                      <span className="mono" data-testid="col-total">{fmt(total)}</span>
+                      {isDone && doneDays > 0 && !f.archived && <span className="hint col-period">· {doneDays} дн</span>}
                     </div>
-                  );
-                })}
-                {tasks.isSuccess && workloadRows.length === 0 && <div className="hint">Открытых задач нет</div>}
-              </div>
+                    {over && c.systemKey === 'review' && <div className="col-hint">Отпустите: задача уйдёт на проверку руководителю исполнителя</div>}
+                    {!showAutoLane && systemGroup && (col?.systemChains ?? []).map((cell) => {
+                      const key = `${cell.chain.id}:${c.id}`;
+                      const isOpen = expanded.has(key);
+                      const toggle = () => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+                      return (
+                        <SystemChainCard key={key} cell={cell} statusId={c.id} archived={f.archived} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: cell.chain.id })}
+                          renderTask={(t) => (
+                            <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride && !phone} onPointerDown={onPointerDown} onOpen={openTask}
+                              onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id} />
+                          )}
+                          onTakeAll={onTakeAll} taking={takeAll.isPending} />
+                      );
+                    })}
+                    {columnEntries(items, group, systemGroup).map((e) => {
+                      const card = (t: Task, standalone = true) => (
+                        <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride && !phone} onPointerDown={onPointerDown} onOpen={openTask}
+                          onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id} statusMenu={statusMenu}
+                          onOpenChain={!standalone ? undefined : (id: string) => setParam({ chain: id })} />
+                      );
+                      if (e.kind === 'task') return card(e.t);
+                      const key = `${e.chain.id}:${c.id}`;
+                      const isOpen = expanded.has(key) || e.tasks.some((t) => t.id === openId);
+                      const info = chainInfo.get(e.chain.id);
+                      return (
+                        <div key={key} className={`chain-group${isOpen ? ' open' : ''}`} data-chain={e.chain.title}>
+                          <div className="chain-card">
+                            <button type="button" className="cc-toggle" aria-expanded={isOpen}
+                              aria-label={`Цепочка «${e.chain.title}»: ${isOpen ? 'свернуть' : 'показать задачи'} (${chainHere.get(e.chain.id) ?? e.tasks.length} в колонке)`}
+                              onClick={() => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; })}>
+                              <span className="cc-t">{e.chain.title}</span>
+                            </button>
+                            <div className="cc-row">
+                              <span className="cc-m">{info ? `${chainCounts(info.counts)} · ` : ''}здесь {chainHere.get(e.chain.id) ?? e.tasks.length}</span>
+                              <button type="button" className="btn ghost sm" onClick={() => setParam({ chain: e.chain.id })}>Цепочка</button>
+                            </div>
+                          </div>
+                          {isOpen && e.tasks.map((t) => card(t, false))}
+                        </div>
+                      );
+                    })}
+                    {cursor && (
+                      <button type="button" className="btn ghost sm col-more" disabled={loadingMore === c.id} onClick={() => void loadMore(c.id, cursor)}>
+                        {loadingMore === c.id ? 'Загрузка…' : `Показать ещё · показано ${fmt(items.length)} из ${fmt(Math.max(items.length, total - (col?.systemChains ?? []).reduce((s0, x) => s0 + x.count, 0)))}`}
+                      </button>
+                    )}
+                    {tasks.isSuccess && total === 0 && (
+                      <div className="col-empty">{f.archived ? 'В архиве таких задач нет' : canOverride ? 'Перетащите сюда карточку' : 'Задач в этой колонке нет'}</div>
+                    )}
+                    {isDone && doneDays > 0 && !f.archived && (
+                      <button type="button" className="btn sm link col-all" onClick={() => {
+                        saveMode('list');
+                        setParams((pp) => { const n = writeFilters(pp, { ...f, status: c.id, sort: 'created', dir: 'desc' }); n.set('mode', 'list'); return n; });
+                      }}>Все выполненные →</button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
-        </div>}
-      </div>
+          {showAutoLane && (
+            <section className={`lane lane-auto${autoOpen ? '' : ' closed'}`} aria-label="Автозадачи реестров" data-testid="auto-lane">
+              <button type="button" className="lane-h lane-toggle" aria-expanded={autoOpen} onClick={toggleAuto}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={autoOpen ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} /></svg>
+                Автозадачи реестров
+                <span className="hint">{fmt(autoSummary.chains)} {autoSummary.chains === 1 ? 'цепочка' : 'цепочек'} · {fmt(autoSummary.records)} задач{autoSummary.overdue ? ` · ${fmt(autoSummary.overdue)} просрочено` : ''}</span>
+              </button>
+              {autoOpen && (
+                <div className={`board board-auto${phone ? ' phone' : ''}`}>
+                  {cols.map((c) => {
+                    const cells = columnsData.get(c.id)?.systemChains ?? [];
+                    const empty = (columnsData.get(c.id)?.total ?? 0) === 0;
+                    if (phone && c.id !== activeCol) return null;
+                    return (
+                      <div key={c.id} className={`acol${empty ? ' collapsed' : ''}`} data-status={c.id} aria-label={`Автозадачи: «${c.value}»`}>
+                        {cells.map((cell) => {
+                          const key = `${cell.chain.id}:${c.id}`;
+                          const isOpen = expanded.has(key);
+                          const toggle = () => setExpanded((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+                          return (
+                            <SystemChainCard key={key} cell={cell} statusId={c.id} archived={f.archived} open={isOpen} onToggle={toggle} onOpenChain={() => setParam({ chain: cell.chain.id })}
+                              renderTask={(t) => (
+                                <Card key={t.id} t={t} today={today} archived={f.archived} drag={drag} canDrag={canOverride && !phone} onPointerDown={onPointerDown} onOpen={openTask}
+                                  onStep={onStep} picking={false} picked={false} onPick={() => undefined} selected={openId === t.id} />
+                              )}
+                              onTakeAll={onTakeAll} taking={takeAll.isPending} />
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
       {drag?.moving && (
         <Overlay>
           <div className="drag-ghost" style={{ left: drag.rect.left, top: drag.rect.top, width: drag.rect.width, transform: `translate(${drag.dx}px, ${drag.dy}px) rotate(1.5deg)` }}>
@@ -571,9 +666,58 @@ export function TasksPage() {
       {openChain && !openId && (
         <ChainPanel key={openChain} id={openChain} onClose={() => setParam({ chain: null })} onOpenTask={(id) => setParam({ chain: null, task: id })} />
       )}
-      {openId && <TaskDrawer key={openId} id={openId} canDelete={me.permissions.includes('tasks.delete')} onClose={() => setParam({ task: null })} onOpenTask={openTask} />}
-      {bulk && <TaskBulkDialog action={bulk.action} ids={bulk.ids} onClose={() => setBulk(null)} onDone={() => { setBulk(null); stopPicking(); }} />}
+      {openId && <TaskDrawer key={openId} id={openId} canDelete={canDelete} onClose={() => setParam({ task: null })} onOpenTask={openTask} modeless={mode === 'list'}
+        onPrev={navIndex > 0 ? () => openTask(navIds[navIndex - 1] as string) : undefined}
+        onNext={navIndex >= 0 && navIndex < navIds.length - 1 ? () => openTask(navIds[navIndex + 1] as string) : undefined}
+        returnFocus={() => document.querySelector<HTMLElement>(`[data-task="${CSS.escape(openId)}"]`)} />}
+      {bulk && <TaskBulkDialog action={bulk.action} ids={bulk.ids} onClose={() => setBulk(null)} onDone={() => setBulk(null)} />}
       {mailOpen && <MailDrawer meId={me.id} canAssign={canAssign} onClose={() => setMailOpen(false)} onCreated={(id) => { setMailOpen(false); openTask(id); }} />}
+      {newOpen && (
+        <Overlay>
+          <div className="backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !create.isPending) setNewOpen(false); }}>
+            <div className="modal panel new-task" role="dialog" aria-modal="true" aria-labelledby="nt-title"
+              onKeyDown={(e) => { if (e.key === 'Escape') setNewOpen(false); }}>
+              <h2 id="nt-title">Новая задача</h2>
+              <form className="quick" onSubmit={submitQuick} aria-label="Быстрая задача">
+                <input ref={quickTitle} className="inp" required maxLength={300} placeholder="Например: Проверить права в АБС после увольнения" value={quick.title}
+                  onChange={(e) => setQuick({ ...quick, title: e.target.value })} aria-label="Новая задача" />
+                <Select className="inp" value={quickCategory} onChange={(e) => setQuick({ ...quick, categoryId: e.target.value })} aria-label="Категория">
+                  {quickCategories.map((c) => <option key={c.id} value={c.id}>{c.value}</option>)}
+                </Select>
+                <Select className="inp" value={quick.assigneeId} onChange={(e) => setQuick({ ...quick, assigneeId: e.target.value })} aria-label="Ответственный"
+                  title={canAssign ? undefined : 'Поставить задачу другому может пользователь с правом «Задачи: постановка другим»'}>
+                  <option value="">— не назначен</option>
+                  {canAssign
+                    ? people.data?.items.map((x) => <option key={x.id} value={x.id}>{x.fullName}</option>)
+                    : <option value={me.id}>{me.fullName} (я)</option>}
+                </Select>
+                <input className="inp" type="date" value={quick.dueDate} onChange={(e) => setQuick({ ...quick, dueDate: e.target.value })} aria-label="Срок" />
+                <ChainSuggest title={quick.title} choice={quickChain} onPick={setQuickChain} />
+                <div className="row end">
+                  <button className="btn" type="button" onClick={() => setNewOpen(false)} disabled={create.isPending}>Отмена</button>
+                  <button className="btn primary" type="submit" disabled={create.isPending || !quickCategory}>Назначить</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </Overlay>
+      )}
+      {naming !== null && (
+        <Overlay>
+          <div className="backdrop" role="presentation">
+            <form className="modal panel" role="dialog" aria-modal="true" aria-labelledby="sv-title" onSubmit={commitView}
+              onKeyDown={(e) => { if (e.key === 'Escape') setNaming(null); }}>
+              <h2 id="sv-title">Сохранить как вид</h2>
+              <p className="hint">Фильтры, сортировка и {mode === 'board' ? 'доска' : 'список'} — под этим названием в «Видах». Видно только вам.</p>
+              <input className="inp" autoFocus required maxLength={60} aria-label="Название вида" placeholder="Например: Мои просроченные" value={naming} onChange={(e) => setNaming(e.target.value)} />
+              <div className="row end mt12">
+                <button className="btn" type="button" onClick={() => setNaming(null)}>Отмена</button>
+                <button className="btn primary" type="submit" disabled={!naming.trim()}>Сохранить</button>
+              </div>
+            </form>
+          </div>
+        </Overlay>
+      )}
       {pendingMove && (
         <Overlay>
           <div className="backdrop" role="presentation">

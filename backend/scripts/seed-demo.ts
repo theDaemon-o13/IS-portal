@@ -2,7 +2,18 @@
 // 1.12.0: два вымышленных шаблона учебных писем с выделенными блоками обоих видов («Просьба» и «Предупреждение»).
 // Данных банка нет: тексты вымышленные, адрес — example.org.
 //   npm run seed:demo   (в dev-контейнере backend: docker exec ibportal-dev-backend-1 npm run seed:demo)
+//   npm run seed:demo -- --tasks 20000   — ещё и синтетика задач (1.16.0, seed-demo-tasks.ts)
 import { createPrisma } from '../src/lib/db.js';
+import { seedSyntheticTasks } from './seed-demo-tasks.js';
+
+/** `--tasks N` (1.16.0): синтетика задач для замеров; без флага — нет. N — от 100 до 100 000. */
+export function tasksArg(argv: readonly string[]): number | null {
+  const i = argv.indexOf('--tasks');
+  if (i < 0) return null;
+  const n = Number(argv[i + 1]);
+  if (!Number.isInteger(n) || n < 100 || n > 100_000) throw new Error('--tasks: целое число от 100 до 100 000');
+  return n;
+}
 
 export const DEMO_TEMPLATES = [
   {
@@ -51,6 +62,7 @@ async function main() {
     console.error(refuse);
     process.exit(1);
   }
+  const tasks = tasksArg(process.argv.slice(2));
   const prisma = createPrisma();
   try {
     const author = await prisma.user.findFirst({ where: { isActive: true, roles: { some: { role: { code: 'super_admin' } } } }, orderBy: { createdAt: 'asc' }, select: { id: true } });
@@ -62,6 +74,7 @@ async function main() {
       done.push(`«${t.title}»`);
     }
     console.log(done.length ? `Демо-шаблоны писем: ${done.join(', ')}` : 'Демо-шаблоны писем уже есть');
+    if (tasks) await seedSyntheticTasks(prisma, tasks);
   } finally {
     await prisma.$disconnect();
   }

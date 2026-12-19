@@ -1,137 +1,106 @@
-/* Токены оформления «Океан» (1.13.0, ADR-0047; эталон — docs/design/ocean/ocean.css). Две темы: «Океан» (по умолчанию)
-   и «Чёрный океан» — авто по системе (prefers-color-scheme) или явно data-theme="ocean" | "black" на <html>.
-   Значения эталона подобраны под WCAG AA над худшим местом градиента (план 1.13.0, раздел 5): тёмное стекло меню,
-   более плотные сцена и карточки, приглушённый #3B4E5F. Компоненты берут цвета только отсюда.
-   Прежние имена токенов (--fg, --glass, --line …) сохранены — экраны 1.0–1.12 получают новый вид без правки. */
+/* Токены «Дизайн v2» (1.16.0; эталон — docs/design/v2/ui.css, план 1.16.0, раздел 10). Две темы: «Белая» и «Чёрная» —
+   авто по системе (prefers-color-scheme) или явно data-theme="light" | "dark" на <html>. Один синий акцент, рамки
+   вместо теней, без стекла, размытия и градиентов. Компоненты берут цвета только отсюда.
+   Поправки к эталону ради WCAG AA (решение владельца 18.12.2026): --accent-hover в чёрной #085ac0 (белый 6,49),
+   --on-danger (в чёрной — тёмный текст на #ff8a66), --border-field — граница полей не ниже 3:1 (WCAG 1.4.11).
+   Числа пар — theme/contrast.test.ts. */
+
+/* ---------- Белая тема ---------- */
 :root{
-  --f-display:"Inter",-apple-system,"Segoe UI",system-ui,sans-serif;
-  --f-body:"Inter",-apple-system,"Segoe UI",system-ui,sans-serif;
-  --f-mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
-  /* Размытие — только у меню, верхней панели, модальных окон и выезжающих панелей (план 1.13.0, раздел 4). */
-  --blur:blur(28px) saturate(165%);
-  /* Скругление по уровню: сцена → карточка и выезжающая панель → вложенный блок → поле. */
-  --r-stage:32px; --r-xl:28px; --r-lg:24px; --r-md:16px; --r-sm:12px; --r-xs:8px;
-  --ease-out:cubic-bezier(.2,.8,.2,1); --dur-1:.16s; --dur-2:.26s;
-  --sticky-top:16px;
-  --detail-w:clamp(380px,34vw,540px);
-  /* Фон страницы: глубокий сине-бирюзовый с мягкими световыми пятнами (эталон ocean.css, .t-ocean). */
-  --page-bg:
-    radial-gradient(55% 45% at 12% 6%,#22A7BC 0%,rgba(34,167,188,0) 62%),
-    radial-gradient(45% 55% at 88% 24%,#1F64C8 0%,rgba(31,100,200,0) 64%),
-    radial-gradient(65% 55% at 45% 104%,#0F8296 0%,rgba(15,130,150,0) 70%),
-    linear-gradient(160deg,#08304C 0%,#0B4A6E 48%,#0A375F 100%);
-  --page-bg-color:#0A3A5E;
-  /* Меню и верхняя панель — тёмное стекло: белый текст не ниже AA над светлыми пятнами (план, раздел 5). */
-  --side-bg:rgba(3,22,42,.46); --side-border:rgba(255,255,255,.18); --side-text:#FFFFFF; --side-muted:rgba(255,255,255,.84);
-  --side-hover:rgba(255,255,255,.10); --field-bg:rgba(255,255,255,.10); --field-border:rgba(255,255,255,.18);
-  /* Сцена и карточки. */
-  --stage-bg:rgba(233,244,250,.82); --stage-border:rgba(255,255,255,.55);
-  --card-bg:rgba(250,253,255,.88); --card-border:rgba(255,255,255,.75); --card-hl:rgba(255,255,255,.65);
-  --card-shadow:0 10px 30px rgba(3,24,40,.14); --card-shadow-hover:0 22px 44px rgba(3,24,40,.22);
-  --primary-bg:#0B1118; --primary-fg:#FFFFFF;
-  /* Сплошные «опасно» и «готово» с текстом: счётчики, опасная кнопка, тост ошибки, пройденный шаг (AA в обеих темах). */
-  --danger-bg:#B42318; --danger-fg:#FFFFFF; --ok-bg:#16692E; --ok-fg:#FFFFFF;
-  --inp-bg:rgba(255,255,255,.62); --inp-border:rgba(11,28,44,.12); --chip-strong:rgba(255,255,255,.72);
-  --accent:#007AFF; --accent-2:#3395FF; --accent-glow:rgba(0,122,255,.45); --accent-soft:rgba(0,122,255,.12);
-  --accent-fg:#FFFFFF; --accent-ink:#0058C2; --accent-btn:#0071E3;
-  --red:#FF3B30; --red-text:#B42318; --red-bg:rgba(255,59,48,.12);
-  --amber:#FF9500; --amber-text:#8A4B00; --amber-bg:rgba(255,149,0,.14);
-  --green:#34C759; --green-text:#16692E; --green-bg:rgba(52,199,89,.15);
-  --blue:#007AFF; --blue-text:#0058C2; --blue-bg:rgba(0,122,255,.10);
-  /* Прежние имена (компоненты 1.0–1.12) — значения «Океана». */
-  --bg:#E9F4FA;
-  --glass:var(--card-bg); --glass-strong:rgba(247,251,254,.96);
-  --sheen:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 42%);
-  --glass-line:var(--card-border); --hl:var(--card-hl);
-  --line:rgba(11,28,44,.10); --line-2:rgba(11,28,44,.18);
-  --shadow:var(--card-shadow); --shadow-lg:0 24px 70px rgba(3,24,40,.30),0 2px 8px rgba(3,24,40,.10);
-  --shadow-1:0 1px 1px rgba(3,24,40,.05),0 2px 8px rgba(3,24,40,.08);
-  --fill:rgba(11,28,44,.065); --fill-2:rgba(11,28,44,.04); --hover:rgba(11,28,44,.05);
-  --solid:#F2F8FB; --solid-2:#E9F2F7; --solid-hover:#E1EDF4; --seg-on:#0B1118; --seg-on-fg:#FFFFFF;
-  --fg:#0B1C2C; --muted:#3B4E5F; --faint:#8396A6; --faint-text:#3B4E5F;
-  --crit:#B42318; --high:#A63A00; --med:#7A5300; --low:#16692E; --info:#4B3FC0;
-  --crit-soft:var(--red-bg); --high-soft:var(--amber-bg); --med-soft:rgba(255,204,0,.20); --low-soft:var(--green-bg);
-  --col-bg:rgba(11,28,44,.045); --col-head:transparent; --sel-ring:rgba(0,122,255,.55);
-  --paper:#FFFFFF; --paper-fg:#0B1C2C; --scrim:rgba(3,15,28,.45); --toast-bg:rgba(11,17,24,.92); --toast-fg:#FFFFFF;
-  --amb-a:transparent; --amb-b:transparent; --amb-c:transparent;
+  --bg:#f5f5f5; --surface:#ffffff; --surface-2:#fafafa; --sunken:#f0f0f0;
+  --border:#e5e5e5; --border-strong:#d4d4d4; --border-field:#8f8f8f;
+  --text:#0a0a0a; --text-2:#404040; --muted:#5c5c5c; --faint:#737373;
+  --accent:#0a66d1; --accent-hover:#0856b3; --accent-text:#0a5cc2; --accent-soft:#e8f1fc; --on-accent:#ffffff;
+  --danger:#c4320a; --danger-soft:#fdeee8; --on-danger:#ffffff;
+  --ok:#15803d; --ok-soft:#e9f7ee; --on-ok:#ffffff;
+  /* Шкала критичности уязвимостей — не сигнал «просрочено»: тёплый тон только у «Высокой» и «Средней». */
+  --warn:#8a4b00; --warn-soft:#fdf1e0;
+  --inverse:#0a0a0a; --on-inverse:#fafafa;
+  --overlay:rgba(10,10,10,.45);
+  --shadow-pop:0 12px 32px rgba(0,0,0,.12),0 2px 6px rgba(0,0,0,.06);
+  --ring-color:rgba(10,102,209,.32);
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="ocean"]){
-  /* «Чёрный океан»: тот же свет на чистом чёрном (эталон ocean.css, .t-black). */
-  --page-bg:
-    radial-gradient(50% 42% at 10% 4%,rgba(22,150,178,.42) 0%,rgba(22,150,178,0) 62%),
-    radial-gradient(42% 52% at 90% 22%,rgba(12,92,214,.36) 0%,rgba(12,92,214,0) 64%),
-    radial-gradient(60% 50% at 45% 106%,rgba(14,118,138,.32) 0%,rgba(14,118,138,0) 70%),
-    linear-gradient(#000,#000);
-  --page-bg-color:#000000;
-  --side-bg:rgba(255,255,255,.05); --side-border:rgba(255,255,255,.10); --side-text:#F2F6F8; --side-muted:rgba(255,255,255,.62);
-  --side-hover:rgba(255,255,255,.07); --field-bg:rgba(255,255,255,.06); --field-border:rgba(255,255,255,.10);
-  --stage-bg:rgba(255,255,255,.035); --stage-border:rgba(255,255,255,.09);
-  --card-bg:rgba(20,28,36,.62); --card-border:rgba(255,255,255,.09); --card-hl:rgba(255,255,255,.06);
-  --card-shadow:0 10px 30px rgba(0,0,0,.45); --card-shadow-hover:0 22px 44px rgba(0,0,0,.6);
-  --primary-bg:#F2F6F8; --primary-fg:#000000;
-  --danger-bg:#FF7A70; --danger-fg:#1A0505; --ok-bg:#5BE07F; --ok-fg:#04210E;
-  --inp-bg:rgba(255,255,255,.05); --inp-border:rgba(255,255,255,.10); --chip-strong:rgba(255,255,255,.08);
-  --accent:#0A84FF; --accent-2:#409CFF; --accent-glow:rgba(10,132,255,.50); --accent-soft:rgba(10,132,255,.22);
-  --accent-fg:#FFFFFF; --accent-ink:#6CB4FF; --accent-btn:#0071E3;
-  --red:#FF453A; --red-text:#FF7A70; --red-bg:rgba(255,69,58,.16);
-  --amber:#FF9F0A; --amber-text:#FFB547; --amber-bg:rgba(255,159,10,.16);
-  --green:#30D158; --green-text:#5BE07F; --green-bg:rgba(48,209,88,.15);
-  --blue:#0A84FF; --blue-text:#6CB4FF; --blue-bg:rgba(10,132,255,.16);
-  --bg:#000000;
-  --glass:var(--card-bg); --glass-strong:rgba(14,20,27,.94);
-  --sheen:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 40%);
-  --glass-line:var(--card-border); --hl:var(--card-hl);
-  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14);
-  --shadow:var(--card-shadow); --shadow-lg:0 24px 70px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.06);
-  --shadow-1:0 1px 0 rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);
-  --fill:rgba(255,255,255,.07); --fill-2:rgba(255,255,255,.045); --hover:rgba(255,255,255,.06);
-  --solid:#0E151C; --solid-2:#121A22; --solid-hover:#17212B; --seg-on:#F2F6F8; --seg-on-fg:#000000;
-  --fg:#F2F6F8; --muted:#9AACB9; --faint:#5E6E7B; --faint-text:#9AACB9;
-  --crit:#FF7A70; --high:#FFB547; --med:#FFD60A; --low:#5BE07F; --info:#A29BFF;
-  --crit-soft:var(--red-bg); --high-soft:var(--amber-bg); --med-soft:rgba(255,214,10,.16); --low-soft:var(--green-bg);
-  --col-bg:rgba(255,255,255,.03); --col-head:transparent; --sel-ring:rgba(10,132,255,.7);
-  --paper:#141C24; --paper-fg:#F2F6F8; --scrim:rgba(0,0,0,.62); --toast-bg:rgba(36,44,52,.95); --toast-fg:#F2F6F8;
-  --amb-a:transparent; --amb-b:transparent; --amb-c:transparent;
+
+/* ---------- Чёрная тема ---------- */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#000000; --surface:#0a0a0a; --surface-2:#111111; --sunken:#171717;
+  --border:#262626; --border-strong:#363636; --border-field:#6b6b6b;
+  --text:#fafafa; --text-2:#d4d4d4; --muted:#a3a3a3; --faint:#8a8a8a;
+  --accent:#0a6fe0; --accent-hover:#085ac0; --accent-text:#5aaaff; --accent-soft:#111e2c; --on-accent:#ffffff;
+  --danger:#ff8a66; --danger-soft:#2a1914; --on-danger:#0a0a0a;
+  --ok:#4ade80; --ok-soft:#122318; --on-ok:#0a0a0a;
+  --warn:#f5b544; --warn-soft:#261e11;
+  --inverse:#fafafa; --on-inverse:#0a0a0a;
+  --overlay:rgba(0,0,0,.6);
+  --shadow-pop:0 16px 40px rgba(0,0,0,.6),0 0 0 1px #262626;
+  --ring-color:rgba(90,170,255,.4);
   color-scheme:dark;
 }}
-/* .wall-dark — экран мониторинга и предпросмотр его слайда: всегда «Чёрный океан». */
-:root[data-theme="black"],.wall-dark{
-  /* «Чёрный океан»: тот же свет на чистом чёрном (эталон ocean.css, .t-black). */
-  --page-bg:
-    radial-gradient(50% 42% at 10% 4%,rgba(22,150,178,.42) 0%,rgba(22,150,178,0) 62%),
-    radial-gradient(42% 52% at 90% 22%,rgba(12,92,214,.36) 0%,rgba(12,92,214,0) 64%),
-    radial-gradient(60% 50% at 45% 106%,rgba(14,118,138,.32) 0%,rgba(14,118,138,0) 70%),
-    linear-gradient(#000,#000);
-  --page-bg-color:#000000;
-  --side-bg:rgba(255,255,255,.05); --side-border:rgba(255,255,255,.10); --side-text:#F2F6F8; --side-muted:rgba(255,255,255,.62);
-  --side-hover:rgba(255,255,255,.07); --field-bg:rgba(255,255,255,.06); --field-border:rgba(255,255,255,.10);
-  --stage-bg:rgba(255,255,255,.035); --stage-border:rgba(255,255,255,.09);
-  --card-bg:rgba(20,28,36,.62); --card-border:rgba(255,255,255,.09); --card-hl:rgba(255,255,255,.06);
-  --card-shadow:0 10px 30px rgba(0,0,0,.45); --card-shadow-hover:0 22px 44px rgba(0,0,0,.6);
-  --primary-bg:#F2F6F8; --primary-fg:#000000;
-  --danger-bg:#FF7A70; --danger-fg:#1A0505; --ok-bg:#5BE07F; --ok-fg:#04210E;
-  --inp-bg:rgba(255,255,255,.05); --inp-border:rgba(255,255,255,.10); --chip-strong:rgba(255,255,255,.08);
-  --accent:#0A84FF; --accent-2:#409CFF; --accent-glow:rgba(10,132,255,.50); --accent-soft:rgba(10,132,255,.22);
-  --accent-fg:#FFFFFF; --accent-ink:#6CB4FF; --accent-btn:#0071E3;
-  --red:#FF453A; --red-text:#FF7A70; --red-bg:rgba(255,69,58,.16);
-  --amber:#FF9F0A; --amber-text:#FFB547; --amber-bg:rgba(255,159,10,.16);
-  --green:#30D158; --green-text:#5BE07F; --green-bg:rgba(48,209,88,.15);
-  --blue:#0A84FF; --blue-text:#6CB4FF; --blue-bg:rgba(10,132,255,.16);
-  --bg:#000000;
-  --glass:var(--card-bg); --glass-strong:rgba(14,20,27,.94);
-  --sheen:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 40%);
-  --glass-line:var(--card-border); --hl:var(--card-hl);
-  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14);
-  --shadow:var(--card-shadow); --shadow-lg:0 24px 70px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.06);
-  --shadow-1:0 1px 0 rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);
-  --fill:rgba(255,255,255,.07); --fill-2:rgba(255,255,255,.045); --hover:rgba(255,255,255,.06);
-  --solid:#0E151C; --solid-2:#121A22; --solid-hover:#17212B; --seg-on:#F2F6F8; --seg-on-fg:#000000;
-  --fg:#F2F6F8; --muted:#9AACB9; --faint:#5E6E7B; --faint-text:#9AACB9;
-  --crit:#FF7A70; --high:#FFB547; --med:#FFD60A; --low:#5BE07F; --info:#A29BFF;
-  --crit-soft:var(--red-bg); --high-soft:var(--amber-bg); --med-soft:rgba(255,214,10,.16); --low-soft:var(--green-bg);
-  --col-bg:rgba(255,255,255,.03); --col-head:transparent; --sel-ring:rgba(10,132,255,.7);
-  --paper:#141C24; --paper-fg:#F2F6F8; --scrim:rgba(0,0,0,.62); --toast-bg:rgba(36,44,52,.95); --toast-fg:#F2F6F8;
-  --amb-a:transparent; --amb-b:transparent; --amb-c:transparent;
+/* .wall-dark — экран мониторинга и предпросмотр его слайда: всегда чёрная тема. */
+:root[data-theme="dark"],.wall-dark{
+  --bg:#000000; --surface:#0a0a0a; --surface-2:#111111; --sunken:#171717;
+  --border:#262626; --border-strong:#363636; --border-field:#6b6b6b;
+  --text:#fafafa; --text-2:#d4d4d4; --muted:#a3a3a3; --faint:#8a8a8a;
+  --accent:#0a6fe0; --accent-hover:#085ac0; --accent-text:#5aaaff; --accent-soft:#111e2c; --on-accent:#ffffff;
+  --danger:#ff8a66; --danger-soft:#2a1914; --on-danger:#0a0a0a;
+  --ok:#4ade80; --ok-soft:#122318; --on-ok:#0a0a0a;
+  --warn:#f5b544; --warn-soft:#261e11;
+  --inverse:#fafafa; --on-inverse:#0a0a0a;
+  --overlay:rgba(0,0,0,.6);
+  --shadow-pop:0 16px 40px rgba(0,0,0,.6),0 0 0 1px #262626;
+  --ring-color:rgba(90,170,255,.4);
   color-scheme:dark;
+}
+
+/* ---------- Общее для обеих тем и производные имена ----------
+   Объявлены и на .wall-dark: производное значение считается на том элементе, где объявлено. */
+:root,.wall-dark{
+  --f-display:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-body:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+  --ring:0 0 0 3px var(--ring-color);
+  /* Скругления v2: поле и кнопка 8, карточка 12, окно 14. */
+  --r:8px; --r-stage:12px; --r-xl:14px; --r-lg:12px; --r-md:10px; --r-sm:8px; --r-xs:6px;
+  /* Анимации по Carbon (задание, раздел 4): productive — работа, expressive — системные сообщения. */
+  --ease-standard:cubic-bezier(.2,0,.38,.9);
+  --ease-enter:cubic-bezier(0,0,.38,.9);
+  --ease-exit:cubic-bezier(.2,0,1,.9);
+  --ease-expressive:cubic-bezier(0,0,.3,1);
+  --d-fast:70ms; --d-fast2:110ms; --d-mod:150ms; --d-mod2:240ms; --d-slow:400ms;
+  --sticky-top:16px;
+  --detail-w:clamp(380px,34vw,540px);
+  --blur:none;
+
+  /* Прежние имена (экраны 1.0–1.15): те же значения v2, чтобы всё получило новый вид без правки. */
+  --ease-out:var(--ease-enter); --dur-1:var(--d-mod); --dur-2:var(--d-mod2);
+  --page-bg:none; --page-bg-color:var(--bg);
+  --side-bg:var(--surface); --side-border:var(--border); --side-text:var(--text); --side-muted:var(--muted);
+  --side-hover:var(--sunken); --field-bg:var(--surface); --field-border:var(--border-field);
+  --stage-bg:transparent; --stage-border:transparent;
+  --card-bg:var(--surface); --card-border:var(--border); --card-hl:transparent;
+  --card-shadow:none; --card-shadow-hover:none;
+  --primary-bg:var(--inverse); --primary-fg:var(--on-inverse);
+  --danger-bg:var(--danger); --danger-fg:var(--on-danger); --ok-bg:var(--ok); --ok-fg:var(--on-ok);
+  --inp-bg:var(--surface); --inp-border:var(--border-field); --chip-strong:var(--surface);
+  --accent-2:var(--accent-hover); --accent-glow:var(--ring-color);
+  --accent-fg:var(--on-accent); --accent-ink:var(--accent-text); --accent-btn:var(--accent);
+  --red:var(--danger); --red-text:var(--danger); --red-bg:var(--danger-soft);
+  --amber:var(--warn); --amber-text:var(--warn); --amber-bg:var(--warn-soft);
+  --green:var(--ok); --green-text:var(--ok); --green-bg:var(--ok-soft);
+  --blue:var(--accent); --blue-text:var(--accent-text); --blue-bg:var(--accent-soft);
+  --glass:var(--surface); --glass-strong:var(--surface); --sheen:none;
+  --glass-line:var(--border); --hl:transparent;
+  --line:var(--border); --line-2:var(--border-strong);
+  --shadow:none; --shadow-lg:var(--shadow-pop); --shadow-1:none;
+  --fill:var(--sunken); --fill-2:var(--surface-2); --hover:var(--surface-2);
+  --solid:var(--surface); --solid-2:var(--surface-2); --solid-hover:var(--sunken);
+  --seg-on:var(--surface); --seg-on-fg:var(--text);
+  --fg:var(--text); --faint-text:var(--muted);
+  --crit:var(--danger); --high:var(--warn); --med:var(--warn); --low:var(--ok); --info:var(--accent-text);
+  --crit-soft:var(--danger-soft); --high-soft:var(--warn-soft); --med-soft:var(--warn-soft); --low-soft:var(--ok-soft);
+  --col-bg:var(--surface-2); --col-head:transparent; --sel-ring:var(--accent);
+  --paper:var(--surface); --paper-fg:var(--text); --scrim:var(--overlay);
+  --toast-bg:var(--inverse); --toast-fg:var(--on-inverse);
+  --amb-a:transparent; --amb-b:transparent; --amb-c:transparent;
 }

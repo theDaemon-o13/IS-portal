@@ -343,7 +343,9 @@ export async function launchBrowser({ baseUrl, port = 9400 + Math.floor(Math.ran
         Delete: { key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 },
       };
       // Одиночный символ (буква смены «н», «д» в графике дежурств) — как ввод с клавиатуры.
-      const k = keys[key] ?? (key.length === 1 ? { key, text: key } : undefined);
+      // Латинская буква — с физической клавишей (code): горячие клавиши портала сверяют её, а не символ (1.16.0).
+      const latin = key.length === 1 && /[a-z]/i.test(key) ? { code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) } : {};
+      const k = keys[key] ?? (key.length === 1 ? { key, text: key, ...latin } : undefined);
       if (!k) throw new Error(`нет клавиши ${key}`);
       await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k, text: undefined });

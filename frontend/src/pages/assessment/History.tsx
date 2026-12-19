@@ -30,7 +30,7 @@ function Compare({ items, current }: { items: readonly AssessmentSummary[]; curr
         : cmp.isError ? <div className="panel-b hint">Не удалось сравнить: {cmp.error.message}</div> : (
           <div className="tbl-wrap sa-cmp">
             <table>
-              <thead><tr><th>Раздел</th><th>{shortTitle(cmp.data.a.title)}</th><th>{shortTitle(cmp.data.b.title)}</th><th>Изменение</th></tr></thead>
+              <thead><tr><th scope="col">Раздел</th><th scope="col">{shortTitle(cmp.data.a.title)}</th><th scope="col">{shortTitle(cmp.data.b.title)}</th><th scope="col">Изменение</th></tr></thead>
               <tbody>
                 {cmp.data.sections.map((s) => {
                   const d = s.a !== null && s.b !== null ? s.b - s.a : null;
@@ -84,7 +84,7 @@ export function History({ a, items, onOpen, onArchive }: {
         <div className="panel-h"><h3>Оценки</h3></div>
         <div className="tbl-wrap">
           <table className="sa-list">
-            <thead><tr><th>Оценка</th><th>Дата</th><th>Статус</th><th>Итог</th><th>Уровень</th><th>Зафиксирована</th><th /></tr></thead>
+            <thead><tr><th scope="col">Оценка</th><th scope="col">Дата</th><th scope="col">Статус</th><th scope="col">Итог</th><th scope="col">Уровень</th><th scope="col">Зафиксирована</th><th scope="col" /></tr></thead>
             <tbody>
               {items.map((x) => (
                 <tr key={x.id} data-id={x.id}>

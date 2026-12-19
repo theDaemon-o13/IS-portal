@@ -26,7 +26,7 @@ let rule;
 let groups;
 
 async function theme(name) {
-  const title = name === 'ocean' ? 'Тема «Океан»' : 'Тема «Чёрный океан»';
+  const title = name === 'light' ? 'Белая тема' : 'Чёрная тема';
   await ui.evaluate(`(() => { const b = document.querySelector('.seg-top button[title=${JSON.stringify(title).replace(/"/g, '\\"')}]');
     if (b) b.click(); else { localStorage.setItem('ibportal.theme', ${JSON.stringify(name)}); document.documentElement.setAttribute('data-theme', ${JSON.stringify(name)}); } })()`);
   await sleep(600);
@@ -39,7 +39,7 @@ async function shot(name, th, width) {
 }
 async function board(grouped) {
   await ui.evaluate(`localStorage.setItem('ibportal.tasks.groupChains', ${JSON.stringify(grouped ? '1' : '0')})`);
-  await kit.open('/tasks', `document.querySelectorAll('.board .col').length >= 5 && document.querySelectorAll('.board .card, .board .chain-group').length > 0`, 'доска');
+  await kit.open('/tasks?mode=board', `document.querySelectorAll('.board .col').length >= 5 && document.querySelectorAll('.board .card, .board .chain-group').length > 0`, 'доска');
   // Обрезанные названия группы «E2E-…» на снимке не нужны: метка прогона убирается из видимого текста.
   await ui.evaluate(`document.querySelectorAll('.cc-t, .card-t, .dp-title, h2').forEach((el) => { el.childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/${RUN} /g, ''); }); })`);
 }
@@ -76,7 +76,7 @@ after(async () => {
 });
 
 it('доска до и после, раскрытая цепочка, панель цепочки — обе темы, 1440 и 375 px', async () => {
-  for (const th of ['ocean', 'black']) {
+  for (const th of ['light', 'dark']) {
     for (const width of [1440, 375]) {
       await ui.viewport(width, width < 500 ? 812 : 1000);
       await theme(th);

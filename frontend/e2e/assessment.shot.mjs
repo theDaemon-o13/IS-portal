@@ -56,7 +56,7 @@ async function loginAs(login, password) {
 async function shot(name, theme, width, focus = null) {
   const height = width < 500 ? 812 : 1000;
   await ui.viewport(width, height);
-  const title = theme === 'ocean' ? 'Тема «Океан»' : 'Тема «Чёрный океан»';
+  const title = theme === 'light' ? 'Белая тема' : 'Чёрная тема';
   await ui.evaluate(`(() => { const b = document.querySelector('.seg-top button[title=${JSON.stringify(title).replace(/"/g, '\\"')}]');
     if (b) b.click(); else { localStorage.setItem('ibportal.theme', ${JSON.stringify(theme)}); document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); } })()`);
   if (focus) await ui.evaluate(`document.querySelector(${JSON.stringify(focus)})?.scrollIntoView({ block: 'start' })`);
@@ -111,7 +111,7 @@ it('скриншоты обзора и чек-листа с доменом 11 в
     await ui.goto(path);
     await ui.waitFor(`!!document.querySelector('[data-testid=sa-extra], .sa-dom-h')`, `страница ${name}`);
     await sleep(1200);
-    for (const theme of ['ocean', 'black']) {
+    for (const theme of ['light', 'dark']) {
       await shot(name, theme, 1440);
       await shot(name, theme, 375, focus);
     }

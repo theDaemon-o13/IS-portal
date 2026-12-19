@@ -76,7 +76,7 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
           <colgroup>
             <col className="c-label" /><col className="c-type" /><col className="c-values" /><col className="c-role" />{canManage && <col className="c-order" />}
           </colgroup>
-          <thead><tr><th>Поле</th><th>Тип</th><th>Значения / правило</th><th>Для аналитики</th>{canManage && <th aria-label="Порядок" />}</tr></thead>
+          <thead><tr><th scope="col">Поле</th><th scope="col">Тип</th><th scope="col">Значения / правило</th><th scope="col">Для аналитики</th>{canManage && <th scope="col" aria-label="Порядок" />}</tr></thead>
           <tbody>
             {fields.map((f, i) => {
               const roles = ALLOWED_ROLES[f.type];

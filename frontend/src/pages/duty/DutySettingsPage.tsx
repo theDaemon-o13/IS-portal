@@ -202,7 +202,7 @@ function ShiftsSection() {
       <p className="hint">Справочник смен (право «Справочники»). Время смены, которая уже стоит в графиках, не меняется — заведите новую и отправьте старую в архив.</p>
       <div className="tbl-wrap">
         <table className="ds-shifts">
-          <thead><tr><th>Буква</th><th>Смена</th><th>Время</th><th>Часов</th><th>В форме</th><th>Каждые сутки</th><th>В графиках</th><th /></tr></thead>
+          <thead><tr><th scope="col">Буква</th><th scope="col">Смена</th><th scope="col">Время</th><th scope="col">Часов</th><th scope="col">В форме</th><th scope="col">Каждые сутки</th><th scope="col">В графиках</th><th scope="col" /></tr></thead>
           <tbody>
             {q.data?.items.map((x) => (
               <tr key={x.id} className={x.archived ? 'archived' : ''}>

@@ -84,7 +84,7 @@ before(async () => {
 after(() => ui?.close());
 
 it('раздел «Дежурство SOC»: обе темы, 1440 и 375 px', async () => {
-  for (const th of ['ocean', 'black']) {
+  for (const th of ['light', 'dark']) {
     for (const width of [1440, 375]) {
       await ui.viewport(width, width < 500 ? 812 : 1000);
       await theme(th);

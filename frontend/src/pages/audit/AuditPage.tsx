@@ -130,7 +130,7 @@ export function AuditPage() {
       <section className="panel">
         <div className="tbl-wrap">
           <table className="cat-tbl audit-tbl">
-            <thead><tr><th>Когда</th><th>Кто</th><th>Действие</th><th>Что сделано</th><th>IP</th></tr></thead>
+            <thead><tr><th scope="col">Когда</th><th scope="col">Кто</th><th scope="col">Действие</th><th scope="col">Что сделано</th><th scope="col">IP</th></tr></thead>
             <tbody>
               {list.isPending && <tr><td colSpan={5} className="hint">Загрузка…</td></tr>}
               {list.isError && <tr><td colSpan={5} className="form-error">{list.error.message}</td></tr>}

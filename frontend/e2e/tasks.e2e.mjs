@@ -47,9 +47,11 @@ async function api(method, path, body) {
 /** Задача через API: название с меткой прогона, чтобы уборка нашла всё своё. */
 const makeTask = (title, extra = {}) => api('POST', '/api/v1/tasks', { title: `${RUN} ${title}`, categoryId: category.id, assigneeId: me.id, ...extra });
 
+// С 1.16.0 главный вид — список; доска — ?mode=board (выбор запоминается).
 async function openBoard(query = '') {
-  await ui.goto(`/tasks?run=${++navSeq}${query}`);
-  await ui.waitFor(`document.querySelectorAll('.board .col').length === 5`, 'доска из пяти колонок');
+  await ui.goto(`/tasks?mode=board&run=${++navSeq}${query}`);
+  // На телефоне (≤ 640 px, 1.16.0) — одна колонка и пять сегментов-переключателей.
+  await ui.waitFor(`document.querySelectorAll('.board .col').length === 5 || document.querySelectorAll('.board-seg button').length === 5`, 'доска из пяти колонок');
 }
 
 /** Выйти и войти через форму; при первом входе — смена временного пароля. */
@@ -126,6 +128,9 @@ describe('Доска задач', () => {
     assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.board .col-h span:first-child')].map((s) => s.textContent)`), statuses.map((s) => s.value));
 
     const title = `${RUN} быстрая задача`;
+    // «+ Задача» (1.16.0) — окно с полями прежней строки быстрой постановки.
+    await ui.click($.button('+ Задача'), '«+ Задача»');
+    await ui.waitFor(`!!document.querySelector('form.quick input[aria-label="Новая задача"]')`, 'окно новой задачи');
     await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, title);
     await ui.select(`document.querySelector('form.quick select[aria-label="Категория"]')`, category.id);
     await ui.select(`document.querySelector('form.quick select[aria-label="Ответственный"]')`, me.id);
@@ -139,7 +144,9 @@ describe('Доска задач', () => {
     assert.match(await ui.text(card(title)), new RegExp(me.fullName));
 
     await ui.waitFor(`${card('просроченная')}?.classList.contains('late')`, 'просроченная выделена');
-    assert.match(await ui.text(card('просроченная')), /просрочено · 10\.01\.2020/);
+    // 1.16.0: просрочка на карточке — «−N дн» красным, полная дата — в подсказке.
+    assert.match(await ui.text(card('просроченная')), /−\d+ дн/);
+    assert.equal(await ui.evaluate(`${card('просроченная')}.querySelector('.card-due').title`), 'просрочено · 10.01.2020');
     assert.equal(await ui.evaluate(`!!${card('срочная')}.querySelector('.chip.crit')`), true, 'срочная — с меткой «срочно»');
     // С 1.4.0 у «Задачи» — только задачи на вашей проверке; просроченные — на доске и дашборде, не цифрой в меню.
     const att = await api('GET', '/api/v1/me/attention');
@@ -158,33 +165,35 @@ describe('Доска задач', () => {
     await ui.waitFor(`!!${col(work.value)} && ${col(work.value)}.contains(${card('перетащить')})`, 'карточка в «В работе»');
     assert.equal(await ui.evaluate(`!!document.querySelector('aside.drawer')`), false, 'перетаскивание не открывает карточку');
 
+    // Источник (1.16.0) — кнопка-фильтр с множественным выбором.
     const m2 = ui.mark();
-    await ui.click(`[...document.querySelectorAll('.filters button')].find((b) => b.textContent.startsWith(${JSON.stringify(category.value)}))`);
-    const filtered = await ui.request(m2, 'GET', `categoryId=${category.id}`);
+    await ui.click(`document.querySelector('[data-testid=f-source]')`, '«Источник»');
+    await ui.click(`[...document.querySelectorAll('.fpop-o')].find((l) => l.querySelector('.fpop-l')?.textContent === ${JSON.stringify(category.value)})?.querySelector('input')`, category.value);
+    const filtered = await ui.request(m2, 'GET', `sources=${category.id}`);
     assert.equal(filtered.status, 200);
     await ui.waitFor(`document.querySelectorAll('article.card').length > 0 && [...document.querySelectorAll('article.card > .meta:nth-child(2) > span:first-child')].every((s) => s.textContent === ${JSON.stringify(category.value)})`, 'только выбранная категория');
+    await ui.waitFor(`[...document.querySelectorAll('.plaque')].some((p) => p.textContent.includes(${JSON.stringify(category.value)}))`, 'плашка выбранного источника');
+    await ui.press('Escape');
+    await ui.click($.button('Сбросить'), '«Сбросить»');
+    await ui.waitFor(`!document.querySelector('.plaque')`, 'фильтры сброшены');
   });
 });
 
 describe('Ширина доски', () => {
-  it('1366 px: пять колонок без прокрутки, «Загрузка сотрудников» свёрнута; открыть — запоминается после перезагрузки', async () => {
+  it('1366 px: пять колонок без прокрутки; «Загрузка» — выпадающая панель, щелчок по сотруднику ставит фильтр «Исполнитель»', async () => {
     const board = `document.querySelector('.board')`;
-    const panel = `[...document.querySelectorAll('.tasks-grid .panel h3')].some((h) => h.textContent === 'Загрузка сотрудников')`;
-    await ui.evaluate(`localStorage.removeItem('ibportal.tasks.workload')`);
     try {
       await ui.viewport(1366, 900);
       await openBoard();
-      assert.equal(await ui.evaluate(panel), false, 'на 1366 панель по умолчанию свёрнута');
       assert.equal(await ui.evaluate(`${board}.scrollWidth <= ${board}.clientWidth`), true, 'колонки без горизонтальной прокрутки');
-      await ui.click($.button('Загрузка сотрудников'));
-      await ui.waitFor(panel, 'панель открыта');
-      await openBoard();
-      assert.equal(await ui.evaluate(panel), true, 'открытая панель запомнилась');
-      await ui.click($.button('Скрыть'));
-      await openBoard();
-      assert.equal(await ui.evaluate(panel), false, 'скрытая панель запомнилась');
+      assert.equal(await ui.evaluate(`!!document.querySelector('.tasks-grid .panel')`), false, 'панель загрузки доску не перекрывает');
+      await ui.click(`document.querySelector('[data-testid=workload]')`, '«Загрузка»');
+      await ui.waitFor(`document.querySelectorAll('.bar-btn').length > 0`, 'загрузка сотрудников');
+      const name = await ui.evaluate(`document.querySelector('.bar-btn .t').textContent`);
+      await ui.click(`document.querySelector('.bar-btn')`, name);
+      await ui.waitFor(`/[?&]who=/.test(location.search)`, 'фильтр «Исполнитель» в адресе');
+      await ui.click($.button('Сбросить'));
     } finally {
-      await ui.evaluate(`localStorage.removeItem('ibportal.tasks.workload')`);
       await ui.viewport(1440, 1000);
     }
   });
@@ -215,12 +224,18 @@ describe('Раскладка карточки (1.13.2)', () => {
       for (const w of [1440, 1100, 860, 375]) {
         await ui.viewport(w, w < 500 ? 812 : 1000);
         await openBoard();
-        for (const t of [title, `${title} (с исполнителем)`]) {
+        for (const [t, key] of [[title, 'new'], [`${title} (с исполнителем)`, 'assigned']]) {
+          if (w <= 640) {
+            const name = statuses.find((s) => s.systemKey === key).value;
+            await ui.click(`[...document.querySelectorAll('.board-seg button')].find((b) => b.textContent.startsWith(${JSON.stringify(name)}))`, `колонка «${name}»`);
+          }
           await ui.waitFor(`!!${card(t)}`, `карточка на ${w} px`);
           assert.equal(await ui.evaluate(check(t)), 'ok', `${w} px: «${t.slice(0, 30)}…»`);
         }
-        assert.equal(await ui.evaluate(`${card(title)}.querySelector('[data-testid=card-comments]').textContent`), '12');
-        assert.equal(await ui.evaluate(`${card(`${title} (с исполнителем)`)}.querySelector('[data-testid=card-comments]').textContent`), '123');
+        if (w > 640) {
+          assert.equal(await ui.evaluate(`${card(title)}.querySelector('[data-testid=card-comments]').textContent`), '12');
+          assert.equal(await ui.evaluate(`${card(`${title} (с исполнителем)`)}.querySelector('[data-testid=card-comments]').textContent`), '123');
+        }
       }
     } finally {
       await ui.viewport(1440, 1000);
@@ -262,7 +277,7 @@ describe('Кнопки «Обновить / вверх / вниз» (1.13.3)', (
       await ui.viewport(1440, 800);
       // Список задач доски отвечает только после того, как кнопки уже замерили пустую страницу.
       ui.holdResponses(/\/api\/v1\/tasks\/board\?/);
-      await ui.goto(`/tasks?run=${++navSeq}`);
+      await ui.goto(`/tasks?mode=board&run=${++navSeq}`);
       await ui.waitFor(`!!${ctl}`, 'кнопки прокрутки на странице');
       // Первый замер и его отложенный пересчёт (60 мс) прошли до ответа.
       await sleep(500);
@@ -320,7 +335,7 @@ describe('Доска считает все задачи (1.15.1)', () => {
       assert.ok(await ui.evaluate(`${col('Backlog')}.querySelector('[data-testid=col-total]').textContent.replace(/\\s/g, '') === ${JSON.stringify(String(total))}`), 'заголовок не изменился');
       // Поиск — на сервере: находит задачу, которой не было в первой порции.
       await openBoard();
-      await ui.type(`document.querySelector('input[aria-label="Поиск по доске"]')`, 'Дальняя задача доски');
+      await ui.type(`document.querySelector('input[aria-label="Поиск задач"]')`, 'Дальняя задача доски');
       await ui.waitFor(`${cards} === 1 && !!${card('Дальняя задача доски')}`, 'найдена одна задача');
       await ui.waitFor(`${col('Backlog')}.querySelector('[data-testid=col-total]').textContent === '1'`, 'заголовок — 1');
     } finally {
@@ -342,8 +357,11 @@ describe('Карточка задачи', () => {
     const upd = await ui.request(m, 'PATCH', '/api/v1/tasks/');
     assert.equal(upd.status, 200, upd.body);
     assert.deepEqual(Object.keys(upd.json).sort(), ['title', 'version'], 'уходит только изменённое поле');
-    await ui.waitFor(`${drawer}?.querySelector('.hist')?.textContent.includes('«Название»')`, 'история изменений');
+    // «Обсуждение / История» (1.16.0): история — своя вкладка.
+    await ui.click(`[...${drawer}.querySelectorAll('[role=tab]')].find((b) => b.textContent === 'История')`, 'вкладка «История»');
+    await ui.waitFor(`!!${drawer}.querySelector('[role=tabpanel]:not([hidden]) .hist') && ${drawer}.querySelector('.hist').textContent.includes('«Название»')`, 'история изменений');
 
+    await ui.click(`[...${drawer}.querySelectorAll('[role=tab]')].find((b) => b.textContent.startsWith('Обсуждение'))`, 'вкладка «Обсуждение»');
     await ui.type(`${drawer}.querySelector('textarea[aria-label="Комментарий"]')`, 'Права проверены, жду ответа ДИКТ');
     m = ui.mark();
     await ui.click($.button('Добавить комментарий', drawer));
@@ -366,8 +384,11 @@ describe('Процесс по кнопкам', () => {
       assert.match(await ui.text(`document.querySelector('.head p')`), /Статус меняется кнопками в карточке/);
       assert.equal(await ui.evaluate(`${card('процесс')}.classList.contains('static')`), true, 'карточка не перетаскивается');
       assert.equal(await ui.evaluate(`!!${$.button('Отчёт')}`), false, 'без права «Задачи: отчёт» кнопки нет');
+      await ui.click($.button('+ Задача'), '«+ Задача»');
+      await ui.waitFor(`!!document.querySelector('form.quick select[aria-label="Ответственный"]')`, 'окно новой задачи');
       assert.deepEqual(await ui.evaluate(`[...document.querySelector('form.quick select[aria-label="Ответственный"]').options].map((o) => o.textContent)`),
         ['— не назначен', `Сотрудник Задач ${RUN} (я)`], 'без права — только «я» или «не назначен»');
+      await ui.click($.button('Отмена', `document.querySelector('.new-task')`), 'закрыть окно');
 
       let m = ui.mark();
       await ui.click(step('процесс'), '«Взять себе»');
@@ -563,28 +584,31 @@ describe('Архив и удаление', () => {
     await openBoard(`&task=${t.id}`);
     await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка по ссылке');
     let m = ui.mark();
-    await ui.click($.button('В архив', drawer));
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.click(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent === 'В архив')`, '«В архив»');
     assert.equal((await ui.request(m, 'POST', `/api/v1/tasks/${t.id}/archive`)).status, 200);
     await ui.waitFor(`${drawer}?.textContent.includes('В архиве')`, 'отметка «В архиве»');
     await ui.click($.button('Закрыть', drawer));
     await ui.waitFor(`!${card('архив')}`, 'с доски ушла');
 
-    await ui.click(`document.querySelector('.filters .arch-btn')`, '«Архив»');
+    await ui.click(`document.querySelector('.fbar .arch-btn')`, '«Архив»');
     await ui.waitFor(`location.search.includes('archive=1') && !!${card('архив')}?.classList.contains('arch')`, 'задача в архиве');
     await ui.click(card('архив'));
     await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка архивной задачи');
     assert.equal(await ui.evaluate(`${label('Название', drawer)}.disabled`), true, 'архивная задача не правится');
     m = ui.mark();
-    await ui.click($.button('Вернуть на доску', drawer));
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.click(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent === 'Вернуть на доску')`, '«Вернуть на доску»');
     assert.equal((await ui.request(m, 'POST', `/api/v1/tasks/${t.id}/restore`)).status, 200);
     await ui.click($.button('Закрыть', drawer));
-    await ui.click(`document.querySelector('.filters .arch-btn')`, 'выйти из архива');
+    await ui.click(`document.querySelector('.fbar .arch-btn')`, 'выйти из архива');
     await ui.waitFor(`!location.search.includes('archive=1') && !!${card('архив')}`, 'задача снова на доске');
 
     const del = await makeTask('удалить');
     await openBoard(`&task=${del.id}`);
     await ui.waitFor(`!!${drawer}?.querySelector('form.task-form')`, 'карточка');
-    await ui.click($.button('Удалить задачу', drawer));
+    await ui.click($.button('Ещё ▾', drawer), '«Ещё»');
+    await ui.click(`[...document.querySelectorAll('[role=menu] [role=menuitem]')].find((b) => b.textContent === 'Удалить задачу')`, '«Удалить задачу»');
     m = ui.mark();
     await ui.click($.button('Удалить', `${drawer}.querySelector('.danger-zone')`));
     assert.equal((await ui.request(m, 'POST', `/api/v1/tasks/${del.id}/delete`)).status, 204);

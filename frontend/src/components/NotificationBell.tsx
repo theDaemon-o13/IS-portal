@@ -8,7 +8,7 @@ export function useAttention(enabled = true) {
   return useQuery({ queryKey: nkeys.attention, queryFn: notificationsApi.attention, refetchInterval: NOTIFY_POLL_MS, enabled });
 }
 import { Overlay } from './Overlay';
-import { useToast } from './Toast';
+import { useToast, useToastHistory } from './Toast';
 
 /**
  * Значок уведомлений в меню (релиз 1.2.0, ADR-0023). С 1.4.0 число на значке и в заголовке вкладки «(3) Портал ИБ» —
@@ -23,6 +23,9 @@ export function NotificationBell() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(true);
+  // «Сообщения» (1.16.0): всплывающие сообщения этой вкладки — их можно перечитать после того, как они скрылись.
+  const [tab, setTab] = useState<'notif' | 'toasts'>('notif');
+  const history = useToastHistory();
   const box = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLElement>(null);
   const attention = useAttention();
@@ -93,9 +96,21 @@ export function NotificationBell() {
             <button className="btn ghost sm" type="button" disabled={!unread || readAll.isPending} onClick={() => readAll.mutate()}>Прочитать все</button>
           </div>
           <div className="seg notif-tabs" role="group" aria-label="Какие показать">
-            <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Непрочитанные{unread ? ` · ${unread}` : ''}</button>
-            <button type="button" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>Все</button>
+            <button type="button" aria-pressed={tab === 'notif' && unreadOnly} onClick={() => { setTab('notif'); setUnreadOnly(true); }}>Непрочитанные{unread ? ` · ${unread}` : ''}</button>
+            <button type="button" aria-pressed={tab === 'notif' && !unreadOnly} onClick={() => { setTab('notif'); setUnreadOnly(false); }}>Все</button>
+            <button type="button" aria-pressed={tab === 'toasts'} onClick={() => setTab('toasts')}>Сообщения{history.length ? ` · ${history.length}` : ''}</button>
           </div>
+          {tab === 'toasts' ? (
+            <div className="notif-list" aria-label="Сообщения этой вкладки">
+              {history.length === 0 && <div className="hint notif-empty">Здесь появятся сообщения о ваших действиях в этой вкладке</div>}
+              {history.map((h, i) => (
+                <div key={`${h.at}-${i}`} className={`notif toast-h${h.kind === 'error' ? ' err' : ''}`}>
+                  <span className="notif-t">{h.text}</span>
+                  <span className="notif-m">{whenLabel(h.at)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="notif-list">
             {list.isPending && <div className="hint notif-empty">Загрузка…</div>}
             {list.isSuccess && items.length === 0 && <div className="hint notif-empty">{unreadOnly ? 'Новых уведомлений нет' : 'Уведомлений нет'}</div>}
@@ -113,6 +128,7 @@ export function NotificationBell() {
               <button className="btn ghost sm notif-more" type="button" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Показать ещё</button>
             )}
           </div>
+          )}
         </section>
         </Overlay>
       )}

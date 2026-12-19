@@ -305,7 +305,8 @@ describe('Дежурство SOC', () => {
 
   it('дашборд и монитор: «Дежурный SOC» — кто на смене или «Нет утверждённого графика на сегодня»', async () => {
     const line = /Нет утверждённого графика на сегодня| до \d\d:\d\d/;
-    await ui.goto(`/?n=${++navSeq}`);
+    // С 1.16.0 стартовая страница — «Мой день»; дашборд — по своему адресу.
+    await ui.goto(`/dashboard?n=${++navSeq}`);
     await ui.waitFor(`!!document.querySelector('[data-testid=duty-now-widget]')`, 'виджет на дашборде');
     assert.match(await ui.text(`document.querySelector('[data-testid=duty-now-widget]')`), line);
     await ui.goto(`/monitor?n=${++navSeq}`);

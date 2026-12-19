@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { conflict } from '../../lib/errors.js';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
 import { ErrorResponse } from '../../plugins/errors.js';
@@ -7,11 +8,15 @@ import { actorOf } from '../settings/common.js';
 import { describeRules } from '../automations/service.js';
 import * as board from './board.js';
 import * as bulk from './bulk.js';
+import { BULK_ACTION_MAX, BULK_ACTIONS, runBulk } from './bulk-actions.js';
+import { getTaskBoardSettings } from './board-settings.js';
+import { addDaysIso, todayIso } from '../../lib/today.js';
 import type { TaskActor } from './flow.js';
 import { PROCESS_ACTIONS, runAction, TAKE_MANY_MAX, takeMany, withActions } from './process.js';
 import { exportTaskReport, REPORT_LIMIT, REPORT_PERIODS } from './report.js';
 import { STATS_LIMIT, taskStats } from './stats.js';
 import { replaceReviewer } from './reviewer.js';
+import { myDay } from './today.js';
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 import * as svc from './service.js';
@@ -161,16 +166,56 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     chainId: z.string().uuid().optional(),
     q: z.string().max(board.SEARCH_MAX).optional(),
     group: z.enum(['true', 'false']).optional(),
+    // 1.16.0: быстрый вид, исполнители и источники (через запятую), срок, приоритет, период «Выполнено».
+    view: z.enum(board.TASK_VIEWS).optional(),
+    assignees: z.string().max(4000).regex(/^((none|[0-9a-f-]{36})(,(none|[0-9a-f-]{36}))*)?$/i, 'Исполнители: id через запятую или none').optional(),
+    sources: z.string().max(4000).regex(/^([0-9a-f-]{36}(,[0-9a-f-]{36})*)?$/i, 'Источники: id через запятую').optional(),
+    due: z.enum(board.DUE_FILTERS).optional(),
+    priorityId: z.string().uuid().optional(),
+    /** Колонка — только у списка (у доски колонки и так раздельные). */
+    status: z.string().uuid().optional(),
+    /** period — «Выполнено» за период из «Параметров портала» (tasks.board), all — все выполненные. */
+    done: z.enum(['period', 'all']).optional(),
   });
   type BoardQ = z.infer<typeof BoardQuery>;
-  const filterOf = (q: BoardQ): board.BoardFilter => ({
-    archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
-    chainId: q.chainId, q: q.q, group: q.group === 'true',
-  });
+  const list = (v?: string) => (v ? v.split(',').filter(Boolean) : undefined);
+  /** Фильтр из запроса; период «Выполнено» — по умолчанию у доски, у списка — только по done=period. */
+  const filterOf = async (q: BoardQ, me: string, defaultDone: 'period' | 'all' = 'period'): Promise<board.BoardFilter> => {
+    const done = q.done ?? defaultDone;
+    const { doneDays } = done === 'period' ? await getTaskBoardSettings(db) : { doneDays: 0 };
+    return {
+      archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
+      chainId: q.chainId, q: q.q, group: q.group === 'true',
+      view: q.view, me, assignees: list(q.assignees), categoryIds: list(q.sources), due: q.due, priorityId: q.priorityId, statusId: q.status,
+      doneSince: doneDays > 0 ? addDaysIso(todayIso(), -doneDays) : undefined,
+    };
+  };
+  const Views = z.object({ all: z.number().int(), mine: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), review: z.number().int() });
   const SystemChainCell = z.object({
     chain: z.object({ id: z.string(), title: z.string() }),
     count: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), nearestDue: z.string().nullable(), takeable: z.number().int(),
   });
+  app.get('/me/today', {
+    preHandler: view,
+    schema: {
+      tags, summary: '«Мой день»: мои открытые задачи по сроку (просрочено, сегодня, на этой неделе) и задачи на моей проверке. Только чтение',
+      response: {
+        200: z.object({
+          today: IsoDate, weekEnd: IsoDate,
+          mine: z.object({
+            counts: z.object({ overdue: z.number().int(), today: z.number().int(), week: z.number().int(), later: z.number().int(), noDue: z.number().int(), total: z.number().int() }),
+            overdue: z.array(Task), today: z.array(Task), week: z.array(Task),
+          }),
+          review: z.object({ total: z.number().int(), items: z.array(Task) }),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => {
+    const d = await myDay(db, taskActor(request));
+    return { ...d, mine: { ...d.mine, overdue: d.mine.overdue.map(asTask), today: d.mine.today.map(asTask), week: d.mine.week.map(asTask) }, review: { ...d.review, items: d.review.items.map(asTask) } };
+  });
+
   app.get('/tasks/board', {
     preHandler: view,
     schema: {
@@ -179,6 +224,10 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       response: {
         200: z.object({
           total: z.number().int(), archivedTotal: z.number().int(),
+          /** Числа быстрых видов при тех же остальных фильтрах (1.16.0). */
+          views: Views,
+          /** Период «Выполнено» в днях (tasks.board); 0 — все. */
+          doneDays: z.number().int(),
           categories: z.array(z.object({ categoryId: z.string(), count: z.number().int() })),
           automations: z.array(z.object({ automationId: z.string(), label: z.string(), count: z.number().int() })),
           columns: z.array(z.object({
@@ -197,11 +246,13 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       where: { catalogCode: 'task_statuses', archivedAt: null, deletedAt: null }, select: { id: true }, orderBy: [{ sortOrder: 'asc' }, { value: 'asc' }],
     });
     const actor = taskActor(request);
-    const v = await board.boardView(db, actor.id, filterOf(q), statuses.map((s) => s.id), q.perColumn);
+    const f = await filterOf(q, actor.id);
+    const v = await board.boardView(db, actor.id, f, statuses.map((s) => s.id), q.perColumn);
     const names = await describeRules(db, v.automations.map((a) => a.automationId));
     const automations = v.automations.map((a) => ({ ...a, label: names.get(a.automationId) ?? 'Правило' })).sort((a, b) => a.label.localeCompare(b.label, 'ru'));
     const columns = await Promise.all(v.columns.map(async (c) => ({ ...c, items: (await withActions(db, actor, c.items)).map(asTask) })));
-    return { ...v, automations, columns };
+    const doneDays = f.doneSince ? (await getTaskBoardSettings(db)).doneDays : 0;
+    return { ...v, doneDays, automations, columns };
   });
 
   app.get('/tasks/board/column', {
@@ -217,8 +268,77 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     },
   }, async (request) => {
     const q = request.query;
-    const page = await board.boardColumnPage(db, filterOf(q), q.statusId, q.cursor, q.limit);
+    const page = await board.boardColumnPage(db, await filterOf(q, actorOf(request).id), q.statusId, q.cursor, q.limit);
     return { ...page, items: (await withActions(db, taskActor(request), page.items)).map(asTask) };
+  });
+
+  app.get('/tasks/list', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Список задач (1.16.0): порция по курсору с сортировкой, полное число, числа быстрых видов; при группировке — строки системных цепочек с полосой сроков. Фильтры — как у доски',
+      querystring: BoardQuery.extend({
+        sort: z.enum(board.LIST_SORTS).default('due'),
+        dir: z.enum(['asc', 'desc']).default('asc'),
+        cursor: z.string().max(20).optional(),
+        limit: z.coerce.number().int().min(1).max(board.LIST_PAGE_MAX).default(board.LIST_PAGE),
+      }),
+      response: {
+        200: z.object({
+          total: z.number().int(), rowsTotal: z.number().int(), views: Views, archivedTotal: z.number().int(),
+          categories: z.array(z.object({ categoryId: z.string(), count: z.number().int() })),
+          automations: z.array(z.object({ automationId: z.string(), label: z.string(), count: z.number().int() })),
+          items: z.array(Task), nextCursor: z.string().nullable(),
+          systemChains: z.array(z.object({
+            chain: z.object({ id: z.string(), title: z.string() }),
+            count: z.number().int(), open: z.number().int(), overdue: z.number().int(), soon: z.number().int(), later: z.number().int(), unassigned: z.number().int(),
+          })),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => {
+    const q = request.query;
+    const actor = taskActor(request);
+    const r = await board.taskList(db, await filterOf(q, actor.id, 'all'), { sort: q.sort, dir: q.dir, cursor: q.cursor, limit: q.limit });
+    const names = await describeRules(db, r.automations.map((a) => a.automationId));
+    const automations = r.automations.map((a) => ({ ...a, label: names.get(a.automationId) ?? 'Правило' })).sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+    return { ...r, automations, items: (await withActions(db, actor, r.items)).map(asTask) };
+  });
+
+  // Массовые действия (1.16.0): каждая задача — как одиночное действие (права, переходы, журнал, уведомления).
+  app.post('/tasks/bulk/:action', {
+    preHandler: view,
+    schema: {
+      tags,
+      summary: `Массовое действие, до ${BULK_ACTION_MAX} задач: take — взять себе, assign — назначить (tasks.assign), status — статус (tasks.status.override), due — срок, priority — приоритет, archive / restore. Что нельзя — в results с причиной, остальное применяется`,
+      params: z.object({ action: z.enum(BULK_ACTIONS) }),
+      body: z.object({
+        items: z.array(Version.extend({ id: z.string().uuid() })).min(1).max(BULK_ACTION_MAX),
+        assigneeId: z.string().uuid().nullable().optional(),
+        statusId: z.string().uuid().optional(),
+        dueDate: IsoDate.nullable().optional(),
+        priorityId: z.string().uuid().optional(),
+        comment: z.string().max(svc.COMMENT_MAX).optional(),
+      }),
+      response: {
+        200: z.object({
+          done: z.number().int(), failed: z.number().int(),
+          results: z.array(z.object({
+            id: z.string(), ok: z.boolean(), number: z.number().int().optional(),
+            before: z.object({ assigneeId: z.string().nullable(), dueDate: z.string().nullable(), priorityId: z.string(), statusId: z.string() }).optional(),
+            task: Task.optional(),
+            error: z.object({ code: z.string(), message: z.string() }).optional(),
+          })),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => {
+    const actor = taskActor(request);
+    const r = await runBulk(db, actor, request.params.action, request.body);
+    const withButtons = await withActions(db, actor, r.results.flatMap((x) => (x.task ? [x.task] : [])));
+    const byId = new Map(withButtons.map((t) => [t.id, t]));
+    return { ...r, results: r.results.map((x) => ({ ...x, task: x.task ? asTask(byId.get(x.id) ?? x.task) : undefined })) };
   });
 
   app.get('/tasks/summary', {
@@ -249,6 +369,26 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     return reply
       .header('Content-Type', XLSX_TYPE)
       .header('Content-Disposition', `attachment; filename="tasks-report.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)
+      .header('Cache-Control', 'no-store')
+      .send(buffer);
+  });
+
+  // Выгрузка списка (1.16.0, п. 6.4): тот же Excel, что у отчёта, по фильтрам списка (boardWhere) — по тому же праву.
+  app.get('/tasks/list.xlsx', {
+    preHandler: requirePerm('tasks.report'),
+    schema: { tags, summary: `Список задач в Excel с фильтрами списка (до ${REPORT_LIMIT} задач; больше — 409)`, querystring: BoardQuery },
+  }, async (request, reply) => {
+    const q = request.query;
+    const actor = actorOf(request);
+    const f = { ...(await filterOf(q, actor.id, 'all')), group: false };
+    const where = board.boardWhere(f, todayIso(), await board.boardContext(db));
+    const ids = (await db.task.findMany({ where, select: { id: true }, take: REPORT_LIMIT + 1 })).map((t) => t.id);
+    if (ids.length > REPORT_LIMIT) throw conflict('TOO_MANY_ROWS', `По фильтру больше ${REPORT_LIMIT.toLocaleString('ru-RU')} задач. Сузьте фильтр`);
+    const describe = Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${String(v)}`).join(', ');
+    const { fileName, buffer } = await exportTaskReport(db, actor, { archived: f.archived, ids, listFilter: describe || 'все задачи' });
+    return reply
+      .header('Content-Type', XLSX_TYPE)
+      .header('Content-Disposition', `attachment; filename="tasks-list.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)
       .header('Cache-Control', 'no-store')
       .send(buffer);
   });

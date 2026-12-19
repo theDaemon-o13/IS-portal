@@ -57,7 +57,7 @@ async function login() {
 }
 
 async function theme(name) {
-  const title = name === 'ocean' ? 'Тема «Океан»' : 'Тема «Чёрный океан»';
+  const title = name === 'light' ? 'Белая тема' : 'Чёрная тема';
   await ui.evaluate(`(() => { const b = document.querySelector('.seg-top button[title=${JSON.stringify(title).replace(/"/g, '\\"')}]');
     if (b) b.click(); else { localStorage.setItem('ibportal.theme', ${JSON.stringify(name)}); document.documentElement.setAttribute('data-theme', ${JSON.stringify(name)}); } })()`);
   await sleep(600);
@@ -115,7 +115,7 @@ after(async () => {
 });
 
 it('скриншоты редактора (панель, палитра, таблица, картинка) и предпросмотра в обеих темах, 1440 и 375 px', async () => {
-  for (const th of ['ocean', 'black']) {
+  for (const th of ['light', 'dark']) {
     for (const width of [1440, 375]) {
       await ui.viewport(width, width < 500 ? 812 : 1000);
       await ui.goto(`/awareness/templates?template=${templateId}`);

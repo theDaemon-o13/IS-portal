@@ -1,0 +1,50 @@
+Портал ИБ 1.16.0 — обновление прода с 1.15.1. «Дизайн v2»: белая и чёрная тема, «Мой день» стартовой страницей,
+«Задачи» — список с фильтрами и массовыми действиями, доска с дорожкой автозадач. Меняются образы backend и frontend.
+Миграций, новых переменных .env, прав и seed нет — шаг migrate НЕ выполнять. Образ db по содержимому тот же, что у 1.15.1.
+Подробно — RELEASE.md в архиве.
+Порядок с прода 1.13.6: 1.13.7 → 1.13.9 → 1.13.10 (с migrate) → 1.13.11 → 1.13.12 (с migrate) → 1.14.0 (с migrate)
+→ 1.15.0 (с migrate) → 1.15.1 → 1.16.0, каждый по своему архиву и devops.txt.
+
+0. ПРОВЕРКА ИСТОЧНИКА
+   Если есть клон репозитория: git fetch --tags --force
+     git rev-parse v1.16.0            → 2f83a0b1a57527b264c367ea7650d4dce98a9000   (объект тега)
+     git rev-parse 'v1.16.0^{commit}' → d99872e9f2b71aa6b877a1dd248d46885cfacc1c   (коммит)
+   Архив: ibportal-1.16.0.tar.gz + ibportal-1.16.0.tar.gz.sha256 (GitHub Release v1.16.0)
+     sha256 ibportal-1.16.0.tar.gz = c73416b7e0410ec6bf442c5ca220dab11fbc3fa2d0e229af04692c398384f672
+     cd /srv/ibportal/releases && sha256sum -c ibportal-1.16.0.tar.gz.sha256           → OK
+     tar -xzf ibportal-1.16.0.tar.gz && cd ibportal-1.16.0 && sha256sum -c SHA256SUMS → все OK
+     docker load -i ibportal-images-1.16.0.tar.gz
+   Не совпало — стоп, сообщить разработчику.
+
+1. ДО ВЫКЛАДКИ (на работающей 1.15.1)
+   cd /srv/ibportal/deploy && ./scripts/smoke.sh --before
+   ./scripts/backup.sh  → «Копия создана: <N>»; копию вынести за пределы тома. Нет копии — стоп.
+   Для сверки:
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT count(*) FILTER (WHERE deleted_at IS NULL AND archived_at IS NULL), count(*) FILTER (WHERE deleted_at IS NULL AND archived_at IS NOT NULL), (SELECT count(*) FROM task_chains WHERE deleted_at IS NULL) FROM tasks;"'
+     → три числа: открытых и выполненных задач не в архиве (on_board) | задач в архиве | цепочек
+
+2. ВЫКЛАДКА — замена backend и frontend, БЕЗ migrate
+   cp /srv/ibportal/releases/ibportal-1.16.0/docker-compose.yml .
+   cp /srv/ibportal/releases/ibportal-1.16.0/scripts/*.sh scripts/
+   sed -i 's/^VERSION=.*/VERSION=1.16.0/' .env
+   docker compose up -d backend frontend
+   (db перезапустится с образом ibportal-db:1.16.0 — по содержимому тот же, что 1.15.1; данные в томе не трогаются.)
+
+3. ПОСЛЕ
+   docker compose ps                → backend healthy, frontend Up
+   ./scripts/smoke.sh --after       → «Smoke-проверка пройдена», число записей не изменилось
+   SQL из шага 1                    → те же три числа (выкладка данные не меняет)
+   Вручную в Chrome на Windows:
+     - после входа открывается «Мой день»; тема переключается «Авто / Белая / Чёрная»;
+     - «Задачи» → список, вид «Все», «Группировать по цепочкам» выключено: «Показано … из N», N = первое число из шага 1;
+     - «Доска»: сумма заголовков колонок = числу на «Все» (оно может быть меньше N на задачи, выполненные
+       больше 30 дней назад: «Выполнено» на доске — за 30 дней, «Параметры портала» → «Задачи: доска»).
+   Открытые до выкладки вкладки портала — обновить (F5).
+
+4. ОТКАТ НА 1.15.1 (образы backend и frontend, база не меняется)
+   sed -i 's/^VERSION=.*/VERSION=1.15.1/' .env && docker compose up -d backend frontend
+   Схема не менялась; выбранная тема откроется как «Океан» или «Чёрный». Образы 1.15.1 не удалять минимум неделю.
+
+5. СТОП и сообщить разработчику: sha256 не совпал; копия не создалась; backend не стал healthy; любой «✗» в smoke.
+
+6. В журнал выкладок: дата, версия 1.16.0 (с 1.15.1), кто, имя копии и место хранения, результат.

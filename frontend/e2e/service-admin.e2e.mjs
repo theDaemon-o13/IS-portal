@@ -126,6 +126,7 @@ describe('Служебная роль «Администратор портал�
     await ui.goto(`/tasks?n=${++navSeq}`);
     await ui.waitFor(`!!document.querySelector('[data-testid=nav-audit-n]')`, 'цифра у «Журнала»');
     // Выбор исполнителя (начальник ИБ — «постановка другим»): служебного нет, сотрудники есть.
+    await ui.click($.button('+ Задача'), '«+ Задача»');
     await ui.waitFor(`document.querySelector('form.quick select[aria-label="Ответственный"]')?.options.length > 2`, 'список исполнителей');
     const names = await ui.evaluate(`[...document.querySelector('form.quick select[aria-label="Ответственный"]').options].map((o) => o.textContent)`);
     assert.equal(names.some((n) => n.includes(svc.fullName)), false, 'служебного нет среди исполнителей');

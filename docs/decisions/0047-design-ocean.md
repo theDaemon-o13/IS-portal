@@ -1,6 +1,6 @@
 # ADR-0047. Дизайн «Океан»
 
-Дата: 07.11.2026. Статус: принято (релиз 1.13.0; задание — `docs/tasks/1.13.0-design-ocean.md`, план — `docs/plans/release-1.13.0-design.md`, эталон — `docs/design/ocean/`).
+Дата: 07.11.2026. Статус: заменено ADR-0056 «Дизайн v2» (1.16.0); принято в релизе 1.13.0 (задание — `docs/tasks/1.13.0-design-ocean.md`, план — `docs/plans/release-1.13.0-design.md`, эталон — `docs/design/ocean/`).
 
 ## Контекст
 

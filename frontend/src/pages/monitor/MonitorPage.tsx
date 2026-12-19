@@ -48,13 +48,12 @@ function useWakeLock() {
   }, []);
 }
 
-/** Чёрная тема по умолчанию: если в переключателе «Авто», на время мониторинга — «Чёрная». */
+/** Экран мониторинга — всегда чёрная тема (1.16.0, задание, раздел 7); после выхода — выбор пользователя. */
 function useWallTheme() {
   useEffect(() => {
     const root = document.documentElement;
     const mode = loadThemeMode(window.localStorage);
-    // Монитор — «Чёрный океан» по умолчанию (1.13.0); явный выбор пользователя сохраняется.
-    if (mode === 'auto') applyThemeMode(root, 'black');
+    applyThemeMode(root, 'dark');
     return () => applyThemeMode(root, mode);
   }, []);
 }

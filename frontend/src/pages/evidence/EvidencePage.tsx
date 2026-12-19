@@ -249,7 +249,7 @@ export function EvidencePage() {
           <div className="panel-h"><h3>Реестр доказательств</h3><span className="sub">{list.data?.total ?? 0} шт.</span></div>
           <div className="tbl-wrap">
             <table className="ev-tbl">
-              <thead><tr><th>Объект</th><th>Тип</th><th>Файл</th><th>Загрузил</th><th>Дата</th><th>Действует до</th><th>Результат</th><th>Проверка ИБ</th></tr></thead>
+              <thead><tr><th scope="col">Объект</th><th scope="col">Тип</th><th scope="col">Файл</th><th scope="col">Загрузил</th><th scope="col">Дата</th><th scope="col">Действует до</th><th scope="col">Результат</th><th scope="col">Проверка ИБ</th></tr></thead>
               <tbody>
                 {items.map((e) => (
                   <tr key={e.id} data-ev={e.number} className={`click${open === e.id ? ' sel' : ''}`} aria-current={open === e.id || undefined} tabIndex={0} title="Открыть карточку"

@@ -33,9 +33,9 @@ a{color:var(--accent-ink)}
 .btn{border:0;background:var(--fill);padding:7px 15px;border-radius:999px;font-weight:500;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;color:var(--accent-ink);transition:background var(--dur-1),transform .12s,filter var(--dur-1)}
 .btn:hover{background:var(--fill-2);filter:brightness(.98)}
 .btn:active{transform:scale(.97)}
-.btn.primary{background:var(--accent-btn);color:var(--accent-fg);font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 14px var(--accent-soft)}
-/* Наведение темнее, а не светлее: белый текст остаётся не ниже 4,5:1. */
-.btn.primary:hover{filter:brightness(.93);background:var(--accent-btn)}
+.btn.primary{background:var(--accent-btn);color:var(--accent-fg);font-weight:600;box-shadow:none}
+/* Наведение темнее, а не светлее: белый текст остаётся не ниже 4,5:1 (theme/contrast.test.ts). */
+.btn.primary:hover{filter:none;background:var(--accent-hover)}
 .btn.sm{padding:4px 11px;font-size:12.5px}
 .btn.ghost{background:none;color:var(--accent-ink);padding-inline:8px}
 .btn.ghost:hover{background:var(--accent-soft)}
@@ -199,8 +199,8 @@ select.inp{appearance:auto}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);background:var(--toast-bg);color:var(--toast-fg);padding:10px 18px;border-radius:20px;overflow-wrap:anywhere;font-size:13px;font-weight:500;box-shadow:var(--shadow-lg);transform:translate(-50%,16px) scale(.96);opacity:0;transition:transform .3s cubic-bezier(.2,.9,.3,1.2),opacity .2s;pointer-events:none;z-index:50;max-width:min(520px,calc(100vw - 40px));text-align:center}
 .toast.on{transform:translate(-50%,0) scale(1);opacity:1}
 .toast.err{background:var(--danger-bg);color:var(--danger-fg);border-radius:16px}
-.backdrop{position:fixed;inset:0;background:var(--scrim);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:30;display:grid;place-items:center;padding:16px}
-.modal{width:min(460px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border-radius:var(--r-xl);padding:22px;display:grid;gap:12px;background:var(--sheen),var(--glass-strong);box-shadow:inset 0 1px 0 var(--hl),var(--shadow-lg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.backdrop{position:fixed;inset:0;background:var(--scrim);z-index:30;display:grid;place-items:center;padding:16px}
+.modal{width:min(460px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border-radius:var(--r-xl);padding:22px;display:grid;gap:12px;background:var(--sheen),var(--glass-strong);box-shadow:inset 0 1px 0 var(--hl),var(--shadow-lg)}
 .modal h2{margin:0;font-family:var(--f-display);font-size:19px;font-weight:700}
 .modal p{margin:0}
 /* Сессии (1.10.0): окно сессий пользователя шире обычного; ссылка «Профиль» в подвале меню. */
@@ -363,7 +363,7 @@ table.recs tr.closed td{color:var(--muted)}
 table.recs tr.archived td{color:var(--faint)}
 
 .drawer-backdrop{display:block}
-.drawer{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(10px, env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100vw - 20px));background:var(--sheen),var(--glass-strong);border:1px solid var(--glass-line);border-radius:var(--r-xl);z-index:31;display:flex;flex-direction:column;box-shadow:inset 0 1px 0 var(--hl),var(--shadow-lg);overflow:hidden;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.drawer{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(10px, env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100vw - 20px));background:var(--sheen),var(--glass-strong);border:1px solid var(--glass-line);border-radius:var(--r-xl);z-index:31;display:flex;flex-direction:column;box-shadow:inset 0 1px 0 var(--hl),var(--shadow-lg);overflow:hidden}
 .drawer.wide{width:min(720px,calc(100vw - 20px))}
 /* Окно (подтверждение, форма), открытое из выезжающей панели: портал добавляет его в body после панели — оно над ней. */
 .drawer ~ .backdrop:not(.drawer-backdrop){z-index:32}
@@ -512,6 +512,11 @@ textarea.mail-raw{min-height:150px}
 
 /* Документы (этап 6): реестр слева, карточка справа, маршрут согласования — как в прототипе. */
 .dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;grid-auto-flow:dense;align-items:start}
+/* Дашборд без пустых мест (1.16.0): колонки и ширина ячеек — из раскладки рядами (dashboard/logic.ts, fillSpans);
+   в ряду элементы одной высоты, карточка тянется на всю ячейку. */
+.dash-area{min-width:0}
+.dash-area .dash{grid-auto-flow:row;align-items:stretch}
+.dash-area .lay-cell > *{height:100%}
 .w4{grid-column:span 4}.w8{grid-column:span 8}
 .docs-bar{justify-content:space-between;margin-bottom:12px}
 .docs-search{flex:0 1 260px;min-width:180px}
@@ -648,7 +653,7 @@ a.btn svg{width:16px;height:16px}
 .li-link:hover{background:var(--hover)}
 .cols{display:flex;align-items:flex-end;gap:8px;height:124px;padding-top:6px;border-bottom:1px solid var(--line)}
 .cols .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%;text-decoration:none;border-radius:8px}
-.cols .c i{display:block;width:100%;max-width:30px;background:linear-gradient(180deg,var(--accent-2),var(--accent));border-radius:8px 8px 3px 3px;opacity:.45;min-height:2px}
+.cols .c i{display:block;width:100%;max-width:30px;background:var(--accent);border-radius:4px 4px 2px 2px;opacity:.45;min-height:2px}
 .cols .c i.last,.cols .c:hover i{opacity:1}
 .cols .c span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .cols-x{display:flex;gap:8px;margin-top:6px}
@@ -671,7 +676,7 @@ a.btn svg{width:16px;height:16px}
 .mon-date{color:var(--muted)}
 .mon-clock{font-family:var(--f-display);font-weight:600;font-size:2.6em;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 /* Плашка поверх экрана: не занимает строку сетки, экран не прыгает при потере связи. */
-.mon-offline{position:absolute;top:calc(2.2vh + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2;padding:.6vh 1.2vw;border-radius:999px;background:var(--crit-soft);color:var(--crit);font-weight:600;font-size:.9em;white-space:nowrap;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.mon-offline{position:absolute;top:calc(2.2vh + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2;padding:.6vh 1.2vw;border-radius:999px;background:var(--crit-soft);color:var(--crit);font-weight:600;font-size:.9em;white-space:nowrap}
 .mon-offline.mon-wait{background:var(--fill-2);color:var(--muted)}
 .mon-kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.9vw}
 .mk{background:var(--sheen),var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--hl),var(--shadow);border-radius:1.4vw;padding:1.3vh 1.1vw;position:relative;overflow:hidden;display:grid;gap:.5vh}
@@ -737,7 +742,7 @@ a.btn svg{width:16px;height:16px}
 .mon-duty-next{color:var(--muted);min-width:0;overflow-wrap:anywhere}
 .mon-foot{display:flex;justify-content:space-between;gap:2vw;color:var(--muted);font-size:.75em;white-space:nowrap;overflow:hidden}
 .mon-foot span{overflow:hidden;text-overflow:ellipsis}
-.mon-ctl{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 3.4vh);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:var(--sheen),var(--glass-strong);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--hl),var(--shadow-lg);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);z-index:45;transition:opacity .4s,transform .4s;font-size:14px}
+.mon-ctl{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 3.4vh);transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:var(--sheen),var(--glass-strong);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--hl),var(--shadow-lg);;z-index:45;transition:opacity .4s,transform .4s;font-size:14px}
 .mon-ctl button{width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--fg);display:grid;place-items:center;transition:background .15s,transform .12s;cursor:pointer}
 .mon-ctl button:hover{background:var(--hover)}
 .mon-ctl button:active{transform:scale(.92)}
@@ -962,7 +967,7 @@ tr.sel > td,table.recs tr.rec-row.sel td{background:var(--accent-soft)}
 .vstep .step svg{width:14px;height:14px}
 .vstep .step.done{border:0;background:var(--ok-bg);color:var(--ok-fg)}
 .vstep .step.cur{border:0;background:var(--accent);color:var(--accent-fg);box-shadow:0 0 0 5px var(--accent-soft)}
-.vstep.is-cur{background:linear-gradient(90deg,var(--accent-soft),transparent 85%);border-radius:var(--r-sm);margin:2px -10px;padding:9px 10px}
+.vstep.is-cur{background:var(--accent-soft);border-radius:var(--r-sm);margin:2px -10px;padding:9px 10px}
 .vstep.is-cur::before{left:22px;top:calc(9px + 26px)}
 .vstep.is-cur b{font-size:14px}
 .vstep.is-next b{color:var(--muted);font-weight:500}

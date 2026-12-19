@@ -92,7 +92,7 @@ export function PartyDirectory() {
       </div>
       <div className="tbl-wrap">
         <table className="cat-tbl party-dir">
-          <thead><tr><th>ФИО</th><th>Подразделение или должность</th><th>Почта</th><th>Активно</th><th aria-label="Действия" /></tr></thead>
+          <thead><tr><th scope="col">ФИО</th><th scope="col">Подразделение или должность</th><th scope="col">Почта</th><th scope="col">Активно</th><th scope="col" aria-label="Действия" /></tr></thead>
           <tbody>
             {list.isPending && <tr><td colSpan={5} className="hint">Загрузка…</td></tr>}
             {list.isError && <tr><td colSpan={5} className="form-error">{list.error.message}</td></tr>}

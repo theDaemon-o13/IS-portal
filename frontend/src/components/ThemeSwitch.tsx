@@ -20,6 +20,12 @@ export function ThemeSwitch() {
     applyThemeMode(document.documentElement, mode);
     saveThemeMode(storage(), mode);
   }, [mode]);
+  // Тема, выбранная в палитре Ctrl K.
+  useEffect(() => {
+    const sync = () => setMode(loadThemeMode(storage()));
+    window.addEventListener('ibportal-theme', sync);
+    return () => window.removeEventListener('ibportal-theme', sync);
+  }, []);
 
   return (
     <div className="seg-top" role="group" aria-label="Оформление">

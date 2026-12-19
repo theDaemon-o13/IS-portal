@@ -528,19 +528,18 @@ describe('Автоматизации и их задачи', () => {
     await ui.click(`[...document.querySelectorAll('details.run-log summary')][0]`, 'журнал запусков');
     await ui.waitFor(`[...document.querySelectorAll('details.run-log tbody tr')].some((tr) => tr.textContent.includes('«Проверить сейчас»'))`, 'строка запуска');
 
-    // Доска: только задачи второго правила, выбрать обе и в архив.
-    await ui.goto(`/tasks?automation=${r2.id}`);
-    await ui.waitFor(`document.querySelectorAll('article.card').length === 2`, 'две задачи правила');
-    await ui.click($.button('Выбрать'), '«Выбрать»');
-    for (const el of await ui.evaluate(`[...document.querySelectorAll('article.card')].map((c) => c.dataset.task)`)) {
-      await ui.click(`document.querySelector('article.card[data-task="${el}"]')`, 'карточка');
-    }
-    await ui.waitFor(`document.querySelector('.tasks-bulk')?.textContent.includes('Выбрано: 2')`, 'выбрано 2');
-    assert.equal(await ui.evaluate(`location.search.includes('task=')`), false, 'в режиме выбора карточка не открывается');
-    await ui.click($.button('Архивировать выбранные'));
-    await ui.waitFor(`${dlg}?.querySelector('[data-testid=task-bulk-preview]')?.textContent.includes('Уйдёт в архив: 2')`, 'предпросмотр');
-    await act('Архивировать', dlg, 'POST', '/tasks/bulk-archive/apply');
-    await ui.waitFor(`!${dlg} && document.querySelectorAll('article.card').length === 0`, 'задачи ушли в архив');
+    // Список задач (1.16.0): только задачи второго правила, выбрать обе и в архив массовым действием.
+    await ui.goto(`/tasks?mode=list&automation=${r2.id}`);
+    const lrows = `document.querySelectorAll('[data-testid=task-list] tbody tr[data-task]')`;
+    await ui.waitFor(`${lrows}.length === 2`, 'две задачи правила');
+    await ui.click(`document.querySelector('[data-testid=task-list] thead input[type=checkbox]')`, 'выбрать все');
+    await ui.waitFor(`document.querySelector('.tl-bulk')?.textContent.includes('Выбрано: 2')`, 'выбрано 2');
+    assert.equal(await ui.evaluate(`location.search.includes('task=')`), false, 'выбор не открывает карточку');
+    await ui.click($.button('В архив', `document.querySelector('.tl-bulk')`));
+    const mArch = ui.mark();
+    await ui.click($.button('Изменить 2'), 'подтвердить');
+    assert.equal((await ui.request(mArch, 'POST', '/tasks/bulk/archive')).status, 200);
+    await ui.waitFor(`${lrows}.length === 0`, 'задачи ушли в архив');
     assert.equal((await tasksOf(r2.id, true)).length, 2);
   });
 });

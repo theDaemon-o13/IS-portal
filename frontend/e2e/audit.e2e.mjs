@@ -132,8 +132,9 @@ describe('Журнал', () => {
     // Карточка задачи: комментарии есть, истории нет; API истории — 403.
     await ui.goto(`/tasks?task=${task.id}`);
     await ui.waitFor(`document.querySelector('aside.drawer .dr-title')?.textContent === ${JSON.stringify(task.title)}`, 'карточка задачи');
-    await ui.waitFor(`[...document.querySelectorAll('aside.drawer .eyebrow')].some((e) => e.textContent.startsWith('Комментарии'))`, 'комментарии видны');
-    assert.ok(!(await ui.evaluate(`[...document.querySelectorAll('aside.drawer .eyebrow')].some((e) => e.textContent === 'История изменений')`)), 'истории в карточке нет');
+    // 1.16.0: «Обсуждение / История» — вкладки; без права истории вкладки «История» нет.
+    await ui.waitFor(`[...document.querySelectorAll('aside.drawer [role=tab]')].some((e) => e.textContent.startsWith('Обсуждение'))`, 'комментарии видны');
+    assert.ok(!(await ui.evaluate(`[...document.querySelectorAll('aside.drawer [role=tab]')].some((e) => e.textContent === 'История') || [...document.querySelectorAll('aside.drawer .eyebrow')].some((e) => e.textContent === 'История изменений')`)), 'истории в карточке нет');
     assert.equal((await api('GET', `/api/v1/tasks/${task.id}/history`)).status, 403);
     assert.equal((await api('GET', '/api/v1/audit/export')).status, 403);
   });

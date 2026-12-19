@@ -14,7 +14,17 @@ export type TaskBoard = Res<'/api/v1/tasks/board', 'get'>;
 export type BoardColumn = TaskBoard['columns'][number];
 export type SystemChainCell = BoardColumn['systemChains'][number];
 export type BoardColumnPage = Res<'/api/v1/tasks/board/column', 'get'>;
-export interface BoardFilter { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; q?: string; group: boolean }
+export interface BoardFilter {
+  archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; q?: string; group: boolean;
+  /** 1.16.0: быстрый вид, источники и исполнители (несколько), срок, приоритет, колонка (список), период «Выполнено». */
+  view?: 'mine' | 'unassigned' | 'overdue' | 'review';
+  sources?: string[];
+  assignees?: string[];
+  due?: 'overdue' | 'today' | 'week' | 'none';
+  priorityId?: string;
+  status?: string;
+  done?: 'period' | 'all';
+}
 const boardQs = (f: BoardFilter) => {
   const p = new URLSearchParams({ archived: String(f.archived), group: String(f.group) });
   if (f.categoryId) p.set('categoryId', f.categoryId);
@@ -22,8 +32,23 @@ const boardQs = (f: BoardFilter) => {
   if (f.overdue) p.set('overdue', 'true');
   if (f.chainId) p.set('chainId', f.chainId);
   if (f.q?.trim()) p.set('q', f.q.trim());
+  if (f.view) p.set('view', f.view);
+  if (f.sources?.length) p.set('sources', f.sources.join(','));
+  if (f.assignees?.length) p.set('assignees', f.assignees.join(','));
+  if (f.due) p.set('due', f.due);
+  if (f.priorityId) p.set('priorityId', f.priorityId);
+  if (f.status) p.set('status', f.status);
+  if (f.done) p.set('done', f.done);
   return p;
 };
+/** Список задач (1.16.0). */
+export type TaskListPage = Res<'/api/v1/tasks/list', 'get'>;
+export type TaskViews = TaskListPage['views'];
+export type ListChainRow = TaskListPage['systemChains'][number];
+export type BulkAction = 'take' | 'assign' | 'status' | 'due' | 'priority' | 'archive' | 'restore';
+export type BulkBody = Omit<Body<'/api/v1/tasks/bulk/{action}', 'post'>, 'items'>;
+export type BulkResult = Res<'/api/v1/tasks/bulk/{action}', 'post'>;
+export const BULK_MAX = 500;
 export type Task = TaskPage['items'][number];
 export type TaskDetail = Res<'/api/v1/tasks/{id}', 'get'>;
 export type TaskComment = Res<'/api/v1/tasks/{id}/comments', 'get'>['items'][number];
@@ -32,6 +57,8 @@ export type MailDraft = Res<'/api/v1/tasks/mail-draft', 'post'>;
 export type NewTask = Body<'/api/v1/tasks', 'post'>;
 export type TaskPatch = Body<'/api/v1/tasks/{id}', 'patch'>;
 export type TaskSummary = Res<'/api/v1/tasks/summary', 'get'>;
+/** «Мой день» (1.16.0). */
+export type MyDay = Res<'/api/v1/me/today', 'get'>;
 export type TaskBulkPreview = Res<'/api/v1/tasks/bulk-delete/preview', 'post'>;
 export type TaskBulkResult = Res<'/api/v1/tasks/bulk-delete/apply', 'post'>;
 /** Фильтр отчёта: период — по дате создания (по умолчанию), сроку или выполнению; даты YYYY-MM-DD включительно. */
@@ -57,7 +84,17 @@ export type SystemDiscoverPreview = Res<'/api/v1/task-chains/discover-system/pre
 export const tasksApi = {
   list: (q: { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; statusId?: string }) =>
     request<TaskPage>('GET', `/api/v1/tasks?archived=${q.archived}${q.categoryId ? `&categoryId=${q.categoryId}` : ''}${q.automationId ? `&automationId=${q.automationId}` : ''}${q.overdue ? '&overdue=true' : ''}${q.chainId ? `&chainId=${q.chainId}` : ''}${q.statusId ? `&statusId=${q.statusId}` : ''}`),
+  myDay: () => request<MyDay>('GET', '/api/v1/me/today'),
   board: (f: BoardFilter) => request<TaskBoard>('GET', `/api/v1/tasks/board?${boardQs(f).toString()}`),
+  taskList: (f: BoardFilter, sort: string, dir: 'asc' | 'desc', cursor?: string, limit = 50) => {
+    const p = boardQs(f);
+    p.set('sort', sort);
+    p.set('dir', dir);
+    p.set('limit', String(limit));
+    if (cursor) p.set('cursor', cursor);
+    return request<TaskListPage>('GET', `/api/v1/tasks/list?${p.toString()}`);
+  },
+  bulk: (action: BulkAction, items: TaskRef[], body: BulkBody = {}) => request<BulkResult>('POST', `/api/v1/tasks/bulk/${action}`, { items, ...body }),
   boardColumn: (f: BoardFilter, statusId: string, cursor: string) => {
     const p = boardQs(f);
     p.set('statusId', statusId);
@@ -93,6 +130,17 @@ export const tasksApi = {
     return request<TaskStats>('GET', `/api/v1/tasks/stats?${p.toString()}`);
   },
   mailDraft: (raw: string) => request<MailDraft>('POST', '/api/v1/tasks/mail-draft', { raw }),
+  /** Список с текущими фильтрами в Excel (1.16.0) — тот же файл, что у отчёта, право tasks.report. */
+  async listXlsx(f: BoardFilter): Promise<{ blob: Blob; fileName: string }> {
+    const p = boardQs({ ...f, group: false });
+    if (!f.done) p.set('done', 'all');
+    const res = await fetch(`/api/v1/tasks/list.xlsx?${p.toString()}`, { credentials: 'same-origin' });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+      throw new ApiError(res.status, data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? 'Не удалось выгрузить список');
+    }
+    return { blob: await res.blob(), fileName: fileNameFrom(res.headers.get('Content-Disposition'), 'список задач.xlsx') };
+  },
   // Отчёт в Excel (релиз 1.2.0) — по праву tasks.report; больше 100 000 задач — 409 «Сузьте период».
   async report(f: TaskReportFilter): Promise<{ blob: Blob; fileName: string }> {
     const p = new URLSearchParams();
@@ -138,12 +186,14 @@ export const tkeys = {
   all: ['tasks'] as const,
   list: (archived: boolean, categoryId: string, overdue = false, automationId = '', chainId = '') => ['tasks', 'list', archived, categoryId, overdue, automationId, chainId] as const,
   board: (f: BoardFilter) => ['tasks', 'board', f] as const,
+  taskList: (f: BoardFilter, sort: string, dir: string) => ['tasks', 'list-v2', f, sort, dir] as const,
   /** Задачи системной цепочки в колонке — раскрытая карточка и «Взять себе все». */
   chainColumn: (archived: boolean, chainId: string, statusId: string) => ['tasks', 'list', archived, 'chain-column', chainId, statusId] as const,
   detail: (id: string) => ['tasks', 'detail', id] as const,
   comments: (id: string) => ['tasks', 'comments', id] as const,
   history: (id: string) => ['tasks', 'history', id] as const,
   summary: ['tasks', 'summary'] as const,
+  myDay: ['tasks', 'my-day'] as const,
   chains: ['tasks', 'chains'] as const,
   chainList: (q: object) => ['tasks', 'chains', 'list', q] as const,
   chain: (id: string) => ['tasks', 'chains', 'detail', id] as const,

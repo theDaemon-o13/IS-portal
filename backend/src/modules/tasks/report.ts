@@ -26,6 +26,9 @@ export interface TaskReportFilter {
   overdue?: boolean;
   /** С задачами из архива. */
   archived?: boolean;
+  /** Выгрузка списка задач (1.16.0): задачи, отобранные фильтром списка (boardWhere), и его описание для листа «Параметры». */
+  ids?: readonly string[];
+  listFilter?: string;
 }
 
 /** Названия колонок 1.1.0 по умолчанию: журнал до обновления записывал статус текстом. */
@@ -46,6 +49,7 @@ function whereSql(f: TaskReportFilter, today: string, tz: string): Prisma.Sql {
   if (f.categoryId) parts.push(Prisma.sql`t.category_id = ${f.categoryId}::uuid`);
   if (f.statusId) parts.push(Prisma.sql`t.status_id = ${f.statusId}::uuid`);
   if (f.overdue) parts.push(Prisma.sql`t.due_date < COALESCE((t.completed_at AT TIME ZONE ${tz})::date, ${today}::date)`);
+  if (f.ids) parts.push(Prisma.sql`t.id::text = ANY(${[...f.ids]}::text[])`);
   return Prisma.join(parts, ' AND ');
 }
 
@@ -159,7 +163,10 @@ export async function exportTaskReport(db: Db, actor: Actor, f: TaskReportFilter
   const names = await filterNames(db, f);
   const info = wb.addWorksheet('Параметры');
   info.columns = [{ key: 'k', width: 22 }, { key: 'v', width: 60 }];
-  for (const [k, v] of [
+  const rowsInfo: (readonly [string, string])[] = f.ids
+    ? [['Сформирован', fmt(todayIso())], ['Список задач', f.listFilter ?? 'текущие фильтры'], ['Задач', String(lines.length)]]
+    : [];
+  for (const [k, v] of rowsInfo.length ? rowsInfo : [
     ['Сформирован', `${fmt(todayIso())}`],
     ['Период', `${PERIOD_LABEL[f.period ?? 'created']}: ${f.from ? fmt(f.from) : '…'} — ${f.to ? fmt(f.to) : '…'}`],
     ['Исполнитель', names.assignee ?? 'все'], ['Автор', names.creator ?? 'все'], ['Категория', names.category ?? 'все'], ['Колонка', names.status ?? 'все'],
@@ -170,10 +177,13 @@ export async function exportTaskReport(db: Db, actor: Actor, f: TaskReportFilter
   await db.auditLog.create({
     data: {
       userId: actor.id, action: 'tasks.report_exported', entity: 'task', entityId: 'report', ip: actor.ip,
-      diff: { summary: `Отчёт по задачам выгружен в Excel: ${lines.length} задач`, actorRoles: [...actor.roleNames], filter: { ...f }, rows: lines.length },
+      diff: {
+        summary: f.ids ? `Список задач выгружен в Excel: ${lines.length} задач` : `Отчёт по задачам выгружен в Excel: ${lines.length} задач`,
+        actorRoles: [...actor.roleNames], filter: { ...f, ids: undefined }, rows: lines.length,
+      },
     },
   });
-  return { fileName: `Отчёт по задачам ${todayIso()}.xlsx`, buffer };
+  return { fileName: f.ids ? `Список задач ${todayIso()}.xlsx` : `Отчёт по задачам ${todayIso()}.xlsx`, buffer };
 }
 
 async function filterNames(db: Db, f: TaskReportFilter) {

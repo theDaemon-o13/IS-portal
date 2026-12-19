@@ -1,17 +1,21 @@
-// Скриншоты экранов «Океан» (1.13.0, задание 1.13.0, раздел 7): обе темы и ширина 375 px, для проверки глазами.
+// Скриншоты экранов «Дизайн v2» (1.16.0, задание, раздел 12): обе темы, 1440 и 375 px, для проверки глазами.
 // Не тест сравнения и не входит в полный прогон (не *.e2e.mjs). Запуск: npm run test:e2e -- e2e/screens.shot.mjs
-// SHOTS=dashboard,tasks — только эти экраны; SHOTS_DIR — каталог (по умолчанию docs/design/ocean/screens).
+// SHOTS=dashboard,tasks — только эти экраны; SHOTS_DIR — каталог (по умолчанию docs/design/v2/screens).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, it } from 'node:test';
 import { launchBrowser, sleep } from './browser.mjs';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5174';
-const DIR = process.env.SHOTS_DIR ?? new URL('../../docs/design/ocean/screens/', import.meta.url).pathname;
+const DIR = process.env.SHOTS_DIR ?? new URL('../../docs/design/v2/screens/', import.meta.url).pathname;
 const ONLY = (process.env.SHOTS ?? '').split(',').filter(Boolean);
 const SCREENS = [
+  ['today', '/today'],
   ['dashboard', '/dashboard'],
-  ['tasks', '/tasks'],
+  ['tasks', '/tasks?mode=list'],
+  ['tasks-board', '/tasks?mode=board'],
+  // Карточка задачи (п. 6.5): первая вымышленная задача, id подставляется после создания.
+  ['tasks-card', '/tasks?mode=list&task=FIRST'],
   ['registers', '/registers'],
   ['vulns', '/vulns'],
   ['assets', '/assets'],
@@ -39,7 +43,7 @@ async function shot(name, theme, width) {
   const height = width < 500 ? 812 : 1000;
   await ui.viewport(width, height);
   // Тема — кнопкой переключателя (как пользователь); без переключателя на странице — атрибутом.
-  const title = theme === 'ocean' ? 'Тема «Океан»' : 'Тема «Чёрный океан»';
+  const title = theme === 'light' ? 'Белая тема' : 'Чёрная тема';
   await ui.evaluate(`(() => { const b = document.querySelector('.seg-top button[title=${JSON.stringify(title).replace(/"/g, '\\"')}]');
     if (b) b.click(); else { localStorage.setItem('ibportal.theme', ${JSON.stringify(theme)}); document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); } })()`);
   await sleep(1300);
@@ -50,16 +54,37 @@ it('скриншоты экранов в обеих темах и на 375 px', 
   // Вход — сначала скриншот формы.
   await ui.goto('/login');
   await ui.waitFor(`!!document.querySelector('input[name=username]')`, 'форма входа');
-  if (!ONLY.length || ONLY.includes('login')) for (const t of ['ocean', 'black']) await shot('login', t, 1440);
+  if (!ONLY.length || ONLY.includes('login')) for (const t of ['light', 'dark']) await shot('login', t, 1440);
   await ui.type(`document.querySelector('input[name=username]')`, process.env.E2E_LOGIN);
   await ui.type(`document.querySelector('input[name=password]')`, process.env.E2E_PASSWORD);
   await ui.click(`document.querySelector('form button[type=submit]')`);
   await ui.waitFor(`location.pathname !== '/login'`, 'вход');
+  let firstTask = null;
+  // Вымышленные задачи для «Задач» (на одноразовой базе e2e пусто): свои, без исполнителя, просроченные.
+  if (SCREENS.some(([n]) => n.startsWith('tasks'))) {
+    const me = await ui.evaluate(`fetch('/api/v1/auth/me').then((r) => r.json()).then((j) => j.user.id)`);
+    const cat = await ui.evaluate(`fetch('/api/v1/catalogs/task_categories/items').then((r) => r.json()).then((j) => (j.items.find((c) => !c.systemKey) ?? j.items[0]).id)`);
+    const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const demo = [
+      ['Обновить пакет openssl на хостах группы «Сервис А» (CVE-2099-10001)', me, day(-3)],
+      ['Проверить права в АБС после увольнения Иванова И.', me, day(0)],
+      ['Согласовать исключение для правила DLP «Отдел Б»', me, day(4)],
+      ['Разобрать письмо: подозрительная рассылка «Счёт на оплату»', null, day(1)],
+      ['Пересмотреть доступ подрядчика к тестовому стенду', null, day(-1)],
+      ['Подготовить отчёт по уязвимостям за месяц', me, day(9)],
+      ['Закрыть CVE-2099-10002 на сервере приложений', null, null],
+    ];
+    for (const [title, assigneeId, dueDate] of demo) {
+      const body = JSON.stringify({ title, categoryId: cat, assigneeId, dueDate });
+      const id = await ui.evaluate(`fetch('/api/v1/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(body)} }).then((r) => r.json()).then((j) => j.id)`);
+      firstTask ??= id;
+    }
+  }
   for (const [name, path] of SCREENS) {
     await ui.viewport(1440, 1000);
-    await ui.goto(path);
+    await ui.goto(path.replace('FIRST', firstTask ?? ''));
     await sleep(1500);
-    for (const t of ['ocean', 'black']) await shot(name, t, 1440);
-    await shot(name, 'ocean', 375);
+    for (const t of ['light', 'dark']) await shot(name, t, 1440);
+    for (const t of ['light', 'dark']) await shot(name, t, 375);
   }
 });

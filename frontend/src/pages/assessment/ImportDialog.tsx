@@ -94,7 +94,7 @@ export function ImportDialog({ a, onClose }: { a: Assessment; onClose: () => voi
               {preview.profile.length > 0 && (
                 <div className="tbl-wrap">
                   <table>
-                    <thead><tr><th>Профиль</th><th>Было</th><th>Станет</th></tr></thead>
+                    <thead><tr><th scope="col">Профиль</th><th scope="col">Было</th><th scope="col">Станет</th></tr></thead>
                     <tbody>{preview.profile.map((p) => <tr key={p.label}><td>{p.label}</td><td>{p.from || '—'}</td><td>{p.to}</td></tr>)}</tbody>
                   </table>
                 </div>
@@ -102,7 +102,7 @@ export function ImportDialog({ a, onClose }: { a: Assessment; onClose: () => voi
               {preview.changes.length > 0 && (
                 <div className="tbl-wrap sa-imp-tbl">
                   <table>
-                    <thead><tr><th>Раздел</th><th>Было</th><th>Станет</th><th>Комментарий</th></tr></thead>
+                    <thead><tr><th scope="col">Раздел</th><th scope="col">Было</th><th scope="col">Станет</th><th scope="col">Комментарий</th></tr></thead>
                     <tbody>
                       {preview.changes.map((c) => (
                         <tr key={c.code}>
