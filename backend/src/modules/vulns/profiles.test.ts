@@ -12,7 +12,7 @@ describe('профиль из имени файла', () => {
     ['Scan_Linux_2026-11-01.xlsx', 'Linux'],
     ['scan-linux.xlsx', 'Linux'],
     ['SCANLINUX 2026.xlsx', 'Linux'],
-    ['ХумоОнлайн_Linux_2026_10_15.xlsx', 'Linux'],
+    ['ПримерОнлайн_Linux_2026_10_15.xlsx', 'Linux'],
     ['Scan_PostgreSQL.xlsx', 'PostgreSQL'],
     ['скан БД 2026.xlsx', 'БД'],
     ['рабочие_станции_2026.xlsx', 'Рабочие станции'],

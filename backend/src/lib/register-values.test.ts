@@ -22,7 +22,7 @@ const field = (type: FieldDef['type'], extra: Partial<FieldDef> = {}): FieldDef 
   ({ id: `f-${type}`, label: type, type, options: [], calcRule: null, archived: false, ...extra });
 
 const users: UserRef[] = [
-  { id: 'u1', login: 'd.rakhimov', fullName: 'Д. Ромашов', isActive: true },
+  { id: 'u1', login: 'd.romashov', fullName: 'Д. Ромашов', isActive: true },
   { id: 'u2', login: 's.karimova', fullName: 'С. Калинова', isActive: true },
   { id: 'u3', login: 'a.nazarov', fullName: 'А. Незнамов', isActive: true },
   { id: 'u4', login: 'a.nazarov2', fullName: 'А. Незнамов', isActive: true },
@@ -246,7 +246,7 @@ describe('ячейки Excel', () => {
 
   it('сотрудник: по логину в скобках; по ФИО — только если имя единственное', () => {
     const u = field('user');
-    expect(parseCell(u, 'Д. Ромашов (d.rakhimov)', ctx)).toEqual({ ok: true, value: 'u1' });
+    expect(parseCell(u, 'Д. Ромашов (d.romashov)', ctx)).toEqual({ ok: true, value: 'u1' });
     expect(parseCell(u, 'Кто угодно (s.karimova)', ctx)).toEqual({ ok: true, value: 'u2' });
     expect(parseCell(u, 'С. Калинова', ctx)).toEqual({ ok: true, value: 'u2' });
     const twin = parseCell(u, 'А. Незнамов', ctx);
@@ -259,9 +259,9 @@ describe('ячейки Excel', () => {
 
   it('экспорт сотрудника — «ФИО (логин)», на экране — ФИО', () => {
     const m = new Map(users.map((x) => [x.id, x]));
-    expect(displayValue(field('user'), 'u1', { users: m, userWithLogin: true })).toBe('Д. Ромашов (d.rakhimov)');
+    expect(displayValue(field('user'), 'u1', { users: m, userWithLogin: true })).toBe('Д. Ромашов (d.romashov)');
     expect(displayValue(field('user'), 'u1', { users: m })).toBe('Д. Ромашов');
-    expect(findUser('Д. Ромашов (d.rakhimov)', users).ok).toBe(true);
+    expect(findUser('Д. Ромашов (d.romashov)', users).ok).toBe(true);
   });
 
   it('разбор чисел и дат из текста', () => {

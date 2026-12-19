@@ -34,7 +34,7 @@ const catalog = groups.SYSTEM_TYPES_CATALOG;
 const typeId = async (tx: Tx, value: string) => (await tx.catalogItem.findFirstOrThrow({ where: { catalogCode: catalog, value, deletedAt: null } })).id;
 
 async function makeGroup(tx: Tx, x: VulnFixture, ...types: string[]) {
-  return groups.createGroup(tx, x.actor, { name: unique('Хумо Онлайн'), kind: 'service', systemTypeIds: await Promise.all(types.map((t) => typeId(tx, t))) });
+  return groups.createGroup(tx, x.actor, { name: unique('Пример Онлайн'), kind: 'service', systemTypeIds: await Promise.all(types.map((t) => typeId(tx, t))) });
 }
 
 describe('seed профилей', () => {

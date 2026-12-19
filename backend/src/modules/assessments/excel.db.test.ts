@@ -65,7 +65,7 @@ describe('самооценка: импорт Excel', () => {
       const res = await importAssessment(tx, await x.as(), id, file, { dryRun: false, version: v });
       expect(res).toMatchObject({ applied: true, version: v + 1 });
       const d = await svc.getAssessment(tx, id);
-      expect(d).toMatchObject({ total: 34, answered: 24, sections: 28, preliminary: true, assessedOn: '2025-07-07', profile: { organization: 'ЗАО МДО "Хумо"', employees: 1800 } });
+      expect(d).toMatchObject({ total: 34, answered: 24, sections: 28, preliminary: true, assessedOn: '2025-07-07', profile: { organization: 'ООО "Пример"', employees: 500 } });
       expect(d.score.domains.map((s) => s.sum)).toEqual([5, 4, 5, 2, 3, 5, 1, 2, 6, 1, 0]);
       expect(d.answers.filter((a) => a.code.startsWith('11.')).every((a) => a.level === null)).toBe(true);
       expect(d.answers.find((a) => a.code === '1.1')?.comment).toBe('Секрет импорта');

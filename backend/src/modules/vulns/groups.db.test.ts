@@ -64,7 +64,7 @@ describe('уязвимости: группы и узлы', () => {
     inTx(async (tx) => {
       const t = await types(tx);
       const admin = await actorFor(tx, (await makeUser(tx, ['super_admin'])).id);
-      const name = unique('Хумо Онлайн');
+      const name = unique('Пример Онлайн');
       const g = await groups.createGroup(tx, admin, { name: `  ${name}  `, kind: 'service', systemTypeIds: [t.by('Серверы'), t.by('БД')] });
       expect(g).toMatchObject({ name, kind: 'service', kindLabel: 'Сервис', system: false });
       expect(g.nodes.map((n) => n.label)).toEqual(['БД', 'Серверы']);

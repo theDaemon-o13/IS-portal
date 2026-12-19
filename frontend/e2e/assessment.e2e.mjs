@@ -331,7 +331,7 @@ describe('Самооценка', () => {
     assert.equal(applied.status, 200);
     await ui.waitFor(`!document.querySelector('[role=dialog]') && document.querySelector('[data-testid=sa-total]')?.textContent === '34'`, 'итог 34 после импорта');
     await ui.waitFor(`/Импорт применён: разделов изменено \\d+\\. Итог 34 из 96/.test(document.querySelector('.toast.on')?.textContent ?? '')`, 'уведомление об импорте');
-    assert.equal((await ok('GET', `/api/v1/assessments/${a.id}`)).profile.organization, 'ЗАО МДО "Хумо"');
+    assert.equal((await ok('GET', `/api/v1/assessments/${a.id}`)).profile.organization, 'ООО "Пример"');
 
     m = ui.mark();
     await ui.click($.button('Выгрузить .xlsx'), '«Выгрузить .xlsx»');

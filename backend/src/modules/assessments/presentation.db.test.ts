@@ -39,13 +39,13 @@ describe('самооценка: подпись презентации (Д5)', ()
       const before = await app.inject({ url: '/api/v1/assessments/presentation-settings', headers: O });
       expect(before.json()).toEqual({ signature: SIGNATURE_DEFAULT });
 
-      const put = await app.inject({ method: 'PUT', url: '/api/v1/settings/presentation', headers: A, payload: { signature: '  Отдел ИБ   ЗАО «Хумо» ', version } });
+      const put = await app.inject({ method: 'PUT', url: '/api/v1/settings/presentation', headers: A, payload: { signature: '  Отдел ИБ   ООО «Пример» ', version } });
       expect(put.statusCode).toBe(200);
-      expect(put.json()).toEqual({ signature: 'Отдел ИБ ЗАО «Хумо»', version: version + 1 });
-      expect((await app.inject({ url: '/api/v1/assessments/presentation-settings', headers: O })).json()).toEqual({ signature: 'Отдел ИБ ЗАО «Хумо»' });
+      expect(put.json()).toEqual({ signature: 'Отдел ИБ ООО «Пример»', version: version + 1 });
+      expect((await app.inject({ url: '/api/v1/assessments/presentation-settings', headers: O })).json()).toEqual({ signature: 'Отдел ИБ ООО «Пример»' });
       const log = await tx.auditLog.findMany({ where: { action: 'settings.presentation.updated', userId: admin.id } });
       expect(log).toHaveLength(1);
-      expect(log[0]?.diff).toMatchObject({ before: { signature: SIGNATURE_DEFAULT }, after: { signature: 'Отдел ИБ ЗАО «Хумо»' } });
+      expect(log[0]?.diff).toMatchObject({ before: { signature: SIGNATURE_DEFAULT }, after: { signature: 'Отдел ИБ ООО «Пример»' } });
 
       // Устаревшая версия — 409; пусто — 400.
       expect((await app.inject({ method: 'PUT', url: '/api/v1/settings/presentation', headers: A, payload: { signature: 'Ещё', version } })).statusCode).toBe(409);

@@ -20,7 +20,7 @@ const EnvSchema = z.object({
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET должен быть не короче 32 символов'),
   FILES_DIR: z.string().default('/data/files'),
   // Адреса прокси, которым верим в X-Forwarded-For (IP и подсети через запятую): nginx портала
-  // с постоянным адресом в сети front (compose). За PT AF или балансировщиком — добавить его адрес.
+  // с постоянным адресом в сети front (compose). За WAF или балансировщиком — добавить его адрес.
   TRUSTED_PROXY_IPS: z.string().default('127.0.0.1,::1').superRefine(checkIpList),
   // Адреса настенных мониторов (IP и подсети через запятую). Пусто — вход киоска запрещён.
   MONITOR_ALLOWED_IPS: z.string().default('').superRefine(checkIpList),

@@ -325,7 +325,7 @@ input[type=file]::file-selector-button{border:0;background:var(--fill);color:var
       <div class="me">
         <label for="role">Демо: войти как</label>
         <select id="role">
-          <option value="owner">Ш. Березин — роль «Самооценка»</option>
+          <option value="owner">Ш. Иванов — роль «Самооценка»</option>
           <option value="none">И. Машарипов — Сотрудник ИБ</option>
         </select>
         <small id="perms"></small>
@@ -759,10 +759,10 @@ const METH = {
 const A2025 = {
  "title": "Экспресс-оценка 2025",
  "date": "2025-07-07",
- "organization": "ЗАО МДО \"Хумо\"",
- "respondent": "Березин Сергей",
+ "organization": "ООО \"Пример\"",
+ "respondent": "Иванов Иван",
  "position": "Руководитель отдела по информационной безопасности",
- "employees": 1800,
+ "employees": 500,
  "answers": {
   "1.1": {
    "level": 2,
@@ -876,9 +876,9 @@ const SECTIONS=[];METH.domains.forEach(d=>d.sections.forEach(s=>{s.domain=d.no;S
 const SEC=Object.fromEntries(SECTIONS.map(s=>[s.code,s]));
 const KEYS=METH.rules.effectiveRequiresMaxIn;
 const LVL={1:'Базовый',2:'Средний',3:'Высокий',4:'Продвинутый'};
-const PEOPLE=['Ш. Березин','И. Машарипов','Д. Ромашов','С. Калинова'];
+const PEOPLE=['Ш. Иванов','И. Машарипов','Д. Ромашов','С. Калинова'];
 const ROLES={
-  owner:{name:'Ш. Березин',role:'Самооценка',perms:['view','edit']},
+  owner:{name:'Ш. Иванов',role:'Самооценка',perms:['view','edit']},
   none:{name:'И. Машарипов',role:'Сотрудник ИБ',perms:[]}
 };
 const STATUS={draft:['Черновик','acc'],approved:['Зафиксирована','low'],archived:['Архив','']};
@@ -889,15 +889,15 @@ let seq=1;
 function blankAnswers(){return Object.fromEntries(SECTIONS.map(s=>[s.code,{level:null,target:null,comment:'',owner:null,hist:[]}]))}
 const a1={id:'a'+seq++,title:'Экспресс-оценка 2025',date:A2025.date,status:'approved',example:false,
   profile:{org:A2025.organization,respondent:A2025.respondent,position:A2025.position,employees:A2025.employees},
-  approvedBy:'Ш. Березин',approvedAt:A2025.date,answers:blankAnswers(),
-  log:[{at:fmtD(A2025.date),txt:'Импорт из файла «Чек-лист оценки уровня кибербезопасности.xlsx»'},{at:fmtD(A2025.date),txt:'Зафиксирована: 34 из 96 · Ш. Березин'}]};
+  approvedBy:'Ш. Иванов',approvedAt:A2025.date,answers:blankAnswers(),
+  log:[{at:fmtD(A2025.date),txt:'Импорт из файла «Чек-лист оценки уровня кибербезопасности.xlsx»'},{at:fmtD(A2025.date),txt:'Зафиксирована: 34 из 96 · Ш. Иванов'}]};
 for(const [c,v] of Object.entries(A2025.answers)){a1.answers[c].level=v.level;a1.answers[c].comment=v.comment||''}
 
 const a2={id:'a'+seq++,title:'Экспресс-оценка 2026',date:todayIso(),status:'draft',example:true,
-  profile:{...a1.profile},answers:JSON.parse(JSON.stringify(a1.answers)),log:[{at:'01.10 09:12',txt:'Создана копией «Экспресс-оценка 2025» · Ш. Березин'}]};
+  profile:{...a1.profile},answers:JSON.parse(JSON.stringify(a1.answers)),log:[{at:'01.10 09:12',txt:'Создана копией «Экспресс-оценка 2025» · Ш. Иванов'}]};
 Object.values(a2.answers).forEach(x=>{x.comment='';x.hist=[]});
 const ch={'5.1':[2,'Процедура управления уязвимостями утверждена'],'5.3':[2,'Сроки устранения установлены, контроль через реестр в портале'],'3.3':[2,''],'6.2':[2,''],'9.2':[3,'']};
-for(const [c,[l,cm]] of Object.entries(ch)){a2.answers[c].hist.push({who:'Ш. Березин',at:'02.10 11:40',from:a2.answers[c].level,to:l});a2.answers[c].level=l;a2.answers[c].comment=cm}
+for(const [c,[l,cm]] of Object.entries(ch)){a2.answers[c].hist.push({who:'Ш. Иванов',at:'02.10 11:40',from:a2.answers[c].level,to:l});a2.answers[c].level=l;a2.answers[c].comment=cm}
 a2.answers['8.2'].level=null;
 const tg={'1.2':3,'2.3':2,'3.3':3,'4.2':3,'5.2':3,'5.3':3,'7.1':2,'10.1':2};
 for(const [c,t] of Object.entries(tg))a2.answers[c].target=t;

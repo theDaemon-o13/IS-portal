@@ -59,7 +59,7 @@ export function GroupDialog({ onClose, onCreated }: { onClose: () => void; onCre
         <button className="btn primary" type="button" disabled={!name.trim() || !picked.length || create.isPending} onClick={() => create.mutate()}>Создать</button>
       </>}>
       <label className="fd-label">Название
-        <input className="inp" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="Например, Хумо Онлайн" aria-label="Название группы" autoFocus />
+        <input className="inp" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="Например, Пример Онлайн" aria-label="Название группы" autoFocus />
       </label>
       <div className="fd-label">Вид
         <div className="row">

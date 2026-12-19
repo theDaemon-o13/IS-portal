@@ -32,8 +32,8 @@ describe('самооценка: разбор исходного Excel (спец�
   it('профиль с листа «Общая информация»: организация, дата, респондент, должность, численность', async () => {
     const p = parseAssessmentBook(await book(), m, { targetId: 'x' });
     expect(p.profile).toEqual({
-      organization: 'ЗАО МДО "Хумо"', assessedOn: '2025-07-07', respondent: 'Березин Сергей',
-      position: 'Руководитель отдела по информационной безопасности', employees: 1800,
+      organization: 'ООО "Пример"', assessedOn: '2025-07-07', respondent: 'Иванов Иван',
+      position: 'Руководитель отдела по информационной безопасности', employees: 500,
     });
   });
 

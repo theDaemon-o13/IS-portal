@@ -392,17 +392,17 @@ function seed(){
   const o=S.recs.find(r=>r.vid==="CVE-2024-21378");
   if(o){o.comp="Блокировка вложений .msg на почтовом шлюзе";o.d73="2026-11-30";o.hist.push({d:"2026-09-20",t:"Решение ИБ по п. 7.3: срок 30.11.2026"})}
 
-  const g2=mkGroup("Хумо Онлайн","svc",["db","srv"]);
+  const g2=mkGroup("Пример Онлайн","svc",["db","srv"]);
   const db=S.nodes[g2.nodes[0]],srv=S.nodes[g2.nodes[1]];
-  const s2=mkScan(srv,{date:"2026-10-10",file:"Отчёт_Linux_HO_2026_10_10.xlsx",by:"Д. Ромашов",hostTitle:"Хумо Онлайн, серверы приложений",hosts:DEMO.srvHosts,rows:DEMO.srv,ict:"2026-10-13",ictBy:"И. Машарипов",ictTo:"ОИКТ",ictFile:""});
+  const s2=mkScan(srv,{date:"2026-10-10",file:"Отчёт_Linux_HO_2026_10_10.xlsx",by:"Д. Ромашов",hostTitle:"Пример Онлайн, серверы приложений",hosts:DEMO.srvHosts,rows:DEMO.srv,ict:"2026-10-13",ictBy:"И. Машарипов",ictTo:"ОИКТ",ictFile:""});
   s2.diff={first:true,new:DEMO.srv.map(key),reopen:[],changed:[],same:[],gone:[],goneFixed:[]};
   DEMO.srv.forEach(f=>{const r=mkRec(f,srv.id,s2);r.hist.push({d:"2026-10-10",t:"Добавлена из скана 10.10.2026"});S.recs.push(r)});
-  const s3=mkScan(db,{date:"2026-10-25",file:"Отчёт_PostgreSQL_HO_2026_10_25.xlsx",by:"Д. Ромашов",hostTitle:"Хумо Онлайн, кластер PostgreSQL",hosts:DEMO.dbHosts,rows:DEMO.db});
+  const s3=mkScan(db,{date:"2026-10-25",file:"Отчёт_PostgreSQL_HO_2026_10_25.xlsx",by:"Д. Ромашов",hostTitle:"Пример Онлайн, кластер PostgreSQL",hosts:DEMO.dbHosts,rows:DEMO.db});
   s3.diff={first:true,new:DEMO.db.map(key),reopen:[],changed:[],same:[],gone:[],goneFixed:[]};
   DEMO.db.forEach(f=>{const r=mkRec(f,db.id,s3);r.hist.push({d:"2026-10-25",t:"Добавлена из скана 25.10.2026"});S.recs.push(r)});
   // existing extension by ОИКТ justification
   const ent=nodeRecs(srv.id).filter(r=>r.level==="Важная").map(r=>({rid:r.id,days:14,from:baseDL(r),to:addDays(baseDL(r),14)}));
-  S.shifts.push({id:nid("x"),scope:"Хумо Онлайн / Серверы",nodes:[srv.id],perLevel:{"Важная":14},onlyOver:false,until:"",num:"214",date:"2026-10-20",file:"ОИКТ_214_продление.pdf",comment:"Окно обновлений согласовано на ноябрь",by:"И. Машарипов",at:"2026-10-21",entries:ent,cancelled:null});
+  S.shifts.push({id:nid("x"),scope:"Пример Онлайн / Серверы",nodes:[srv.id],perLevel:{"Важная":14},onlyOver:false,until:"",num:"214",date:"2026-10-20",file:"ОИКТ_214_продление.pdf",comment:"Окно обновлений согласовано на ноябрь",by:"И. Машарипов",at:"2026-10-21",entries:ent,cancelled:null});
   ent.forEach(e=>{const r=S.recs.find(x=>x.id===e.rid);r.hist.push({d:"2026-10-21",t:"Срок продлён на 14 дн. по обоснованию ОИКТ № 214 от 20.10.2026"})});
 
   const g0=mkGroup("Без группы","sys",["legacy"],true);
@@ -609,7 +609,7 @@ const mHead=(t,p)=>`<div class="m-h"><div><h2>${t}</h2>${p?`<p>${p}</p>`:""}</di
 /* ---------- create group / add type ---------- */
 function newGroupModal(){
   openOv(`<div class="modal narrow" role="dialog" aria-modal="true" aria-label="Создать группу">${mHead("Создать группу","Группа — сервис или подразделение. Внутри неё отмечаются типы систем, у каждого свой реестр.")}
-  <div class="m-b"><label class="f"><span class="req">Название</span><input class="inp" id="gname" placeholder="Например, Хумо Онлайн"></label>
+  <div class="m-b"><label class="f"><span class="req">Название</span><input class="inp" id="gname" placeholder="Например, Пример Онлайн"></label>
   <div class="f"><span>Вид</span><div class="checks"><label class="ck"><input type="radio" name="gkind" value="svc" checked>Сервис</label><label class="ck"><input type="radio" name="gkind" value="dept">Подразделение</label></div></div>
   <div class="f"><span class="req">Типы систем</span><div class="checks">${TYPES.map(t=>`<label class="ck"><input type="checkbox" name="gtype" value="${t.code}">${t.name}</label>`).join("")}</div><span class="hint">Список берётся из справочника «Типы систем», его ведёт администратор.</span></div>
   <div class="err" id="gerr"></div></div>
