@@ -130,6 +130,8 @@ describe('Дежурство SOC', () => {
     // Дежурные подставлены из декабря. Убрать последнего и вернуть его через «Добавить дежурного»: список после выбора
     // сбрасывается на подсказку — ждём строку дежурного, а не выбранное значение.
     await ui.waitFor(`document.querySelectorAll('.dw-members li').length === 4`, 'дежурные из декабря');
+    // Предпросмотр приходит через 250 мс с лишним и вставляет строки над списком: щелчок до него уходит мимо.
+    await ui.waitFor(`!!document.querySelector('.dw-rests li')`, 'предпросмотр ротации');
     const last = users[3];
     await ui.click(`document.querySelector('[aria-label^="Убрать: Пробный"]')`, 'убрать последнего');
     await ui.waitFor(`document.querySelectorAll('.dw-members li').length === 3`, 'три дежурных');
