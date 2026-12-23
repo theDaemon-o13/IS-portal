@@ -91,6 +91,8 @@ describe(`«Задачи» на ${N} задачах`, () => {
     const cases = [['Все', ''], ...['mine', 'unassigned', 'overdue', 'review'].map((v) => [v, `&view=${v}`])];
     const src = all.json.categories.sort((a, b) => b.count - a.count)[0];
     cases.push([`источник ${src.categoryId.slice(0, 8)}`, `&sources=${src.categoryId}`]);
+    // Разделы (1.18.0): их условие — подзапросами по реестрам и письмам.
+    for (const sc of ['work', 'modules', 'vulns', 'registers']) cases.push([`раздел ${sc}`, `&scope=${sc}`]);
     for (const [name, qs] of cases) {
       const b = await api(`/api/v1/tasks/board?archived=false&group=true${qs}`);
       const sum = b.json.columns.reduce((s, c) => s + c.total, 0);
