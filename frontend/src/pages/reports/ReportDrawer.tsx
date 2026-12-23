@@ -12,7 +12,7 @@ import { MultiSelect } from '../../components/MultiSelect';
 import { useToast } from '../../components/Toast';
 import { formatDate } from '../registers/logic';
 import { formatDateTime } from '../settings/logic';
-import { periodText, reportPrecheck, STATUS_TONE } from './logic';
+import { hasLetter, periodText, reportPrecheck, STATUS_TONE } from './logic';
 import { ReportForm } from './ReportForm';
 
 type Ask = 'none' | 'final' | 'version' | 'delete' | 'archive';
@@ -177,13 +177,15 @@ export function ReportDrawer({ id, onOpen, onClose }: { id: string; onOpen: (id:
           <div><div className="eyebrow">Краткое содержание</div><div className="rep-pre">{r.summary || '—'}</div></div>
           {r.onlyofficeUrl && <div><div className="eyebrow">Файл в OnlyOffice</div><div className="rep-lv"><a href={r.onlyofficeUrl} target="_blank" rel="noreferrer noopener">{r.onlyofficeUrl}</a><CopyButton what="ссылку" value={r.onlyofficeUrl} /></div></div>}
           <Files key={r.id} r={r} onChange={put} />
-          <section aria-label="Письмо" data-testid="report-letter">
-            <LetterField label="Тема письма" what="тему" value={r.letter.subject} />
-            <LetterField label="Кому" what="получателей" value={r.letter.to} />
-            <LetterField label="Номер" what="номер" value={r.letter.number} />
-            <LetterField label="Дата" what="дату" value={r.letter.on ? formatDate(r.letter.on) : ''} />
-            <LetterField label="Текст письма" what="текст письма" value={r.letter.body} pre />
-          </section>
+          {hasLetter(r.letter) && (
+            <section aria-label="Письмо" data-testid="report-letter">
+              <LetterField label="Тема письма" what="тему" value={r.letter.subject} />
+              <LetterField label="Кому" what="получателей" value={r.letter.to} />
+              <LetterField label="Номер" what="номер" value={r.letter.number} />
+              <LetterField label="Дата" what="дату" value={r.letter.on ? formatDate(r.letter.on) : ''} />
+              <LetterField label="Текст письма" what="текст письма" value={r.letter.body} pre />
+            </section>
+          )}
           {r.viewers && r.can.grant && <Viewers r={r} onChange={put} />}
           {r.versions.length > 1 && (
             <div>

@@ -384,7 +384,7 @@ export async function archiveReport(db: Db, actor: ReportActor, id: string, inpu
  * оставил бы в общем журнале своё имя.
  */
 export async function addReportFile(db: Db, store: FileStore, actor: ReportActor, id: string, name: string, data: Buffer, kind: 'attachment' | 'letter') {
-  if (/\.(eml|msg)$/i.test(name.trim())) throw badRequest('BAD_FILE_TYPE', 'Вставьте текст письма в поле, вложения приложите отдельно');
+  if (/\.(eml|msg)$/i.test(name.trim())) throw badRequest('BAD_FILE_TYPE', 'Письма (.eml, .msg) не принимаются. Сохраните письмо в PDF и приложите его');
   return withTx(db, async (tx) => {
     const r = await lockedDraft(tx, actor, id);
     if ((await tx.reportFile.count({ where: { reportId: id, removedAt: null } })) >= REPORT_FILES_MAX) {

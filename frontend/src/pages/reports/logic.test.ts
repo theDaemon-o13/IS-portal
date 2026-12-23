@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reportQs } from '../../api/reports';
-import { canSeeReports, canSeeTaskStats, defaultTitle, hasFilters, lastQuarter, parseQuery, periodText, quarterRange, reportPrecheck } from './logic';
+import { canSeeReports, canSeeTaskStats, defaultTitle, hasFilters, hasLetter, lastQuarter, parseQuery, periodText, quarterRange, reportPrecheck } from './logic';
 
 describe('«Отчёты» (1.18.0)', () => {
   it('раздел — ib.work и один из кодов; «По задачам» — tasks.report', () => {
@@ -29,9 +29,15 @@ describe('«Отчёты» (1.18.0)', () => {
     expect(defaultTitle({ type: 'soc_shift', periodStart: '2026-12-23', periodEnd: '2026-12-23', shiftName: 'Ночь' })).toBe('Отчёт смены SOC за 23.12.2026, Ночь');
     expect(defaultTitle({ type: 'audit', periodStart: '2026-01-05', periodEnd: '2026-01-09', shiftName: null })).toBe('');
   });
+  it('письмо в карточке — только заполненное', () => {
+    const empty = { subject: '', to: '', number: '', on: null, body: '' };
+    expect(hasLetter(empty)).toBe(false);
+    expect(hasLetter({ ...empty, body: '  ' })).toBe(false);
+    for (const p of [{ subject: 'Тема' }, { to: 'Кому' }, { number: '1' }, { on: '2026-12-23' }, { body: 'Текст' }]) expect(hasLetter({ ...empty, ...p })).toBe(true);
+  });
   it('письмо файлом — отказ с пояснением', () => {
-    expect(reportPrecheck({ name: 'Письмо.MSG', size: 10 })).toContain('Вставьте текст письма');
-    expect(reportPrecheck({ name: 'a.eml', size: 10 })).toContain('Вставьте текст письма');
+    expect(reportPrecheck({ name: 'Письмо.MSG', size: 10 })).toContain('Сохраните письмо в PDF');
+    expect(reportPrecheck({ name: 'a.eml', size: 10 })).toContain('Сохраните письмо в PDF');
     expect(reportPrecheck({ name: 'a.pdf', size: 10 })).toBeNull();
   });
 });

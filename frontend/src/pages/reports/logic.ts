@@ -1,5 +1,5 @@
 // Чистая логика «Отчётов» (1.18.0): права на раздел, фильтры в адресе, кварталы, отказ писем файлом.
-import type { ReportQuery, ReportRow, ReportType } from '../../api/reports';
+import type { Report, ReportQuery, ReportRow, ReportType } from '../../api/reports';
 import { precheck } from '../../api/files';
 
 export const REPORT_TYPES: { key: ReportType; label: string }[] = [
@@ -59,5 +59,8 @@ export function defaultTitle(r: Pick<ReportRow, 'type' | 'periodStart' | 'period
   return '';
 }
 
-/** Письмо файлом не принимается: текст — в поле, вложения — отдельно (решение владельца). */
-export const reportPrecheck = (f: { name: string; size: number }) => (/\.(eml|msg)$/i.test(f.name) ? 'Вставьте текст письма в поле, вложения приложите отдельно' : precheck(f));
+/** Письма в форме больше нет: блок в карточке — только у отчётов, где письмо уже заполнено. */
+export const hasLetter = (l: Report['letter']) => [l.subject, l.to, l.number, l.on, l.body].some((v) => !!v?.trim());
+
+/** Письмо файлом не принимается: вложения внутри него проверка типа не видит (ADR-0059). */
+export const reportPrecheck = (f: { name: string; size: number }) => (/\.(eml|msg)$/i.test(f.name) ? 'Письма (.eml, .msg) не принимаются. Сохраните письмо в PDF и приложите его' : precheck(f));

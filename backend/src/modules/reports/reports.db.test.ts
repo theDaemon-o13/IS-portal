@@ -236,6 +236,20 @@ describe('отчёты: жизненный цикл', () => {
     ok(await call('POST', `/reports/${v2.id}/archive`, { version: 3, archived: false }));
   }));
 
+  it('письмо необязательно: отчёт создаётся без него, правка без письма заполненное сохраняет, новая версия переносит', () => inTxLong(async (tx) => {
+    const w = await world(tx);
+    const { call } = await w.login(['ib_staff', 'ib_head']);
+    const empty = { subject: '', to: '', number: '', on: null, body: '' };
+    expect(ok(await call('POST', '/reports', w.input('risk')), 201).letter).toEqual(empty);
+    const letter = { subject: 'Тема', to: 'Получатель', number: '1-Т', on: '2099-04-02', body: 'Текст' };
+    const r = ok(await call('POST', '/reports', w.input('quarterly', { letter, onlyofficeUrl: 'https://office.test/x' })), 201);
+    // Так отправляет форма: поля письма в запросе нет.
+    const p = ok(await call('PATCH', `/reports/${r.id}`, { version: 1, title: 'Новое название', summary: 'Кратко', onlyofficeUrl: 'https://office.test/y' }));
+    expect(p).toMatchObject({ version: 2, title: 'Новое название', letter });
+    ok(await call('POST', `/reports/${r.id}/finalize`, { version: 2 }));
+    expect(ok(await call('POST', `/reports/${r.id}/versions`, { version: 3, comment: 'Уточнение' }), 201).letter).toEqual(letter);
+  }));
+
   it('период и смена: ровно квартал, один отчёт на смену, дежурный — из действующего графика', () => inTxLong(async (tx) => {
     const w = await world(tx);
     const { call, id: socId } = await w.login(['soc']);
@@ -271,7 +285,7 @@ describe('отчёты: жизненный цикл', () => {
     for (const name of ['письмо.eml', 'письмо.MSG']) {
       const x = await w.upload(call, r.id, name, Buffer.from('Subject: x'));
       fails(x, 400, 'BAD_FILE_TYPE');
-      expect(x.json.error.message).toBe('Вставьте текст письма в поле, вложения приложите отдельно');
+      expect(x.json.error.message).toBe('Письма (.eml, .msg) не принимаются. Сохраните письмо в PDF и приложите его');
     }
     fails(await w.upload(call, r.id, 'не-pdf.pdf', Buffer.from('просто текст')), 400, 'FILE_TYPE_MISMATCH');
     const c = ok(await w.upload(call, r.id), 201);
