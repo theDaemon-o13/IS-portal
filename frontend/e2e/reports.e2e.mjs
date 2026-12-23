@@ -123,8 +123,6 @@ describe('«Отчёты» (1.18.0)', () => {
     assert.equal(await ui.evaluate(`!!${$.button('+ Отчёт')} || !!document.querySelector('[data-type=audit]')`), false, 'нет ни кнопки, ни чипа');
     await loginAs(LOGIN, PASSWORD);
     await go(`/reports?report=${auditId}`, `!!${card}?.querySelector('[data-testid=report-viewers]')`, 'доступ в карточке');
-    // Предпросмотр PDF дорисовывается над кнопкой и сдвигает её: щелчок — после него.
-    await ui.waitFor(`!!${card}.querySelector('canvas')`, 'просмотр PDF');
     await ui.click($.button('Выбрать сотрудников', card));
     const option = `[...document.querySelectorAll('[role=option]')].find((o) => o.textContent.includes(${JSON.stringify(reader.fullName)}))`;
     await ui.waitFor(`!!${option}`, 'сотрудник в списке');
@@ -138,12 +136,36 @@ describe('«Отчёты» (1.18.0)', () => {
     await go(`/reports?report=${auditId}`, `${card}?.textContent.includes(${JSON.stringify(title)})`, 'назначенный читает');
     assert.equal(await ui.evaluate(`!!${card}.querySelector('[data-testid=report-viewers]') || !!${$.button('Исправить', card)}`), false, 'только чтение');
     await loginAs(LOGIN, PASSWORD);
-    await go(`/reports?report=${auditId}`, `!!${row} && !!${card}.querySelector('canvas')`, 'карточка у ведущего');
+    await go(`/reports?report=${auditId}`, `!!${row}`, 'карточка у ведущего');
     await ui.click($.button('Закрыть доступ', row));
     await ui.waitFor(`${row}?.textContent.includes('закрыл')`, 'доступ закрыт, строка осталась');
     await loginAs(reader.login, reader.password);
     assert.deepEqual(await seen(), { card: 404, file: 404, count: 0 });
     await loginAs(LOGIN, PASSWORD);
+  });
+
+  it('PDF загружается, а кнопки под предпросмотром не сдвигаются: 1440 и 375 px (1.18.1)', async () => {
+    // Положение внутри карточки, а не на экране: прокрутка не мешает сравнению.
+    const place = () => ui.evaluate(`(() => { const p = ${card}.querySelector('.ev-prev'); const v = ${card}.querySelector('[data-testid=report-viewers]');
+      return { gap: Math.round(v.getBoundingClientRect().top - p.getBoundingClientRect().top), height: Math.round(p.getBoundingClientRect().height) }; })()`);
+    try {
+      for (const [w, h] of [[1440, 1000], [375, 812]]) {
+        await ui.viewport(w, h);
+        ui.holdResponses('/content');
+        let before;
+        try {
+          await go(`/reports?report=${auditId}`, `!!${card}?.querySelector('[data-testid=report-viewers]') && ${card}.querySelector('.ev-prev')?.textContent.includes('Загрузка')`, `карточка до загрузки PDF, ${w}`);
+          before = await place();
+        } finally {
+          await ui.releaseResponses();
+        }
+        await ui.waitFor(`${card}.querySelector('.ev-prev')?.getAttribute('aria-busy') === 'false' && !!${card}.querySelector('canvas')`, `PDF показан, ${w}`);
+        assert.ok(before.height > 200, `место отведено заранее: ${before.height}`);
+        assert.deepEqual(await place(), before, `кнопки на месте, ${w} px`);
+      }
+    } finally {
+      await ui.viewport(1440, 1000);
+    }
   });
 
   it('исправление — новая версия с комментарием; удалили черновик — открылась готовая; архив', async () => {
