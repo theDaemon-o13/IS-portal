@@ -38,7 +38,7 @@ const chainCard = (colExpr, title) => `(${colExpr})?.querySelector(${JSON.string
 let cols = {};
 
 async function openBoard() {
-  await open('/tasks?mode=board', `document.querySelectorAll('.board .col').length >= 5`, 'доска');
+  await open('/tasks?scope=all&mode=board', `document.querySelectorAll('.board .col').length >= 5`, 'доска');
   await ui.evaluate(`window.__cols = ${JSON.stringify(cols)}`);
 }
 
@@ -143,14 +143,43 @@ describe('Системные цепочки автозадач реестров 
     const after = await call('GET', `/api/v1/tasks/${t.id}`);
     assert.equal(after.chain, null);
   });
-  it('«Найти цепочки среди старых задач»: блок «Системные цепочки реестров» — новые автозадачи уже в цепочках, собирать нечего', async () => {
+
+  it('«Цепочки и очистка» в «Уязвимостях»: блок «Системные цепочки реестров» — новые автозадачи уже в цепочках, собирать нечего', async () => {
     await open('/tasks/chains', `!!${startsWith('Найти цепочки')}`, 'список цепочек');
     const row = `[...document.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes(${JSON.stringify(groups.a.title)}))`;
     assert.match(await ui.evaluate(`${row}?.textContent ?? ''`), /системная/);
-    await ui.click(startsWith('Найти цепочки'));
+    await open('/vulns/tasks', `!!${button('Цепочки и очистка')}`, '«Задачи и сроки»');
+    await ui.click(button('Цепочки и очистка'));
     await ui.waitFor(`!!${q('[data-testid=system-discover]')} && !${q('[data-testid=system-discover]')}.textContent.includes('Ищем')`, 'блок системных цепочек');
     const text = await ui.evaluate(`${q('[data-testid=system-discover]')}.textContent`);
     assert.ok(!text.includes(groups.a.title) && !text.includes(groups.b.title), text);
-    await ui.click(button('Отмена'));
+    await ui.click(button('Закрыть', q('[data-testid=auto-chains]')));
+    await ui.waitFor(`!${q('[data-testid=auto-chains]')}`, 'окно закрыто');
+  });
+
+  // 1.18.0 (ADR-0058). Последним: берёт себе все свободные задачи группы А.
+  it('«Уязвимости → Задачи и сроки»: группа, подгруппа, «Показать», «Взять себе все»; в «Задачах» этих задач нет', async () => {
+    const work = await call('GET', '/api/v1/tasks/list?scope=work&archived=false&q=CVE-2099-10');
+    assert.equal(work.items.length, 0, 'автозадач уязвимостей в «Задачах» нет');
+
+    const name = groups.a.name;
+    const g = `document.querySelector(${JSON.stringify(`[data-testid=vuln-task-groups] [data-group="${name}"]`)})`;
+    await open('/vulns/tasks', `!!${g}`, 'группа А');
+    const head = await ui.evaluate(`${g}.querySelector('.vt-h').textContent`);
+    assert.match(head, new RegExp(`${PER_GROUP} запис`), head);
+    assert.match(head, new RegExp(`не назначено ${PER_GROUP - 1}`), head);
+    await ui.click(`${g}.querySelector('.vt-h')`);
+    await ui.waitFor(`${g}.querySelectorAll('.vt-subs li').length === 1`, 'одна подгруппа');
+    assert.match(await ui.evaluate(`${g}.querySelector('.vt-subs li').textContent`), /Windows/);
+
+    await ui.click(button('Показать', g));
+    await ui.waitFor(`new URLSearchParams(location.search).get('node') === ${JSON.stringify(groups.a.node.id)}`, 'фильтр подгруппы в адресе');
+    await ui.waitFor(`[...document.querySelectorAll('[data-testid=task-list] tbody tr[data-task]')].length === ${PER_GROUP}`, 'в списке — задачи подгруппы');
+
+    await ui.click(button('Взять себе все', g));
+    await ui.waitFor(`document.querySelector('#vt-take')?.textContent === 'Взять себе ${PER_GROUP - 1} задач?'`, 'подтверждение с числом');
+    await ui.click(button('Взять себе', `document.querySelector('#vt-take').closest('form')`));
+    await ui.waitFor(`!document.querySelector('#vt-take') && !${g}.textContent.includes('не назначено')`, 'свободных задач в группе нет', 30_000);
+    assert.equal(await ui.evaluate(`!!${button('Взять себе все', g)}`), false);
   });
 });

@@ -44,6 +44,8 @@ const draftOf = (i?: CatalogItem, afterId = ''): Draft => ({
 const prevId = (rows: CatalogItem[], i: CatalogItem) => rows[rows.findIndex((r) => r.id === i.id) - 1]?.id ?? '';
 
 const SYSTEM_OWNER = 'system_owner';
+/** Категория вида «Оперплан» (1.18.0): ключ ставит seed, название можно менять. */
+const OPER_PLAN = 'oper_plan';
 
 /**
  * Участники метки: только сотрудники с доступом к разделам ИБ — им ставятся задачи.
@@ -201,6 +203,9 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
         </div>
       </div>
       {!canEdit && <div className="panel-b"><ReadOnlyNote who="роль с правом «Настройки: справочники и шаблоны форм»" /></div>}
+      {catalog.code === 'task_categories' && items.isSuccess && !rows.some((i) => i.systemKey === OPER_PLAN && !i.archived) && (
+        <div className="panel-b hint" data-testid="oper-plan-hint">Вида «Оперплан» в «Задачах» нет: портал не нашёл одну действующую категорию «Оперплан» при обновлении или её убрали в архив.</div>
+      )}
       <div className="tbl-wrap">
         <table className="cat-tbl">
           <thead>

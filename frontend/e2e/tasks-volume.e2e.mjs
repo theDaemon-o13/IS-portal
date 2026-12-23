@@ -114,12 +114,12 @@ describe(`«Задачи» на ${N} задачах`, () => {
 
   it('первая отрисовка доски и списка и смена фильтра — до 1 с', async () => {
     // Прогрев: модули Vite и шрифты.
-    await timeTo(`/tasks?mode=board&n=${++navSeq}`, `document.querySelectorAll('.board .col .col-h').length >= 5`, 'доска (прогрев)');
-    await timeTo(`/tasks?mode=list&n=${++navSeq}`, `document.querySelectorAll('[data-testid=task-list] tbody tr[data-task]').length >= 50`, 'список (прогрев)');
+    await timeTo(`/tasks?scope=all&mode=board&n=${++navSeq}`, `document.querySelectorAll('.board .col .col-h').length >= 5`, 'доска (прогрев)');
+    await timeTo(`/tasks?scope=all&mode=list&n=${++navSeq}`, `document.querySelectorAll('[data-testid=task-list] tbody tr[data-task]').length >= 50`, 'список (прогрев)');
 
-    const board = await timeTo(`/tasks?mode=board&n=${++navSeq}`,
+    const board = await timeTo(`/tasks?scope=all&mode=board&n=${++navSeq}`,
       `document.querySelectorAll('.board .col .col-h').length >= 5 && document.querySelectorAll('.board article.card, .lane-auto .sys-chain, .lane-auto [data-chain]').length > 0`, 'доска «Все»');
-    const list = await timeTo(`/tasks?mode=list&n=${++navSeq}`, `document.querySelectorAll('[data-testid=task-list] tbody tr[data-task]').length >= 50`, 'список «Все»');
+    const list = await timeTo(`/tasks?scope=all&mode=list&n=${++navSeq}`, `document.querySelectorAll('[data-testid=task-list] tbody tr[data-task]').length >= 50`, 'список «Все»');
     const was = await ui.evaluate(`document.querySelector('[data-testid=list-count]').textContent`);
     const t0 = Date.now();
     await ui.click(`document.querySelector('.qviews button[data-view=overdue]')`, '«Просроченные»');

@@ -156,8 +156,9 @@ describe('очистка автозадач реестров (1.17.0)', () => {
     await api('POST', `/api/v1/registers/${reg.id}/automations/run`);
     await api('PATCH', `/api/v1/register-field-options/${open.id}`, { version: status.version ?? reg.version, isClosed: true });
 
-    await ui.goto(`/tasks/chains?n=${++seq}`);
-    await ui.click($.button('Найти цепочки среди старых задач'));
+    await ui.goto(`/registers?n=${++seq}#${reg.id}/tasks`);
+    await ui.waitFor(`!!${$.button('Цепочки и очистка')}`, 'вкладка «Задачи» реестра');
+    await ui.click($.button('Цепочки и очистка'));
     const box = `document.querySelector('[data-testid=auto-cleanup]')`;
     const line = `${box}?.querySelector('tr[data-chain*="${RUN} Реестр"]')`;
     await ui.waitFor(`!!${line}`, 'цепочка реестра в предпросмотре');
