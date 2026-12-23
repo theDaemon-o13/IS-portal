@@ -48,6 +48,9 @@ const Option = z.object({ code: z.string(), label: z.string() });
 
 /** Записи самооценки — только держателям assessment.manage (ADR-0026): фильтр в запросе, а не в интерфейсе. */
 const hideAssessment = (request: FastifyRequest) => !request.user?.permissions.has(ASSESSMENT_PERMISSION);
+const scope = (request: FastifyRequest) => ({
+  hideAssessment: hideAssessment(request), viewer: { id: request.user?.id ?? '', perms: request.user?.permissions ?? new Set<string>() },
+});
 
 export const auditRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   app.get('/audit', {
@@ -57,7 +60,7 @@ export const auditRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       querystring: PageQuery.merge(Filter),
       response: { 200: pageSchema(AuditEntry), ...errors },
     },
-  }, async (request) => svc.listAudit(db, { ...request.query, hideAssessment: hideAssessment(request) }));
+  }, async (request) => svc.listAudit(db, { ...request.query, ...scope(request) }));
 
   app.get('/audit/facets', {
     preHandler: view,
@@ -72,13 +75,13 @@ export const auditRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         ...errors,
       },
     },
-  }, async (request) => svc.auditFacets(db, { hideAssessment: hideAssessment(request) }));
+  }, async (request) => svc.auditFacets(db, scope(request)));
 
   app.get('/audit/export', {
     preHandler: view,
     schema: { tags, summary: `Выгрузка журнала в Excel по фильтру (до ${svc.EXPORT_LIMIT} строк)`, querystring: Filter },
   }, async (request, reply) => {
-    const { fileName, buffer } = await svc.exportAudit(db, actorOf(request), { ...request.query, hideAssessment: hideAssessment(request) });
+    const { fileName, buffer } = await svc.exportAudit(db, actorOf(request), { ...request.query, ...scope(request) });
     return reply
       .header('Content-Type', XLSX_TYPE)
       .header('Content-Disposition', `attachment; filename="audit.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`)

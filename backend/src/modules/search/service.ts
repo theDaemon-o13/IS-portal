@@ -160,6 +160,8 @@ async function textCounters(db: Db, ibWork: boolean): Promise<{ noTextFiles: num
   const rows = await db.$queryRaw<{ status: string; n: bigint }[]>`
     SELECT t.status, count(*) AS n FROM file_texts t JOIN files f ON f.id = t.file_id
     WHERE f.deleted_at IS NULL AND t.status IN ('no_text', 'pending') AND file_active_refs(f.id) > 0
+      -- Отчётов в поиске нет (1.18.0): их число не показываем.
+      AND NOT EXISTS (SELECT 1 FROM report_files x WHERE x.file_id = f.id)
     GROUP BY t.status`;
   const n = (s: string) => Number(rows.find((r) => r.status === s)?.n ?? 0);
   return { noTextFiles: n('no_text'), pendingFiles: n('pending') };

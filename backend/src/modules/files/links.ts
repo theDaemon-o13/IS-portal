@@ -46,13 +46,14 @@ export async function claimFiles(tx: Db, actorId: string, ids: readonly string[]
 
 /** Пометить файл удалённым, если на него больше нет ссылок (после отвязки или замены). */
 export async function deleteIfUnreferenced(tx: Db, actor: Actor | null, fileId: string, why: string): Promise<boolean> {
-  const rows = await tx.$queryRaw<{ id: string; original_name: string }[]>`
+  const rows = await tx.$queryRaw<{ id: string; original_name: string; of_report: boolean }[]>`
     UPDATE files SET deleted_at = now(), deleted_by = ${actor?.id ?? null}::uuid
     WHERE id = ${fileId}::uuid AND deleted_at IS NULL AND file_active_refs(id) = 0
-    RETURNING id::text, original_name`;
+    RETURNING id::text, original_name, EXISTS (SELECT 1 FROM report_files x WHERE x.file_id = files.id) AS of_report`;
   const f = rows[0];
   if (!f) return false;
-  const entry = { action: 'file.deleted', entity: 'file', entityId: f.id, summary: `Файл «${f.original_name}» помечен удалённым: ${why}` };
+  const entry = { action: 'file.deleted', entity: 'file', entityId: f.id, // Имя файла отчёта в журнал не пишется (ADR-0059).
+    summary: `Файл${f.of_report ? '' : ` «${f.original_name}»`} помечен удалённым: ${why}` };
   if (actor) await auditSettings(tx, actor, entry);
   else await tx.auditLog.create({ data: { userId: null, action: entry.action, entity: entry.entity, entityId: entry.entityId, diff: { summary: entry.summary } } });
   return true;

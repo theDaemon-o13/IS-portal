@@ -296,6 +296,13 @@ async function main() {
   check(['task_files_guard', 'task_files_no_truncate', 'task_files_file_alive'].every((n) => taskFileTriggers.includes(n)), 'триггеры файлов задач на месте');
   const [refsFn] = await prisma.$queryRaw<{ ok: boolean }[]>`SELECT pg_get_functiondef('file_active_refs(uuid)'::regprocedure) LIKE '%task_files%' AS ok`;
   check(refsFn?.ok === true, 'file_active_refs учитывает файлы задач', 'без этого часовая очистка пометит вложения удалёнными — выполните migrate');
+  // Отчёты (1.18.0, ADR-0059): триггеры неизменности и учёт файлов отчётов.
+  const reportTriggers = (await prisma.$queryRaw<{ tgname: string }[]>`
+    SELECT tgname FROM pg_trigger WHERE tgrelid IN ('public.reports'::regclass, 'public.report_files'::regclass, 'public.report_viewers'::regclass)
+      AND NOT tgisinternal`).map((t) => t.tgname);
+  check(['reports_guard', 'report_files_guard', 'report_files_file_alive', 'report_viewers_guard'].every((n) => reportTriggers.includes(n)), 'триггеры отчётов на месте');
+  const [reportRefs] = await prisma.$queryRaw<{ ok: boolean }[]>`SELECT pg_get_functiondef('file_active_refs(uuid)'::regprocedure) LIKE '%report_files%' AS ok`;
+  check(reportRefs?.ok === true, 'file_active_refs учитывает файлы отчётов', 'без этого часовая очистка пометит их удалёнными — выполните migrate');
   const [taskFiles] = await prisma.$queryRaw<{ dead: bigint; alien: bigint }[]>`
     SELECT count(*) FILTER (WHERE f.id IS NULL OR f.deleted_at IS NOT NULL) AS dead,
            count(*) FILTER (WHERE c.id IS NOT NULL AND c.task_id <> l.task_id) AS alien
