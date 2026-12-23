@@ -80,8 +80,14 @@ export type DiscoverGroup = DiscoverPreview['groups'][number];
 export type DiscoverApply = Body<'/api/v1/task-chains/discover/apply', 'post'>;
 /** «Системные цепочки реестров» среди старых задач (1.14.0). */
 export type SystemDiscoverPreview = Res<'/api/v1/task-chains/discover-system/preview', 'post'>;
+/** Файлы задачи и очистка автозадач (1.17.0, ADR-0057). */
+export type TaskFile = Res<'/api/v1/tasks/{id}/files', 'get'>['items'][number];
+export type CleanupPreview = Res<'/api/v1/task-chains/cleanup/preview', 'post'>;
 
 export const tasksApi = {
+  files: (id: string) => request<{ items: TaskFile[] }>('GET', `/api/v1/tasks/${id}/files`),
+  addFiles: (id: string, fileIds: string[]) => request<{ items: TaskFile[] }>('POST', `/api/v1/tasks/${id}/files`, { fileIds }),
+  removeFile: (id: string, linkId: string) => request<{ items: TaskFile[] }>('POST', `/api/v1/tasks/${id}/files/${linkId}/remove`),
   list: (q: { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; statusId?: string }) =>
     request<TaskPage>('GET', `/api/v1/tasks?archived=${q.archived}${q.categoryId ? `&categoryId=${q.categoryId}` : ''}${q.automationId ? `&automationId=${q.automationId}` : ''}${q.overdue ? '&overdue=true' : ''}${q.chainId ? `&chainId=${q.chainId}` : ''}${q.statusId ? `&statusId=${q.statusId}` : ''}`),
   myDay: () => request<MyDay>('GET', '/api/v1/me/today'),
@@ -121,7 +127,8 @@ export const tasksApi = {
   restore: (id: string, version: number) => request<Task>('POST', `/api/v1/tasks/${id}/restore`, { version }),
   remove: (id: string, version: number) => request<undefined>('POST', `/api/v1/tasks/${id}/delete`, { version }),
   comments: (id: string) => request<Res<'/api/v1/tasks/{id}/comments', 'get'>>('GET', `/api/v1/tasks/${id}/comments`),
-  addComment: (id: string, body: string) => request<TaskComment>('POST', `/api/v1/tasks/${id}/comments`, { body }),
+  addComment: (id: string, body: string, fileIds: string[] = []) =>
+    request<TaskComment>('POST', `/api/v1/tasks/${id}/comments`, { body, ...(fileIds.length ? { fileIds } : {}) }),
   history: (id: string) => request<Res<'/api/v1/tasks/{id}/history', 'get'>>('GET', `/api/v1/tasks/${id}/history`),
   /** Отчёт по выполненным задачам (1.6.4) — по праву tasks.report. */
   stats: (f: TaskStatsFilter) => {
@@ -179,6 +186,9 @@ export const chainsApi = {
   systemDiscoverApply: (p: SystemDiscoverPreview) => request<{ created: number; attached: number; tasks: number }>('POST', '/api/v1/task-chains/discover-system/apply', {
     expected: p.groups.map((g) => ({ sourceType: g.sourceType, sourceId: g.sourceId, tasks: g.tasks, fingerprint: g.fingerprint })),
   }),
+  /** «Очистка автозадач реестров» (1.17.0): confirm — введённое число задач. */
+  cleanupPreview: () => request<CleanupPreview>('POST', '/api/v1/task-chains/cleanup/preview'),
+  cleanupApply: (body: Body<'/api/v1/task-chains/cleanup/apply', 'post'>) => request<Res<'/api/v1/task-chains/cleanup/apply', 'post'>>('POST', '/api/v1/task-chains/cleanup/apply', body),
   move: (taskId: string, version: number, toChainId: string) => request<ChainDetail>('POST', `/api/v1/tasks/${taskId}/move-chain`, { version, toChainId }),
 };
 
@@ -191,6 +201,7 @@ export const tkeys = {
   chainColumn: (archived: boolean, chainId: string, statusId: string) => ['tasks', 'list', archived, 'chain-column', chainId, statusId] as const,
   detail: (id: string) => ['tasks', 'detail', id] as const,
   comments: (id: string) => ['tasks', 'comments', id] as const,
+  files: (id: string) => ['tasks', 'files', id] as const,
   history: (id: string) => ['tasks', 'history', id] as const,
   summary: ['tasks', 'summary'] as const,
   myDay: ['tasks', 'my-day'] as const,

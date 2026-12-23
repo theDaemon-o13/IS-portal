@@ -27559,7 +27559,16 @@ export interface paths {
                                 createdAt: string;
                                 updatedAt: string;
                                 archived: boolean;
+                                archiveReason: {
+                                    code: string;
+                                    text: string;
+                                    replacedBy: {
+                                        id: string;
+                                        number: number;
+                                    } | null;
+                                } | null;
                                 commentCount: number;
+                                fileCount: number;
                                 version: number;
                                 actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                             }[];
@@ -27688,6 +27697,7 @@ export interface paths {
                         mail?: {
                             raw: string;
                         };
+                        fileIds?: string[];
                         chain?: {
                             /** Format: uuid */
                             id: string;
@@ -27839,7 +27849,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                         };
@@ -28102,7 +28121,16 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                     archived: boolean;
+                                    archiveReason: {
+                                        code: string;
+                                        text: string;
+                                        replacedBy: {
+                                            id: string;
+                                            number: number;
+                                        } | null;
+                                    } | null;
                                     commentCount: number;
+                                    fileCount: number;
                                     version: number;
                                     actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                                 }[];
@@ -28235,7 +28263,16 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                     archived: boolean;
+                                    archiveReason: {
+                                        code: string;
+                                        text: string;
+                                        replacedBy: {
+                                            id: string;
+                                            number: number;
+                                        } | null;
+                                    } | null;
                                     commentCount: number;
+                                    fileCount: number;
                                     version: number;
                                     actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                                 }[];
@@ -28368,7 +28405,16 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                     archived: boolean;
+                                    archiveReason: {
+                                        code: string;
+                                        text: string;
+                                        replacedBy: {
+                                            id: string;
+                                            number: number;
+                                        } | null;
+                                    } | null;
                                     commentCount: number;
+                                    fileCount: number;
                                     version: number;
                                     actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                                 }[];
@@ -28504,7 +28550,16 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                     archived: boolean;
+                                    archiveReason: {
+                                        code: string;
+                                        text: string;
+                                        replacedBy: {
+                                            id: string;
+                                            number: number;
+                                        } | null;
+                                    } | null;
                                     commentCount: number;
+                                    fileCount: number;
                                     version: number;
                                     actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                                 }[];
@@ -28798,7 +28853,16 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                     archived: boolean;
+                                    archiveReason: {
+                                        code: string;
+                                        text: string;
+                                        replacedBy: {
+                                            id: string;
+                                            number: number;
+                                        } | null;
+                                    } | null;
                                     commentCount: number;
+                                    fileCount: number;
                                     version: number;
                                     actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                                 }[];
@@ -29093,7 +29157,16 @@ export interface paths {
                                 createdAt: string;
                                 updatedAt: string;
                                 archived: boolean;
+                                archiveReason: {
+                                    code: string;
+                                    text: string;
+                                    replacedBy: {
+                                        id: string;
+                                        number: number;
+                                    } | null;
+                                } | null;
                                 commentCount: number;
+                                fileCount: number;
                                 version: number;
                                 actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                             }[];
@@ -29387,7 +29460,16 @@ export interface paths {
                                 createdAt: string;
                                 updatedAt: string;
                                 archived: boolean;
+                                archiveReason: {
+                                    code: string;
+                                    text: string;
+                                    replacedBy: {
+                                        id: string;
+                                        number: number;
+                                    } | null;
+                                } | null;
                                 commentCount: number;
+                                fileCount: number;
                                 version: number;
                                 actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                             }[];
@@ -29688,7 +29770,16 @@ export interface paths {
                                     createdAt: string;
                                     updatedAt: string;
                                     archived: boolean;
+                                    archiveReason: {
+                                        code: string;
+                                        text: string;
+                                        replacedBy: {
+                                            id: string;
+                                            number: number;
+                                        } | null;
+                                    } | null;
                                     commentCount: number;
+                                    fileCount: number;
                                     version: number;
                                     actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                                 };
@@ -30496,7 +30587,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                             recipients: {
@@ -30774,7 +30874,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                         };
@@ -31033,7 +31142,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                         };
@@ -31431,7 +31549,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                         };
@@ -31692,7 +31819,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                         };
@@ -31953,7 +32089,16 @@ export interface paths {
                             createdAt: string;
                             updatedAt: string;
                             archived: boolean;
+                            archiveReason: {
+                                code: string;
+                                text: string;
+                                replacedBy: {
+                                    id: string;
+                                    number: number;
+                                } | null;
+                            } | null;
                             commentCount: number;
+                            fileCount: number;
                             version: number;
                             actions: ("take" | "start" | "submit" | "complete" | "accept" | "return")[];
                         };
@@ -32754,6 +32899,22 @@ export interface paths {
                             items: {
                                 id: string;
                                 body: string;
+                                files: {
+                                    linkId: string;
+                                    file: {
+                                        id: string;
+                                        name: string;
+                                        mime: string;
+                                        size: number;
+                                        sha256: string;
+                                        uploadedAt: string;
+                                        uploadedBy: {
+                                            id: string;
+                                            fullName: string;
+                                        };
+                                        deleted: boolean;
+                                    };
+                                }[];
                                 author: {
                                     id: string;
                                     fullName: string;
@@ -32857,7 +33018,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Добавить комментарий */
+        /** Добавить комментарий: текст, файлы или то и другое */
         post: {
             parameters: {
                 query?: never;
@@ -32871,6 +33032,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         body: string;
+                        fileIds?: string[];
                     };
                 };
             };
@@ -32884,6 +33046,22 @@ export interface paths {
                         "application/json": {
                             id: string;
                             body: string;
+                            files: {
+                                linkId: string;
+                                file: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                    uploadedAt: string;
+                                    uploadedBy: {
+                                        id: string;
+                                        fullName: string;
+                                    };
+                                    deleted: boolean;
+                                };
+                            }[];
                             author: {
                                 id: string;
                                 fullName: string;
@@ -32895,6 +33073,438 @@ export interface paths {
                                 to: string;
                                 reviewer: string | null;
                             } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Файлы задачи и её комментариев */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                file: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                    uploadedAt: string;
+                                    uploadedBy: {
+                                        id: string;
+                                        fullName: string;
+                                    };
+                                    deleted: boolean;
+                                };
+                                commentId: string | null;
+                                addedBy: {
+                                    id: string;
+                                    fullName: string;
+                                };
+                                addedAt: string;
+                                canRemove: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Приложить загруженные файлы: до 10 за раз, до 50 у задачи; задача в архиве — 409 TASK_ARCHIVED */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        fileIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                file: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                    uploadedAt: string;
+                                    uploadedBy: {
+                                        id: string;
+                                        fullName: string;
+                                    };
+                                    deleted: boolean;
+                                };
+                                commentId: string | null;
+                                addedBy: {
+                                    id: string;
+                                    fullName: string;
+                                };
+                                addedAt: string;
+                                canRemove: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/files/{linkId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Убрать файл (мягко): приложивший, исполнитель, автор задачи или tasks.assign; уже убран — 409 FILE_REMOVED */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    linkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                file: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                    uploadedAt: string;
+                                    uploadedBy: {
+                                        id: string;
+                                        fullName: string;
+                                    };
+                                    deleted: boolean;
+                                };
+                                commentId: string | null;
+                                addedBy: {
+                                    id: string;
+                                    fullName: string;
+                                };
+                                addedAt: string;
+                                canRemove: boolean;
+                            }[];
                         };
                     };
                 };
@@ -34235,6 +34845,292 @@ export interface paths {
                             created: number;
                             attached: number;
                             tasks: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/task-chains/cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Очистка автозадач реестров — предпросмотр («Задачи: постановка другим» или «Настройки»): по цепочкам, что уйдёт в архив и что останется */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            chains: {
+                                chain: {
+                                    id: string;
+                                    number: number;
+                                    title: string;
+                                };
+                                active: number;
+                                recordClosed: number;
+                                recordArchived: number;
+                                duplicates: number;
+                                remain: number;
+                                taken: number;
+                                fingerprint: string;
+                            }[];
+                            active: number;
+                            archive: number;
+                            remain: number;
+                            taken: {
+                                id: string;
+                                number: number;
+                                title: string;
+                                assignee: string;
+                                chainNumber: number;
+                                /** @enum {string} */
+                                recordState: "open" | "closed" | "archived";
+                            }[];
+                            takenTotal: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/task-chains/cleanup/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Очистка автозадач реестров — выбранные цепочки одной транзакцией; confirm — введённое число задач; изменилось — 409 BULK_CHANGED */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        expected: {
+                            /** Format: uuid */
+                            chainId: string;
+                            fingerprint: string;
+                        }[];
+                        confirm: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            archived: number;
+                            recordClosed: number;
+                            recordArchived: number;
+                            duplicates: number;
                         };
                     };
                 };
@@ -54763,7 +55659,7 @@ export interface paths {
                             deleted: boolean;
                             refs: {
                                 /** @enum {string} */
-                                kind: "evidence" | "decision" | "document_pdf" | "document_file" | "record" | "compare" | "vuln_scan" | "vuln_extension" | "awareness_letter" | "awareness_layout" | "duty_schedule";
+                                kind: "evidence" | "decision" | "document_pdf" | "document_file" | "record" | "compare" | "vuln_scan" | "vuln_extension" | "awareness_letter" | "awareness_layout" | "duty_schedule" | "task";
                                 id: string;
                                 label: string;
                             }[];

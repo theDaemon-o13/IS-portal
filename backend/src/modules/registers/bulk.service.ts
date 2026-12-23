@@ -15,6 +15,7 @@ import { deletedSnapshot, selectRecordIds, type SelectionQuery } from './records
 import { releaseVulnKeys } from '../vulns/keys.js';
 import { isVulnRegister } from '../vulns/definition.js';
 import { checkRecordReason, createDeletion, reasonText, vulnSnapshot, type RecordReason } from '../trash/service.js';
+import { onRecordsArchived } from '../tasks/auto-rules.js';
 
 export const BULK_BATCH = 200;
 /** Явный список id — не больше; больше — выбор «все по фильтру». */
@@ -196,6 +197,7 @@ export async function applyBulk(
       const toDelete = batch.filter((w) => w.op === 'delete').map((w) => w.row);
       const fresh = await recordDependencies(tx, reg, toDelete);
       const at = new Date();
+      const archivedNow: string[] = [];
       for (const w of batch) {
         const { row } = w;
         const why = action === 'delete' ? (w.op === 'delete' ? fresh.get(row.id) : p.reasons.get(row.id)) : undefined;
@@ -221,6 +223,7 @@ export async function applyBulk(
             summary: `«${reg.name}», запись #${row.number}: отправлена в архив (${label}${because})`,
           });
           archivedIds.push(row.id);
+          archivedNow.push(row.id);
         } else {
           const res = await tx.registerRecord.updateMany({ where: { id: row.id, deletedAt: null, archivedAt: { not: null } }, data: { archivedAt: null, version: { increment: 1 } } });
           if (!res.count) continue;
@@ -231,6 +234,7 @@ export async function applyBulk(
           restoredIds.push(row.id);
         }
       }
+      await onRecordsArchived(tx, archivedNow);
     });
   }
   // Разбивка «почему не удалены»: и ушедшие в архив сейчас, и уже бывшие в архиве.

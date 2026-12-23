@@ -10,6 +10,9 @@ import { useToast } from '../../components/Toast';
 import { formatDateTime } from '../settings/logic';
 import { ChainBlock } from './ChainBlock';
 import { ACTION_LABEL, actionNeedsComment, candidatesLabel, initials, needsComment, originText, overdueDays, processHint, todayLocal, type ProcessAction } from './logic';
+import { CommentFiles, TaskFiles } from './TaskFiles';
+import { useDraftFiles } from '../../components/files/FileDrop';
+import { useFileViewer } from '../../components/files/FileViewer';
 import { TaskOriginBlock } from './TaskOriginBlock';
 import { TaskLetterActions } from '../awareness/TaskLetterActions';
 import { Select } from '../../components/Select';
@@ -87,6 +90,8 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loaded, setLoaded] = useState<number | null>(null);
   const [comment, setComment] = useState('');
+  const commentFiles = useDraftFiles();
+  const viewer = useFileViewer();
   const [conflict, setConflict] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** Кнопка процесса с обязательным комментарием: сначала поле, потом подтверждение. */
@@ -200,9 +205,10 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
     onError,
   });
   const addComment = useMutation({
-    mutationFn: () => tasksApi.addComment(id, comment),
+    mutationFn: () => tasksApi.addComment(id, comment, commentFiles.ids),
     onSuccess: async () => {
       setComment('');
+      commentFiles.reset();
       await Promise.all([qc.invalidateQueries({ queryKey: tkeys.comments(id) }), qc.invalidateQueries({ queryKey: tkeys.history(id) }), qc.invalidateQueries({ queryKey: tkeys.all })]);
       toast('Комментарий добавлен');
     },
@@ -323,6 +329,14 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
               <div className="row mt6"><button className="btn sm primary" type="button" onClick={() => void reload()}>Перечитать задачу</button></div>
             </div>
           )}
+          {t?.archiveReason && (
+            <div className="note" role="note" data-testid="archive-reason">
+              В архиве. {t.archiveReason.text}.
+              {t.archiveReason.replacedBy && (
+                <> <Link to={`/tasks/item/${t.archiveReason.replacedBy.id}`}>Открыть задачу #{t.archiveReason.replacedBy.number}</Link></>
+              )}
+            </div>
+          )}
           {t && draft && (
             <form className="task-form" id={formId} onSubmit={submit}>
               <label>Название<input className="inp" required maxLength={300} value={draft.title} disabled={readOnly} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
@@ -369,6 +383,8 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
               )}
             </form>
           )}
+
+          {t && <TaskFiles taskId={t.id} readOnly={readOnly} onOpen={(f) => void viewer.open(f)} />}
 
           {t?.origin && (
             <TaskOriginBlock task={t} actions={t.origin.kind === 'schedule' && !t.origin.letter && !t.completedAt && !t.archived && !readOnly
@@ -485,14 +501,17 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
                     {c.transition && <span className="chip tr-chip">{c.transition.from ? `${c.transition.from} → ` : ''}{c.transition.to}{c.transition.reviewer ? ` → ${c.transition.reviewer}` : ''}</span>}
                   </div>
                   <div className="tx">{c.body}</div>
+                  <CommentFiles files={c.files} onOpen={(f) => void viewer.open(f)} />
                 </div>
               </div>
             ))}
             {!readOnly && (
-              <form className="grid-gap mt12" onSubmit={(e) => { e.preventDefault(); addComment.mutate(); }}>
-                <textarea className="inp" required maxLength={4000} placeholder="Написать комментарий: что сделано, что мешает" value={comment}
+              <form className="grid-gap mt12" onPaste={commentFiles.onPaste} onSubmit={(e) => { e.preventDefault(); addComment.mutate(); }}>
+                <textarea className="inp" required={!commentFiles.count} maxLength={4000} placeholder="Написать комментарий: что сделано, что мешает" value={comment}
                   onChange={(e) => setComment(e.target.value)} aria-label="Комментарий" />
-                <div><button className="btn sm" type="submit" disabled={addComment.isPending || !comment.trim()}>Добавить комментарий</button></div>
+                {commentFiles.element('Файл к комментарию')}
+                {commentFiles.tooMany && <div className="form-error" role="alert">К комментарию — не больше 10 файлов</div>}
+                <div><button className="btn sm" type="submit" disabled={addComment.isPending || commentFiles.busy || commentFiles.tooMany || (!comment.trim() && !commentFiles.count)}>Добавить комментарий</button></div>
               </form>
             )}
           </div>
@@ -521,6 +540,7 @@ export function TaskDrawer({ id, canDelete, onClose, onOpenTask, modeless, retur
               </div>
             </div>
           )}
+          {viewer.element}
     </DetailPanel>
   );
 }

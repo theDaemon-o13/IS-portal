@@ -7820,6 +7820,12 @@
  "comments": [
   {
    "task": "task:rule:vuln.overdue_notify:rec#0:user:dikt",
+   "event": "event:rule:vuln.overdue_escalate:rec#0:2026-02-05",
+   "author": null,
+   "body": "Запись эскалирована руководству: задача task:rule:vuln.overdue_escalate:rec#0:none"
+  },
+  {
+   "task": "task:rule:vuln.overdue_notify:rec#0:user:dikt",
    "event": "event:rule:vuln.overdue_notify:rec#0:2026-02-05",
    "author": null,
    "body": "Повторное срабатывание 2026-11-11: «Срок устранения» просрочен → Уведомить: Руководитель ДИКТ, Владелец системы"
@@ -15568,6 +15574,18 @@
      "recipientLabel": "Руководство Банка, Начальник ИБ"
     },
     "summary": "Задача task:rule:vuln.overdue_escalate:rec#r88:none создана автоматизацией: «Срок устранения» просрочен на 10 раб. дн. и пусто «Компенсирующие меры» → Эскалация: Руководство Банка, Начальник ИБ (ответственный не назначен)"
+   }
+  },
+  {
+   "user": null,
+   "action": "task.commented",
+   "entity": "task",
+   "entityId": "task:rule:vuln.overdue_notify:rec#0:user:dikt",
+   "diff": {
+    "after": {
+     "eventId": "event:rule:vuln.overdue_escalate:rec#0:2026-02-05"
+    },
+    "summary": "Задача task:rule:vuln.overdue_notify:rec#0:user:dikt: запись эскалирована руководству"
    }
   },
   {

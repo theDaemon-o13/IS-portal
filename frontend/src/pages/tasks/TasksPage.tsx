@@ -18,6 +18,8 @@ import {
 } from './filters';
 import { ChainPanel } from './ChainPanel';
 import { SystemChainCard } from './SystemChainCard';
+import { FileCount } from './TaskFiles';
+import { useDraftFiles } from '../../components/files/FileDrop';
 import { ChainSuggest, chainParam, type ChainChoice } from './ChainSuggest';
 import { MailDrawer } from './MailDrawer';
 import { TaskDrawer } from './TaskDrawer';
@@ -122,6 +124,7 @@ function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep
             )
             : <span className="row nowrap gap6 who" title={t.recipientLabel ? `Получатели: ${t.recipientLabel}` : 'Не назначена'}><span className="avatar sm ghost" aria-hidden="true">?</span><span className="who-n hint">не назначена</span></span>}
         <span className="row nowrap gap6 card-ind">
+          <FileCount n={t.fileCount} />
           {t.commentCount > 0 && (
             <span className="clip card-cmt" title={`Комментариев: ${t.commentCount}`} aria-label={`Комментариев: ${t.commentCount}`} data-testid="card-comments">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -267,13 +270,15 @@ export function TasksPage() {
   const quickCategory = quick.categoryId || quickCategories[0]?.id || '';
   /** Выбор из подсказки цепочки (1.7.0): уходит вместе с задачей. */
   const [quickChain, setQuickChain] = useState<ChainChoice | null>(null);
+  const quickFiles = useDraftFiles();
   const create = useMutation({
     mutationFn: () => tasksApi.create({
-      title: quick.title, categoryId: quickCategory, assigneeId: quick.assigneeId || null, dueDate: quick.dueDate || null, chain: chainParam(quickChain),
+      title: quick.title, categoryId: quickCategory, assigneeId: quick.assigneeId || null, dueDate: quick.dueDate || null, chain: chainParam(quickChain), fileIds: quickFiles.ids,
     }),
     onSuccess: async (t) => {
       setQuick({ ...quick, title: '' });
       setQuickChain(null);
+      quickFiles.reset();
       setNewOpen(false);
       await qc.invalidateQueries({ queryKey: tkeys.all });
       toast(`Задача #${t.number} назначена${t.assignee ? `: ${t.assignee.fullName}` : ''}${t.chain ? `, цепочка «${t.chain.title}»` : ''}`);
@@ -678,7 +683,7 @@ export function TasksPage() {
             <div className="modal panel new-task" role="dialog" aria-modal="true" aria-labelledby="nt-title"
               onKeyDown={(e) => { if (e.key === 'Escape') setNewOpen(false); }}>
               <h2 id="nt-title">Новая задача</h2>
-              <form className="quick" onSubmit={submitQuick} aria-label="Быстрая задача">
+              <form className="quick" onSubmit={submitQuick} aria-label="Быстрая задача" onPaste={quickFiles.onPaste}>
                 <input ref={quickTitle} className="inp" required maxLength={300} placeholder="Например: Проверить права в АБС после увольнения" value={quick.title}
                   onChange={(e) => setQuick({ ...quick, title: e.target.value })} aria-label="Новая задача" />
                 <Select className="inp" value={quickCategory} onChange={(e) => setQuick({ ...quick, categoryId: e.target.value })} aria-label="Категория">
@@ -693,9 +698,11 @@ export function TasksPage() {
                 </Select>
                 <input className="inp" type="date" value={quick.dueDate} onChange={(e) => setQuick({ ...quick, dueDate: e.target.value })} aria-label="Срок" />
                 <ChainSuggest title={quick.title} choice={quickChain} onPick={setQuickChain} />
+                {quickFiles.element('Приложить файлы')}
+                {quickFiles.tooMany && <div className="form-error" role="alert">Сразу можно приложить до 10 файлов. Остальные добавьте в карточке.</div>}
                 <div className="row end">
                   <button className="btn" type="button" onClick={() => setNewOpen(false)} disabled={create.isPending}>Отмена</button>
-                  <button className="btn primary" type="submit" disabled={create.isPending || !quickCategory}>Назначить</button>
+                  <button className="btn primary" type="submit" disabled={create.isPending || !quickCategory || quickFiles.busy || quickFiles.tooMany}>Назначить</button>
                 </div>
               </form>
             </div>

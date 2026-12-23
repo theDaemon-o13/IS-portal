@@ -40,6 +40,7 @@ import { baseSql, closedSql, filterSql, type RecordFilter } from './filter.js';
 import { linkIdsIn, linkLabels, loadLinkRefs, withClosedLabel } from './links.js';
 import { applyDateDefaults, dateErrors, lockErrors } from './record-rules.js';
 import { nextNumbers } from './records.service.js';
+import { onRecordsChanged } from '../tasks/auto-rules.js';
 
 export const IMPORT_MAX_ROWS = 20_000;
 export const IMPORT_TTL_MS = 30 * 60 * 1000;
@@ -1079,6 +1080,10 @@ export async function applyImport(db: Db, actor: Actor, importId: string, opts: 
     }
     await updateRecordValues(tx, updates);
     await auditSettingsMany(tx, actor, audits);
+    await onRecordsChanged(tx, reg, updates.flatMap((u) => {
+      const r = byId.get(u.id);
+      return r ? [{ id: u.id, before: r.values, after: u.values }] : [];
+    }));
 
     await insertRecords(tx, actor, reg, payload.creates.map((c) => c.values), summary.fileName, importId);
 

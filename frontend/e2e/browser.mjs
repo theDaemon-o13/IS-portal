@@ -186,8 +186,11 @@ export async function launchBrowser({ baseUrl, port = 9400 + Math.floor(Math.ran
         const r = el.getBoundingClientRect();
         const left = Math.max(r.left, 0), right = Math.min(r.right, innerWidth), top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);
         const key = [left, right, top, bottom].map(Math.round).join(',');
-        const prev = window.__e2eClickRect; window.__e2eClickRect = key;
-        if (prev !== key || right <= left || bottom <= top) return null;
+        // Место не меняется 150 мс: текст, показанный запасным шрифтом, через 70–90 мс перерисовывается в Inter другой
+        // ширины и сдвигает кнопку — двух быстрых замеров подряд мало, щелчок уходит мимо (1.17.0).
+        const prev = window.__e2eClickRect;
+        if (prev?.key !== key) { window.__e2eClickRect = { key, at: performance.now() }; return null; }
+        if (performance.now() - prev.at < 150 || right <= left || bottom <= top) return null;
         const x = (left + right) / 2, y = (top + bottom) / 2;
         const hit = document.elementFromPoint(x, y);
         // Флажок в подписи: в точке может быть сама подпись — щелчок по ней тоже переключает флажок.

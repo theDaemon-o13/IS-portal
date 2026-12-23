@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tasksApi, tkeys, BULK_MAX, type BoardFilter, type BulkAction, type BulkResult, type Task, type TaskListPage, type TaskRef } from '../../api/tasks';
 import { useHotkey } from '../../components/hotkeys';
 import { Overlay } from '../../components/Overlay';
+import { FileCount } from './TaskFiles';
 import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
 import { dueLabel, initials, originText } from './logic';
@@ -321,6 +322,7 @@ export function TaskList(p: Props) {
                         {t.category.value} · {originText(t)}
                         {t.chain && <> · <button type="button" className="tl-link" onClick={() => p.onOpenChain(t.chain?.id ?? '')}>{t.chain.title}</button></>}
                         {t.commentCount > 0 && <> · комментариев {t.commentCount}</>}
+                        {t.fileCount > 0 && <> · <FileCount n={t.fileCount} /></>}
                       </span>
                     )}
                   </td>

@@ -17,7 +17,9 @@ import { todayIso } from '../../lib/today.js';
 import { loadFullWorkCalendar } from '../calendar/service.js';
 import { notifyAssignee, notifyComment, notifyMoved, notifyReviewer } from '../notifications/service.js';
 import { auditSettings, ensureVersioned, trimmed, type Actor } from '../settings/common.js';
+import { archiveReasonText } from './auto-rules.js';
 import * as chains from './chains.js';
+import { attachTx as attachFiles, filesOfComments } from './files.js';
 import {
   assertCanAssign, commentRequired, initialStatusId, recordTransition, statusIdOf, type StatusKey, type TaskActor, type TransitionKind,
 } from './flow.js';
@@ -47,7 +49,8 @@ export const taskInclude = {
   evidence: { select: { id: true, number: true } },
   candidates: { select: { user: userBrief }, orderBy: { user: { fullName: 'asc' } } },
   chain: { select: { id: true, number: true, title: true, status: true, deletedAt: true, kind: true } },
-  _count: { select: { comments: { where: { deletedAt: null } } } },
+  _count: { select: { comments: { where: { deletedAt: null } }, files: { where: { removedAt: null } } } },
+  replacedBy: { select: { id: true, number: true } },
   // Происхождение задач модуля писем (1.9.0, вариант A): по таблицам модуля, source у них 'manual'.
   ...taskOriginInclude,
   // Задача автоматизации контроля документа (1.11.0): документ и механизм — через запуск.
@@ -96,7 +99,13 @@ export function toTaskDto(t: TaskRow, today: string) {
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     archived: t.archivedAt !== null,
+    /** Почему портал убрал задачу (1.17.0, ADR-0057); null — архивировал человек. Только у архивной. */
+    archiveReason: t.archivedAt && t.archiveReason
+      ? { code: t.archiveReason, text: archiveReasonText(t.archiveReason, t.replacedBy?.number), replacedBy: t.replacedBy }
+      : null,
     commentCount: t._count.comments,
+    /** Действующих файлов задачи и её комментариев (1.17.0). */
+    fileCount: t._count.files,
     version: t.version,
   };
 }
@@ -264,6 +273,8 @@ export interface NewTaskInput {
   dueDate?: string | null;
   /** «Почта → задача»: исходный текст письма; категория — «Почта», правило и причина срока — из разбора. */
   mail?: { raw: string };
+  /** Уже загруженные файлы (1.17.0): прикладываются в той же транзакции. */
+  fileIds?: string[];
   /**
    * Цепочка (1.7.0, выбор из подсказки): добавить в существующую (reopen — «Вернуть в работу и добавить») или создать
    * новую — из этой задачи и задач без цепочки с той же темой. В той же транзакции, что и создание задачи.
@@ -318,10 +329,11 @@ export async function createTask(db: Db, actor: TaskActor, input: NewTaskInput) 
         },
       });
     }
+    const files = await attachFiles(tx, actor, task.id, input.fileIds ?? [], { log: false });
     await auditSettings(tx, actor, {
       action: 'task.created', entity: 'task', entityId: task.id,
       summary: `Задача #${task.number} «${title}» создана${parsed ? ' из письма' : ''}`,
-      after: { title, source: task.source, categoryId, priorityId, assigneeId: task.assigneeId, dueDate: input.dueDate ?? null },
+      after: { title, source: task.source, categoryId, priorityId, assigneeId: task.assigneeId, dueDate: input.dueDate ?? null, ...(files.length ? { files } : {}) },
     });
     if (input.chain) {
       const me = { id: task.id, version: task.version };
@@ -329,7 +341,7 @@ export async function createTask(db: Db, actor: TaskActor, input: NewTaskInput) 
       else await chains.createChainTx(tx, actor, { title: input.chain.newTitle || chains.chainTitleFrom(title), tasks: [me, ...(input.chain.withTasks ?? [])] }, 'task_created');
       return toTaskDto(await getTaskRow(tx, task.id), todayIso());
     }
-    return toTaskDto(task, todayIso());
+    return toTaskDto(files.length ? await getTaskRow(tx, task.id) : task, todayIso());
   });
 }
 
@@ -532,7 +544,7 @@ export async function setTaskArchived(db: Db, actor: Actor, id: string, version:
       if (t.version !== version) throw versionConflict();
       return toTaskDto(t, todayIso());
     }
-    const res = await tx.task.updateMany({ where: { id, version, deletedAt: null }, data: { archivedAt: archived ? new Date() : null, version: { increment: 1 } } });
+    const res = await tx.task.updateMany({ where: { id, version, deletedAt: null }, data: { archivedAt: archived ? new Date() : null, archiveReason: null, replacedById: null, version: { increment: 1 } } });
     await ensureVersioned(res.count, () => tx.task.findFirst({ where: { id, deletedAt: null } }), 'Задача');
     await auditSettings(tx, actor, {
       action: archived ? 'task.archived' : 'task.restored', entity: 'task', entityId: id,
@@ -570,27 +582,31 @@ export async function listComments(db: Db, taskId: string) {
     include: { author: userBrief, transition: { select: { fromStatus: { select: { value: true } }, toStatus: { select: { value: true } }, reviewer: userBrief } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
+  const files = await filesOfComments(db, taskId);
   return rows.map((c) => ({
-    id: c.id, body: c.body, author: c.author, automatic: c.eventId !== null, createdAt: c.createdAt.toISOString(),
+    id: c.id, body: c.body, files: files.get(c.id) ?? [], author: c.author, automatic: c.authorId === null, createdAt: c.createdAt.toISOString(),
     transition: c.transition ? { from: c.transition.fromStatus?.value ?? null, to: c.transition.toStatus.value, reviewer: c.transition.reviewer?.fullName ?? null } : null,
   }));
 }
 
-export async function addComment(db: Db, actor: Actor, taskId: string, body: string) {
+/** Комментарий: текст, файлы (1.17.0) или то и другое. */
+export async function addComment(db: Db, actor: Actor, taskId: string, body: string, fileIds: readonly string[] = []) {
   return withTx(db, async (tx) => {
     const t = await getTaskRow(tx, taskId);
     assertActive(t);
-    const text = body.trim();
-    if (!text) throw badRequest('EMPTY_COMMENT', 'Напишите комментарий');
+    // Пустой текст БД не принимает; из одних файлов — подпись, понятная и после отката на 1.16.0.
+    const text = body.trim() || (fileIds.length > 1 ? 'Приложены файлы' : fileIds.length ? 'Приложен файл' : '');
+    if (!text) throw badRequest('EMPTY_COMMENT', 'Напишите комментарий или приложите файл');
     if (text.length > COMMENT_MAX) throw badRequest('TOO_LONG', `Комментарий — не длиннее ${COMMENT_MAX} символов`);
     const c = await tx.taskComment.create({ data: { taskId, authorId: actor.id, body: text }, include: { author: userBrief } });
+    const files = await attachFiles(tx, actor, taskId, fileIds, { commentId: c.id, log: false });
     await notifyComment(tx, { id: t.id, number: t.number, title: t.title, assigneeId: t.assigneeId, createdBy: t.createdBy }, actor.id, text);
     await auditSettings(tx, actor, {
       action: 'task.commented', entity: 'task', entityId: taskId,
-      summary: `Задача #${t.number}: комментарий`,
-      after: { commentId: c.id },
+      summary: `Задача #${t.number}: комментарий${files.length ? `, ${files.length > 1 ? 'файлы' : 'файл'} ${files.map((f) => `«${f.name}»`).join(', ')}` : ''}`,
+      after: { commentId: c.id, ...(files.length ? { files } : {}) },
     });
-    return { id: c.id, body: c.body, author: c.author, automatic: false, createdAt: c.createdAt.toISOString(), transition: null };
+    return { id: c.id, body: c.body, files: (await filesOfComments(tx, taskId)).get(c.id) ?? [], author: c.author, automatic: false, createdAt: c.createdAt.toISOString(), transition: null };
   });
 }
 

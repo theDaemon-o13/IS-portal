@@ -42,14 +42,14 @@ export async function uploadFile(db: Db, store: FileStore, actor: Actor, rawName
 const DOC_FILE_KIND: Record<string, string> = { draft: 'Файл драфта', head_approved: 'Одобренная начальником ИБ', final: 'Финальная', response: 'Ответ ответственного лица', translation: 'Перевод' };
 
 export interface FileRef {
-  kind: 'evidence' | 'decision' | 'document_pdf' | 'document_file' | 'record' | 'compare' | 'vuln_scan' | 'vuln_extension' | 'awareness_letter' | 'awareness_layout' | 'duty_schedule';
+  kind: 'evidence' | 'decision' | 'document_pdf' | 'document_file' | 'record' | 'compare' | 'vuln_scan' | 'vuln_extension' | 'awareness_letter' | 'awareness_layout' | 'duty_schedule' | 'task';
   id: string;
   label: string;
 }
 
 /** Действующие ссылки на файл (то же, что file_active_refs() в БД). */
 export async function fileRefs(db: Db, fileId: string): Promise<(FileRef & { versionId?: string })[]> {
-  const [links, decisions, versions, records, compares, docFiles, returnNotes, scans, handovers, extensions, versionDocx, translationFiles, letterExports, logos, duty] = await Promise.all([
+  const [links, decisions, versions, records, compares, docFiles, returnNotes, scans, handovers, extensions, versionDocx, translationFiles, letterExports, logos, duty, tasks] = await Promise.all([
     db.evidenceFile.findMany({ where: { fileId, removedAt: null }, select: { evidence: { select: { id: true, number: true, title: true } } } }),
     db.registerDecision.findMany({ where: { fileId }, select: { id: true, documentTitle: true, documentNumber: true } }),
     db.documentVersion.findMany({ where: { pdfFileId: fileId }, select: { id: true, no: true, documentId: true, title: true } }),
@@ -78,6 +78,8 @@ export async function fileRefs(db: Db, fileId: string): Promise<(FileRef & { ver
     db.awarenessLayout.findMany({ where: { logoFileId: fileId }, select: { id: true } }),
     // Дежурство SOC (1.15.0): скан подписанного графика и исходный файл импорта — для сотрудников ИБ.
     db.dutySchedule.findMany({ where: { OR: [{ scanFileId: fileId }, { sourceFileId: fileId }] }, select: { id: true, periodStart: true, versionNo: true, scanFileId: true } }),
+    // Файлы задач (1.17.0): файл удалённой задачи не выдаётся — задачи нет и в карточке.
+    db.taskFile.findMany({ where: { fileId, removedAt: null, task: { deletedAt: null } }, select: { task: { select: { id: true, number: true, title: true } } } }),
   ]);
   return [
     ...records.map((r) => ({ kind: 'record' as const, id: r.record.id, label: `«${r.record.register.name}», запись #${r.record.number}: ${r.field.label}` })),
@@ -110,6 +112,7 @@ export async function fileRefs(db: Db, fileId: string): Promise<(FileRef & { ver
       kind: 'duty_schedule' as const, id: x.id,
       label: `График дежурств ${x.periodStart.toISOString().slice(0, 7)}, версия ${x.versionNo}: ${x.scanFileId === fileId ? 'скан подписанного' : 'исходный файл импорта'}`,
     })),
+    ...tasks.map((x) => ({ kind: 'task' as const, id: x.task.id, label: `Задача #${x.task.number} «${x.task.title}»` })),
   ];
 }
 

@@ -1,0 +1,64 @@
+Портал ИБ 1.17.0 — обновление прода с 1.16.0. Файлы в задачах, одна активная автозадача на запись реестра, очистка
+накопленных автозадач по кнопке. Меняются образы backend и frontend. Шаг migrate ОБЯЗАТЕЛЕН (две миграции, 0 изменённых
+строк). Новых переменных .env, прав и зависимостей нет. Подробно — RELEASE.md в архиве.
+Если на проде ещё не 1.16.0 — сначала цепочка до 1.16.0, каждая версия по своему архиву и devops.txt.
+
+0. ПРОВЕРКА ИСТОЧНИКА
+   На сервер переносятся два файла: ibportal-1.17.0.tar.gz и ibportal-1.17.0.tar.gz.sha256 — в /srv/ibportal/releases.
+     sha256 ibportal-1.17.0.tar.gz = 13c3b18612ed38ba814ec627eb8649e40ea074396e1ca7ae2645da66288db11c
+     cd /srv/ibportal/releases && sha256sum -c ibportal-1.17.0.tar.gz.sha256           → OK
+     tar -xzf ibportal-1.17.0.tar.gz && cd ibportal-1.17.0 && sha256sum -c SHA256SUMS → все OK
+     docker load -i ibportal-images-1.17.0.tar.gz
+   Если есть клон репозитория: git fetch --tags --force
+     git rev-parse v1.17.0            → 620edcd55de115a311f077e329908610bf8de3b8   (объект тега)
+     git rev-parse 'v1.17.0^{commit}' → a37bdee7c6eb154d047bf9fb21e5b3256a320f10   (коммит)
+   Не совпало — стоп, сообщить разработчику.
+
+1. ДО ВЫКЛАДКИ (на работающей 1.16.0)
+   cd /srv/ibportal/deploy && ./scripts/smoke.sh --before
+   Для сверки (числа записать):
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT (SELECT count(*) FROM tasks), (SELECT count(*) FROM tasks WHERE archived_at IS NOT NULL), (SELECT count(*) FROM files WHERE deleted_at IS NULL), (SELECT count(*) FROM information_schema.tables WHERE table_name = '"'"'task_files'"'"');"'
+     → четыре числа: задач | в архиве | файлов | 0. Последнее не 0 — стоп, сообщить разработчику.
+   ./scripts/backup.sh  → «Копия создана: <N>»; копию вынести за пределы тома, как при прошлых выкладках.
+   Нет копии — стоп.
+
+2. ВЫКЛАДКА — migrate, затем backend и frontend
+   cp /srv/ibportal/releases/ibportal-1.17.0/docker-compose*.yml .
+   cp /srv/ibportal/releases/ibportal-1.17.0/scripts/*.sh scripts/
+   sed -i 's/^VERSION=.*/VERSION=1.17.0/' .env
+   docker compose --profile tools run --rm migrate
+     → «Applying migration `20261220090000_task_files_archive_reason`»,
+       «Applying migration `20261220090100_task_files_file_alive`», «Seed выполнен: …», без ошибок.
+       Ошибка — стоп, сообщить разработчику (не откатывать сразу, данные целы).
+   docker compose up -d backend frontend
+
+3. ПОСЛЕ
+   docker compose ps                → db и backend healthy, frontend Up
+   ./scripts/smoke.sh --after       → «Smoke-проверка пройдена», в том числе строки «файлы задач» и «причина архива»
+   docker compose run --rm -T --no-deps backend node dist/scripts/check-integrity.js → «Целостность в порядке»
+   SQL из шага 1                    → первые три числа не уменьшились, последнее — 1
+   Вручную в Chrome на Windows: открыть любую задачу — в карточке есть блок «Файлы».
+   Ничего не прикладывать и очистку автозадач НЕ запускать: её делает сотрудник ИБ сам, после предпросмотра.
+   Открытые до выкладки вкладки портала — обновить (F5).
+
+4. ОТКАТ НА 1.16.0 — образы backend и frontend, база НЕ откатывается. Порядок обязателен.
+   4.1. МОНИТОР — ДО СМЕНЫ ОБРАЗОВ, пока работает 1.17.0. Делает сотрудник ИБ с правом «Настройки»:
+        «Настройки → Экран мониторинга»
+        - слайд «Решения ОУР: пересмотр» — выключить (названия рисков);
+        - слайд «Задачи: сроки» — выключить (названия инцидентов и рисков в автозадачах);
+        - слайд «Ключевые показатели» → «Изменить»: снять «Инциденты за 30 дней» и «Риски ИБ без решения ОУР».
+          Хотя бы один другой показатель оставить: если снять все, экран покажет и эти два.
+        Слайдов одного вида несколько — так же в каждом.
+   4.2. Открыть «Мониторинг», пролистать все слайды: названий и чисел рисков и инцидентов нет. Есть — дальше не идти.
+   4.3. ./scripts/backup.sh. Нет копии — стоп.
+   4.4. sed -i 's/^VERSION=.*/VERSION=1.16.0/' .env && docker compose up -d backend frontend
+        БЕЗ migrate и БЕЗ restore.sh.
+   4.5. ./scripts/smoke.sh --after, затем посмотреть настенный монитор.
+   Приложенные к задачам файлы в 1.16.0 не видны, но целы; после повторного обновления они снова в карточках.
+   Проверено разработчиком на образах релиза. Образы 1.16.0 не удалять минимум неделю.
+
+5. СТОП и сообщить разработчику: sha256 не совпал; таблица task_files уже есть; копия не создалась; migrate с ошибкой;
+   backend не стал healthy; любой «✗» в smoke; «Целостность» с ошибками.
+
+6. В журнал выкладок: дата, версия 1.17.0 (с 1.16.0), кто, имя копии и место хранения, результат migrate,
+   числа из шага 1 до и после.

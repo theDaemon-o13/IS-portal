@@ -47,6 +47,7 @@ import { DEPENDENCY_TEXT, recordDependencies, type DependencyReason } from './de
 import { baseSql, filterInMemory, filterSql, type RecordFilter } from './filter.js';
 import { linkFieldsTo, linkIdsIn, linkLabels, loadBasisSources, loadLinkRefs, recordsLinkingTo } from './links.js';
 import { applyDateDefaults, dateErrors, linkErrors, lockErrors, type RuleError } from './record-rules.js';
+import { onRecordsArchived, onRecordsChanged } from '../tasks/auto-rules.js';
 
 const recordSelect = {
   id: true, number: true, values: true, version: true, archivedAt: true, createdAt: true, updatedAt: true, manualFieldIds: true,
@@ -421,6 +422,7 @@ export async function updateRecord(
     });
     const title = reg.fields.find((f) => f.isTitle);
     if (title && changedIds.includes(title.id)) await recomputeBacklinkSearch(tx, reg, id);
+    await onRecordsChanged(tx, reg, [{ id, before: current, after: values }]);
     return getRecord(tx, id);
   });
 }
@@ -472,6 +474,7 @@ export async function setRecordArchived(db: Db, actor: Actor, id: string, versio
       action: archived ? 'register_record.archived' : 'register_record.restored', entity: 'register_record', entityId: id,
       summary: `«${reg.name}», запись #${row.number}: ${archived ? 'отправлена в архив' : 'возвращена из архива'}`,
     });
+    if (archived) await onRecordsArchived(tx, [id]);
     return getRecord(tx, id);
   });
 }
