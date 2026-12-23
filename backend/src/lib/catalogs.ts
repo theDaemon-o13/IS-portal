@@ -38,6 +38,9 @@ export const SYSTEM_OWNER_KEY = 'system_owner';
 
 export const CATALOG_CODES = CATALOGS.map((c) => c.code) as [CatalogCode, ...CatalogCode[]];
 
+/** Категория задачи, поставленной без выбора категории: колонка tasks.category_id обязательна. */
+export const NO_CATEGORY_KEY = 'none';
+
 export interface SystemItemDef {
   catalog: CatalogCode;
   key: string;
@@ -55,6 +58,7 @@ export const SYSTEM_ITEMS: readonly SystemItemDef[] = [
   { catalog: 'task_categories', key: 'evidence', value: 'Доказательства', color: 'low', why: 'её ставят отклонение доказательства и окончание срока его действия' },
   { catalog: 'task_categories', key: 'awareness', value: 'Осведомлённость', color: 'med', why: 'её ставят задачи учебных писем и расписания рассылок' },
   { catalog: 'task_categories', key: 'document_control', value: 'Контроль по документу', color: 'accent', why: 'её ставят автоматизации механизмов контроля документов' },
+  { catalog: 'task_categories', key: 'none', value: 'Без категории', why: 'её получает задача, поставленная без выбора категории' },
   // Процесс задач (релиз 1.2.0, ADR-0022): Backlog → Поставленные → В работе → На проверке → Выполнено.
   { catalog: 'task_statuses', key: 'new', value: 'Backlog', why: 'колонка процесса задач: задачи без исполнителя' },
   { catalog: 'task_statuses', key: 'assigned', value: 'Поставленные', why: 'колонка процесса задач: исполнитель назначен, работа не начата' },

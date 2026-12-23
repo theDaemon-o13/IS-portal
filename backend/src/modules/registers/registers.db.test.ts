@@ -305,7 +305,8 @@ describe('предпросмотр «Попадёт на дашборд»', () =
     const { todayIso } = await import('../../lib/today.js');
     await inTx(async (tx) => {
       const x = await makeRegister(tx);
-      const when = await structure.addField(tx, x.actor, x.reg.id, { label: 'Дата события', type: 'date', analyticsRole: 'date' });
+      await structure.addField(tx, x.actor, x.reg.id, { label: 'Дата события', type: 'date', analyticsRole: 'date' });
+      const when = must((await x.reload()).fields.find((f) => f.label === 'Дата события'));
       const months = lastMonths(todayIso(), 13);
       const add = (title: string, date?: string) => records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: title, ...(date ? { [when.id]: date } : {}) } });
       await add('старая', `${must(months[0])}-15`);

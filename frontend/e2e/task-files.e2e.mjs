@@ -131,7 +131,7 @@ describe('файлы в задачах (1.17.0)', () => {
     await ui.goto(`/tasks?mode=list&n=${++seq}`);
     await ui.waitFor(`!!${$.button('+ Задача')}`, 'кнопка «+ Задача»');
     await ui.click($.button('+ Задача'));
-    await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, `${RUN} С файлом`);
+    await ui.type($.field('Тема задачи', `document.querySelector('form.quick')`), `${RUN} С файлом`);
     await ui.setFiles('.new-task input[type=file]', [tempFile('план.txt', 'Вымышленный план')]);
     await ui.waitFor(`!!document.querySelector('.new-task [data-file="план.txt"]')`, 'файл загружен');
     await ui.click($.button('Назначить'));
