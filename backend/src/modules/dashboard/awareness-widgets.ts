@@ -2,6 +2,7 @@
 // «На пересдачу» без уволенных и «Средний результат по подразделениям». Плитка условие по связанной записи не умеет
 // (определение — строка dashboard_tiles), поэтому это системные виджеты. Числа считает общий фильтр записей —
 // число виджета и total списка по его ссылке совпадают.
+import { recordPath } from '../registers/paths.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Db } from '../../lib/db.js';
 import { formatDateRu, type Values } from '../../lib/register-values.js';
@@ -44,7 +45,7 @@ export async function retakeWidget(db: Db, reg: RegisterDef): Promise<RetakeWidg
   const s = (v: Values, f: { id: string } | undefined) => (f ? v[f.id] : undefined);
   return {
     total: await countRecords(db, reg, filter),
-    link: registerLink(reg.id, filter),
+    link: registerLink(reg, filter),
     items: rows.map((r) => {
       const d = s(r.values, date);
       const p = s(r.values, percent);
@@ -54,7 +55,7 @@ export async function retakeWidget(db: Db, reg: RegisterDef): Promise<RetakeWidg
         sub: [String(s(r.values, test) ?? ''), typeof d === 'string' ? formatDateRu(d) : '', typeof p === 'number' ? `${String(p).replace('.', ',')}%` : ''].filter(Boolean).join(' · '),
         date: typeof d === 'string' ? d : null,
         days: null,
-        link: `/registers?record=${r.id}#${reg.id}/records`,
+        link: recordPath(reg, r.id),
       };
     }),
   };
@@ -92,9 +93,9 @@ export async function deptAverages(db: Db, reg: RegisterDef): Promise<{ rows: De
   }
   const rows: DeptRow[] = [...groups.entries()].map(([key, g]) => {
     const [label = key] = [...g.spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru')).map(([x]) => x);
-    return { label, count: round1(g.s / g.n), link: registerLink(reg.id, { text: { fieldId: dept.id, value: key } }), tone: null as null };
+    return { label, count: round1(g.s / g.n), link: registerLink(reg, { text: { fieldId: dept.id, value: key } }), tone: null as null };
   }).sort((a, b) => a.count - b.count || a.label.localeCompare(b.label, 'ru'));
-  if (empty.n) rows.push({ label: 'Не заполнено', count: round1(empty.s / empty.n), link: registerLink(reg.id, { text: { fieldId: dept.id, value: null } }), tone: null });
+  if (empty.n) rows.push({ label: 'Не заполнено', count: round1(empty.s / empty.n), link: registerLink(reg, { text: { fieldId: dept.id, value: null } }), tone: null });
   const n = raw.reduce((x, r) => x + Number(r.n), 0);
   const sum = raw.reduce((x, r) => x + r.s, 0);
   return { rows, total: n, average: n ? round1(sum / n) : null };

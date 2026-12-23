@@ -28954,7 +28954,7 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan" | "escalations";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
@@ -28964,7 +28964,6 @@ export interface paths {
                     scope?: "all" | "work" | "modules" | "vulns" | "registers";
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
-                    escalations?: "true" | "false";
                     nodeId?: string;
                     perColumn?: number;
                 };
@@ -28990,6 +28989,7 @@ export interface paths {
                                 overdue: number;
                                 review: number;
                                 operplan: number;
+                                escalations: number;
                             };
                             modules: {
                                 /** @enum {string} */
@@ -29289,7 +29289,7 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan" | "escalations";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
@@ -29299,7 +29299,6 @@ export interface paths {
                     scope?: "all" | "work" | "modules" | "vulns" | "registers";
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
-                    escalations?: "true" | "false";
                     nodeId?: string;
                     statusId: string;
                     cursor?: string;
@@ -29577,7 +29576,7 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan" | "escalations";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
@@ -29587,7 +29586,6 @@ export interface paths {
                     scope?: "all" | "work" | "modules" | "vulns" | "registers";
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
-                    escalations?: "true" | "false";
                     nodeId?: string;
                     sort?: "due" | "status" | "assignee" | "source" | "created" | "number";
                     dir?: "asc" | "desc";
@@ -29616,6 +29614,7 @@ export interface paths {
                                 overdue: number;
                                 review: number;
                                 operplan: number;
+                                escalations: number;
                             };
                             modules: {
                                 /** @enum {string} */
@@ -30371,7 +30370,7 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan" | "escalations";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
@@ -30381,7 +30380,6 @@ export interface paths {
                     scope?: "all" | "work" | "modules" | "vulns" | "registers";
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
-                    escalations?: "true" | "false";
                     nodeId?: string;
                 };
                 header?: never;
@@ -56179,6 +56177,7 @@ export interface paths {
                                     id: string;
                                     label: string;
                                     registerId: string | null;
+                                    href: string | null;
                                 };
                                 template: {
                                     id: string;
@@ -56363,6 +56362,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -56848,6 +56848,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -57069,6 +57070,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -57294,6 +57296,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -57523,6 +57526,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -57754,6 +57758,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -57982,6 +57987,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;
@@ -58210,6 +58216,7 @@ export interface paths {
                                 id: string;
                                 label: string;
                                 registerId: string | null;
+                                href: string | null;
                             };
                             template: {
                                 id: string;

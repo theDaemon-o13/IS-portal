@@ -194,7 +194,6 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     scope: z.enum(TASK_SCOPES).optional(),
     module: z.enum(TASK_MODULES).optional(),
     registerId: z.string().uuid().optional(),
-    escalations: z.enum(['true', 'false']).optional(),
     nodeId: z.string().uuid().optional(),
   });
   type BoardQ = z.infer<typeof BoardQuery>;
@@ -207,11 +206,11 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
       chainId: q.chainId, q: q.q, group: q.group === 'true',
       view: q.view, me, assignees: list(q.assignees), categoryIds: list(q.sources), due: q.due, priorityId: q.priorityId, statusId: q.status,
-      scope: q.scope, module: q.module, registerId: q.registerId, nodeId: q.nodeId, escalations: q.escalations === 'true',
+      scope: q.scope, module: q.module, registerId: q.registerId, nodeId: q.nodeId,
       doneSince: doneDays > 0 ? addDaysIso(todayIso(), -doneDays) : undefined,
     };
   };
-  const Views = z.object({ all: z.number().int(), mine: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), review: z.number().int(), operplan: z.number().int() });
+  const Views = z.object({ all: z.number().int(), mine: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), review: z.number().int(), operplan: z.number().int(), escalations: z.number().int() });
   const Modules = z.array(z.object({ module: z.enum(TASK_MODULES), count: z.number().int() }));
   const SystemChainCell = z.object({
     chain: z.object({ id: z.string(), title: z.string() }),

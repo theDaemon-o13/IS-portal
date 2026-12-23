@@ -60,7 +60,7 @@ describe('разделы «Задач» (1.18.0)', () => {
     expect(await s.titles({ scope: 'modules' })).toEqual(['письмо', 'рассылка', 'на моей проверке']);
     expect(await s.titles({ scope: 'vulns' })).toEqual(['уязвимость', 'эскалация']);
     expect(await s.titles({ scope: 'registers' })).toEqual(['реестр']);
-    expect(await s.titles({ scope: 'vulns', escalations: true })).toEqual(['эскалация']);
+    expect(await s.titles({ scope: 'vulns', view: 'escalations' })).toEqual(['эскалация']);
     expect(await s.titles({ scope: 'registers', registerId: s.registerId })).toEqual(['реестр']);
     expect(await s.titles({ scope: 'registers', registerId: s.vulnsId })).toEqual([]);
     expect(await s.titles({ scope: 'work', view: 'operplan' })).toEqual(['оперплан', 'письмо в оперплане']);

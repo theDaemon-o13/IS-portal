@@ -1,5 +1,6 @@
 // Сверка активов (релиз 1.6.0, ADR-0031): только чтение, считается при каждом запросе и нигде не хранится.
 // Каждая проверка возвращает единую структуру факта (logic.ts): её же возьмёт «Что видит портал» в самооценке.
+import { recordPath, registerPath } from '../registers/paths.js';
 import type { Methodology } from '../../lib/assessment-score.js';
 import type { Db } from '../../lib/db.js';
 import type { Values } from '../../lib/register-values.js';
@@ -74,7 +75,6 @@ export interface AssetSettings {
 interface Row { id: string; values: Values }
 interface Loaded { reg: RegisterDef; active: Row[]; retired: Row[] }
 
-const recordHref = (registerId: string, recordId: string) => `/registers?record=${recordId}#${registerId}/records`;
 const textOf = (values: Values, field: FieldMeta | undefined) => {
   const v = field ? values[field.id] : undefined;
   return typeof v === 'string' ? v.trim() : '';
@@ -201,7 +201,7 @@ export async function assetFacts(db: Db, now: Date = new Date()): Promise<AssetF
   const S = (key: string) => (services ? byKey(services.reg, key) : undefined);
   const C = (key: string) => (components ? byKey(components.reg, key) : undefined);
   const H = (key: string) => (hosts ? byKey(hosts.reg, key) : undefined);
-  const ref = (l: Loaded) => (r: Row, detail: string | null = null): FactRecord => ({ id: r.id, title: titleOf(l.reg, r.values), href: recordHref(l.reg.id, r.id), detail });
+  const ref = (l: Loaded) => (r: Row, detail: string | null = null): FactRecord => ({ id: r.id, title: titleOf(l.reg, r.values), href: recordPath(l.reg, r.id), detail });
   const svcRef = services ? ref(services) : () => ({ id: '', title: '', href: null, detail: null });
   const cmpRef = components ? ref(components) : svcRef;
   const hostRef = hosts ? ref(hosts) : svcRef;
@@ -477,7 +477,7 @@ export async function assetFacts(db: Db, now: Date = new Date()): Promise<AssetF
   const stations = typed('workstation');
   const noStations = 'Нет данных: в реестре хостов нет рабочих станций';
   const dlpName = (r: Row) => titleOf((dlp as Loaded).reg, r.values);
-  const dlpRef = (r: Row): FactRecord => ({ id: r.id, title: dlpName(r), href: recordHref((dlp as Loaded).reg.id, r.id), detail: null });
+  const dlpRef = (r: Row): FactRecord => ({ id: r.id, title: dlpName(r), href: recordPath((dlp as Loaded).reg, r.id), detail: null });
   if (!stations.length) empty(DEFS.withoutDlp, noStations);
   else if (!dlp?.active.length) empty(DEFS.withoutDlp, NO_DLP);
   else {
@@ -507,7 +507,7 @@ export async function assetFacts(db: Db, now: Date = new Date()): Promise<AssetF
       const stale = day < addDaysIso(today, -DEPLOYMENT_MAX_AGE_DAYS);
       push(DEFS.deploymentStale, {
         checked: 1,
-        violators: stale ? [{ id: last.id, title: last.fileName, href: `/registers#${hosts.reg.id}/records`, detail: `Загружен ${day}` }] : [],
+        violators: stale ? [{ id: last.id, title: last.fileName, href: registerPath(hosts.reg), detail: `Загружен ${day}` }] : [],
         emptyMessage: NO_DEPLOYMENT,
       });
     }

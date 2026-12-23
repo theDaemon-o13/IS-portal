@@ -161,8 +161,8 @@ export async function tileData(db: Db, id: string): Promise<WidgetData> {
   const rows = await Promise.all(dto.options.map(async (o) => ({
     label: o.label,
     count: await countRecords(db, reg, tileFilter(t, [o.id])),
-    link: registerLink(reg.id, tileFilter(t, [o.id])),
+    link: registerLink(reg, tileFilter(t, [o.id])),
     tone: null,
   })));
-  return { ...base, total, link: registerLink(reg.id, tileFilter(t)), rows };
+  return { ...base, total, link: registerLink(reg, tileFilter(t)), rows };
 }

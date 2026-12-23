@@ -80546,7 +80546,8 @@
                 "unassigned",
                 "overdue",
                 "review",
-                "operplan"
+                "operplan",
+                "escalations"
               ]
             },
             "in": "query",
@@ -80662,18 +80663,6 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "in": "query",
-            "name": "escalations",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
@@ -80743,6 +80732,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "escalations": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -80751,7 +80745,8 @@
                         "unassigned",
                         "overdue",
                         "review",
-                        "operplan"
+                        "operplan",
+                        "escalations"
                       ],
                       "additionalProperties": false
                     },
@@ -82042,7 +82037,8 @@
                 "unassigned",
                 "overdue",
                 "review",
-                "operplan"
+                "operplan",
+                "escalations"
               ]
             },
             "in": "query",
@@ -82153,18 +82149,6 @@
             },
             "in": "query",
             "name": "registerId",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "in": "query",
-            "name": "escalations",
             "required": false
           },
           {
@@ -83284,7 +83268,8 @@
                 "unassigned",
                 "overdue",
                 "review",
-                "operplan"
+                "operplan",
+                "escalations"
               ]
             },
             "in": "query",
@@ -83400,18 +83385,6 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "in": "query",
-            "name": "escalations",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
@@ -83520,6 +83493,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "escalations": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -83528,7 +83506,8 @@
                         "unassigned",
                         "overdue",
                         "review",
-                        "operplan"
+                        "operplan",
+                        "escalations"
                       ],
                       "additionalProperties": false
                     },
@@ -86253,7 +86232,8 @@
                 "unassigned",
                 "overdue",
                 "review",
-                "operplan"
+                "operplan",
+                "escalations"
               ]
             },
             "in": "query",
@@ -86364,18 +86344,6 @@
             },
             "in": "query",
             "name": "registerId",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "in": "query",
-            "name": "escalations",
             "required": false
           },
           {
@@ -184384,13 +184352,20 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "href": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
                               "type",
                               "id",
                               "label",
-                              "registerId"
+                              "registerId",
+                              "href"
                             ],
                             "additionalProperties": false
                           },
@@ -184994,13 +184969,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -186295,13 +186277,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -187054,13 +187043,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -187817,13 +187813,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -188579,13 +188582,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -189343,13 +189353,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -190095,13 +190112,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },
@@ -190847,13 +190871,20 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "href": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "type",
                         "id",
                         "label",
-                        "registerId"
+                        "registerId",
+                        "href"
                       ],
                       "additionalProperties": false
                     },

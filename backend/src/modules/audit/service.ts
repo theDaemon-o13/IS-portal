@@ -1,5 +1,6 @@
 // Раздел «Журнал» (релиз 1.2.0, ADR-0021): все действия пользователей из audit_log по праву audit.view.
 // Журнал только читается — записи не меняются (CLAUDE.md, раздел 3.5). Меняется лишь то, кто его видит.
+import { recordPath, registerPath } from '../registers/paths.js';
 import ExcelJS from 'exceljs';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Db } from '../../lib/db.js';
@@ -110,7 +111,8 @@ async function resolveLinks(db: Db, rows: readonly { entity: string | null; enti
   const ids = (entity: string) => [...new Set(rows.filter((r) => r.entity === entity && r.entity_id && UUID_RE.test(r.entity_id)).map((r) => r.entity_id as string))];
   const out = new Map<string, Link>();
   const put = (entity: string, id: string, href: string | null, deleted = false) => out.set(`${entity}:${id}`, { href: deleted ? null : href, deleted });
-  const reg = (registerId: string, tab: string) => `/registers#${registerId}/${tab}`;
+  const keys = new Map((await db.register.findMany({ where: { systemKey: { not: null } }, select: { id: true, systemKey: true } })).map((r) => [r.id, r.systemKey]));
+  const reg = (registerId: string, tab: string) => registerPath({ id: registerId, systemKey: keys.get(registerId) ?? null }, '', tab);
 
   const tasks = ids('task');
   if (tasks.length) for (const t of await db.task.findMany({ where: { id: { in: tasks } }, select: { id: true, deletedAt: true } })) {
@@ -121,8 +123,8 @@ async function resolveLinks(db: Db, rows: readonly { entity: string | null; enti
     put('task_chain', c.id, `/tasks/chains?chain=${c.id}`, c.deletedAt !== null);
   }
   const records = ids('register_record');
-  if (records.length) for (const r of await db.registerRecord.findMany({ where: { id: { in: records } }, select: { id: true, registerId: true, deletedAt: true } })) {
-    put('register_record', r.id, `/registers?record=${r.id}#${r.registerId}/records`, r.deletedAt !== null);
+  if (records.length) for (const r of await db.registerRecord.findMany({ where: { id: { in: records } }, select: { id: true, deletedAt: true, register: { select: { id: true, systemKey: true } } } })) {
+    put('register_record', r.id, recordPath(r.register, r.id), r.deletedAt !== null);
   }
   const docs = ids('document');
   if (docs.length) for (const d of await db.document.findMany({ where: { id: { in: docs } }, select: { id: true } })) {

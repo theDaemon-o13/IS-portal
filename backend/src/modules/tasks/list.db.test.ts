@@ -47,7 +47,7 @@ describe('задачи 1.16.0: виды и фильтры', () => {
     const x = await setup(tx);
     const ctx = await boardContext(tx);
     const v = await viewCounts(tx, x.f(), x.today, ctx);
-    expect(v).toEqual({ all: 9, mine: 4, unassigned: 1, overdue: 2, review: 1, operplan: 0 });
+    expect(v).toEqual({ all: 9, mine: 4, unassigned: 1, overdue: 2, review: 1, operplan: 0, escalations: 0 });
     for (const view of ['mine', 'unassigned', 'overdue', 'review'] as const) {
       expect(await tx.task.count({ where: boardWhere(x.f({ view }), x.today, ctx) })).toBe(v[view]);
     }

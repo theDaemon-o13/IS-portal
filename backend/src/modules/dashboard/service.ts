@@ -1,6 +1,7 @@
 // Дашборд (этап 8): KPI и виджеты из полей реестров с ролью аналитики. Всё считается на сервере;
 // числа берутся тем же кодом, что и списки по ссылкам (countRecords, listDocuments, listEvidence, overdueTaskWhere),
 // поэтому KPI совпадает с total раздела, куда ведёт.
+import { recordPath } from '../registers/paths.js';
 import type { Db } from '../../lib/db.js';
 import { notFound } from '../../lib/errors.js';
 import { formatDateRu, type Values } from '../../lib/register-values.js';
@@ -80,7 +81,7 @@ export async function computeKpis(db: Db): Promise<Kpi[]> {
     systemRegister(db, VULN_REGISTER_KEY), systemRegister(db, INCIDENT_REGISTER_KEY), systemRegister(db, RISK_REGISTER_KEY),
   ]);
   const byFilter = async (reg: RegisterDef | null, filter: RecordFilter | null) =>
-    reg && filter ? { value: await countRecords(db, reg, filter), link: registerLink(reg.id, filter) } : { value: null, link: null };
+    reg && filter ? { value: await countRecords(db, reg, filter), link: registerLink(reg, filter) } : { value: null, link: null };
 
   const incidentDate = incidents?.fields.find((f) => f.systemKey === INCIDENT_DATE_KEY && !f.archived);
   const incidentFilter: RecordFilter | null = incidentDate
@@ -232,7 +233,7 @@ async function basisWidget(db: Db, registerId: string): Promise<WidgetData> {
   const total = rows.filter((r) => fields.some((f) => NO_BASIS.includes(state(f, r)))).length;
   const filterOf = (f: FieldMeta, values: string[]): RecordFilter => ({ state: 'open', field: { fieldId: f.id, values } });
   const stats: WidgetStat[] = fields.map((f) => ({
-    label: f.label, value: rows.filter((r) => NO_BASIS.includes(state(f, r))).length, tone: 'crit', link: registerLink(reg.id, filterOf(f, NO_BASIS)),
+    label: f.label, value: rows.filter((r) => NO_BASIS.includes(state(f, r))).length, tone: 'crit', link: registerLink(reg, filterOf(f, NO_BASIS)),
   }));
   const rule = fields[0]?.calcRule;
   if (isBasisRule(rule) && rule.untilFieldId) {
@@ -240,12 +241,12 @@ async function basisWidget(db: Db, registerId: string): Promise<WidgetData> {
     const [y, m] = today.split('-').map(Number) as [number, number];
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
     const filter: RecordFilter = { state: 'open', date: { fieldId: rule.untilFieldId, from: today, to: monthEnd } };
-    stats.push({ label: `«${src.name}»: истекают в этом месяце`, value: await countRecords(db, src, filter), tone: 'high', link: registerLink(src.id, filter) });
+    stats.push({ label: `«${src.name}»: истекают в этом месяце`, value: await countRecords(db, src, filter), tone: 'high', link: registerLink(src, filter) });
   }
   const first = fields[0] as FieldMeta;
   return {
     key: `basis:${reg.id}`, title: 'Доступ без основания', kind: 'basis', source: reg.name, registerId: reg.id,
-    link: registerLink(reg.id, filterOf(first, NO_BASIS)), total, rows: [], stats, items: [],
+    link: registerLink(reg, filterOf(first, NO_BASIS)), total, rows: [], stats, items: [],
   };
 }
 
@@ -256,7 +257,7 @@ async function distribution(db: Db, reg: RegisterDef, f: FieldMeta): Promise<Pic
   const counts = await db.$queryRaw<{ key: string | null; n: bigint }[]>`
     SELECT ${fieldValueSql(f)} AS key, count(*) AS n FROM register_records r WHERE ${baseSql(reg.id)} GROUP BY 1`;
   const byKey = new Map(counts.map((c) => [c.key, Number(c.n)]));
-  const link = (value: string) => registerLink(reg.id, { field: { fieldId: f.id, values: [value] } });
+  const link = (value: string) => registerLink(reg, { field: { fieldId: f.id, values: [value] } });
   let rows: WidgetRow[];
   if (f.type === 'user') {
     const users = await loadUsers(db, counts.map((c) => c.key).filter((k): k is string => !!k));
@@ -283,11 +284,11 @@ async function distribution(db: Db, reg: RegisterDef, f: FieldMeta): Promise<Pic
 function textDistribution(reg: RegisterDef, f: FieldMeta, counts: { key: string | null; n: bigint }[]): Pick<WidgetData, 'rows' | 'total'> {
   const filled = counts.filter((c): c is { key: string; n: bigint } => c.key !== null).map((c) => ({ value: c.key, count: Number(c.n) }));
   const { rows: top, others, othersValues } = textDimensionRows(filled);
-  const rows: WidgetRow[] = top.map((r) => ({ label: r.label, count: r.count, link: registerLink(reg.id, { text: { fieldId: f.id, value: r.key } }), tone: null }));
+  const rows: WidgetRow[] = top.map((r) => ({ label: r.label, count: r.count, link: registerLink(reg, { text: { fieldId: f.id, value: r.key } }), tone: null }));
   if (others) rows.push({ label: `Остальные: ${othersValues}`, count: others, link: null, tone: 'muted' });
   const total = counts.reduce((s, c) => s + Number(c.n), 0);
   const empty = total - top.reduce((s, r) => s + r.count, 0) - others;
-  if (empty) rows.push({ label: 'Не заполнено', count: empty, link: registerLink(reg.id, { text: { fieldId: f.id, value: null } }), tone: 'muted' });
+  if (empty) rows.push({ label: 'Не заполнено', count: empty, link: registerLink(reg, { text: { fieldId: f.id, value: null } }), tone: 'muted' });
   return { rows, total };
 }
 
@@ -313,7 +314,7 @@ async function timeline(db: Db, reg: RegisterDef, f: FieldMeta, today: string): 
     return {
       label: w.current ? 'тек.' : formatDateRu(w.from).slice(0, 5),
       count: await countRecords(db, reg, filter),
-      link: registerLink(reg.id, filter),
+      link: registerLink(reg, filter),
       tone: w.current ? 'accent' as const : null,
     };
   }));
@@ -333,7 +334,7 @@ async function deadline(db: Db, reg: RegisterDef, today: string): Promise<Pick<W
   const urgent = st.filter((x) => x.d.state === 'overdue' || x.d.state === 'soon')
     .sort((a, b) => (a.d.date ?? '').localeCompare(b.d.date ?? '') || a.r.number - b.r.number)
     .slice(0, DEADLINE_TOP);
-  const statLink = (s: 'overdue' | 'soon' | 'ok') => registerLink(reg.id, { deadline: [s] });
+  const statLink = (s: 'overdue' | 'soon' | 'ok') => registerLink(reg, { deadline: [s] });
   return {
     stats: [
       { label: 'Просрочено', value: n('overdue'), tone: 'crit', link: statLink('overdue') },
@@ -346,7 +347,7 @@ async function deadline(db: Db, reg: RegisterDef, today: string): Promise<Pick<W
       sub: `#${r.number}`,
       date: d.date,
       days: d.daysLeft,
-      link: `/registers?record=${r.id}#${reg.id}/records`,
+      link: recordPath(reg, r.id),
     })),
   };
 }
@@ -363,7 +364,7 @@ async function fieldWidget(db: Db, fieldId: string): Promise<WidgetData> {
   const today = todayIso();
   const base: WidgetData = {
     key: `field:${f.id}`, title: fieldTitle(f), kind, source: reg.name, registerId: reg.id,
-    link: registerLink(reg.id), total: null, rows: [], stats: [], items: [],
+    link: registerLink(reg), total: null, rows: [], stats: [], items: [],
   };
   if (kind === 'distribution') return { ...base, ...(await distribution(db, reg, f)) };
   if (kind === 'metric') return { ...base, stats: await metric(db, reg, f) };
@@ -432,7 +433,7 @@ async function awarenessWidget(db: Db, key: string): Promise<WidgetData> {
   const d = await deptAverages(db, reg);
   return {
     key, title: 'Средний результат по подразделениям', kind: 'bars', source: reg.name, registerId: reg.id,
-    link: registerLink(reg.id), total: d.total, rows: d.rows, stats: [{ label: 'Средний', value: d.average, tone: null, link: null }], items: [],
+    link: registerLink(reg), total: d.total, rows: d.rows, stats: [{ label: 'Средний', value: d.average, tone: null, link: null }], items: [],
   };
 }
 

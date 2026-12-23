@@ -3,6 +3,7 @@
 // для имён хостов, номеров документов и имён файлов, которые словарь разбирает на части.
 // Права: с ib.work — записи, доказательства и все приложенные файлы; без него — только PDF версий документов,
 // которые пользователь видит (та же проверка, что при скачивании файла).
+import { recordPath } from '../registers/paths.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Db } from '../../lib/db.js';
 import { accessOf, versionVisible } from '../documents/service.js';
@@ -15,9 +16,6 @@ export const Q_MAX = 200;
 
 /** Подсветка совпадений во фрагменте: «…» — границы, совпадения в [[ ]] (frontend выделяет их сам, без HTML). */
 const HEADLINE = 'StartSel=[[, StopSel=]], MaxWords=24, MinWords=8, MaxFragments=2, FragmentDelimiter=" … "';
-
-/** Карточка записи: /registers?record=<id>#<реестр>/records (RecordsTab открывает её по параметру). */
-export const recordLink = (registerId: string, recordId: string) => `/registers?record=${recordId}#${registerId}/records`;
 
 const likeOf = (q: string) => `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -57,8 +55,8 @@ const empty = (): Section => ({ items: [], total: 0, nextCursor: null });
 async function searchRecords(db: Db, q: string, limit: number, offset: number): Promise<Section> {
   const where = Prisma.sql`r.deleted_at IS NULL AND g.archived_at IS NULL
     AND (r.search_tsv @@ websearch_to_tsquery('russian', ${q}) OR r.search_text LIKE ${likeOf(q)})`;
-  const rows = await db.$queryRaw<{ id: string; number: number; register_id: string; register: string; title: string | null; archived: boolean; snippet: string }[]>`
-    SELECT r.id::text, r.number, r.register_id::text, g.name AS register, r.archived_at IS NOT NULL AS archived,
+  const rows = await db.$queryRaw<{ id: string; number: number; register_id: string; register_key: string | null; register: string; title: string | null; archived: boolean; snippet: string }[]>`
+    SELECT r.id::text, r.number, r.register_id::text, g.system_key AS register_key, g.name AS register, r.archived_at IS NOT NULL AS archived,
       r."values" ->> (SELECT f.id::text FROM register_fields f WHERE f.register_id = r.register_id AND f.is_title AND f.deleted_at IS NULL LIMIT 1) AS title,
       ts_headline('russian', r.search_text, websearch_to_tsquery('russian', ${q}), ${HEADLINE}) AS snippet
     FROM register_records r JOIN registers g ON g.id = r.register_id
@@ -70,7 +68,7 @@ async function searchRecords(db: Db, q: string, limit: number, offset: number): 
   return {
     items: rows.slice(0, limit).map((r) => ({
       kind: 'records', id: r.id, title: `#${r.number}${r.title ? ` ${r.title}` : ''}`, context: r.register, snippet: r.snippet,
-      link: recordLink(r.register_id, r.id), archived: r.archived,
+      link: recordPath({ id: r.register_id, systemKey: r.register_key }, r.id), archived: r.archived,
     })),
     total: Number(count?.n ?? 0),
     nextCursor: rows.length > limit ? String(offset + limit) : null,
@@ -98,18 +96,18 @@ async function searchEvidence(db: Db, q: string, limit: number, offset: number):
 /** Файлы с действующими ссылками; ref — первая ссылка: запись реестра, доказательство, решение или версия документа. */
 type FileRow = {
   id: string; name: string; snippet: string | null;
-  record_id: string | null; record_register_id: string | null; record_register: string | null; record_number: number | null; record_field: string | null;
+  record_id: string | null; record_register_id: string | null; record_register_key: string | null; record_register: string | null; record_number: number | null; record_field: string | null;
   evidence_id: string | null; evidence_number: number | null;
-  decision_record: string | null; decision_register: string | null;
+  decision_record: string | null; decision_register: string | null; decision_register_key: string | null;
   version_id: string | null; document_id: string | null; document_title: string | null;
 };
 
 const fileLink = (r: FileRow): { context: string; link: string } => {
   if (r.record_id && r.record_register_id) {
-    return { context: `«${r.record_register}», запись #${r.record_number}: ${r.record_field}`, link: recordLink(r.record_register_id, r.record_id) };
+    return { context: `«${r.record_register}», запись #${r.record_number}: ${r.record_field}`, link: recordPath({ id: r.record_register_id, systemKey: r.record_register_key }, r.record_id) };
   }
   if (r.evidence_id) return { context: `Доказательство #${r.evidence_number}`, link: `/evidence?ev=${r.evidence_id}` };
-  if (r.decision_record && r.decision_register) return { context: 'Решение другого отдела', link: recordLink(r.decision_register, r.decision_record) };
+  if (r.decision_record && r.decision_register) return { context: 'Решение другого отдела', link: recordPath({ id: r.decision_register, systemKey: r.decision_register_key }, r.decision_record) };
   return { context: `Документ «${r.document_title}»`, link: `/documents?doc=${r.document_id}` };
 };
 
@@ -119,9 +117,9 @@ async function searchFiles(db: Db, q: string, limit: number, offset: number, doc
   const rows = await db.$queryRaw<FileRow[]>`
     SELECT f.id::text, f.original_name AS name,
       CASE WHEN t.tsv @@ ${query} THEN ts_headline('russian', left(t.content, 200000), ${query}, ${HEADLINE}) END AS snippet,
-      rf.record_id::text, rr.register_id::text AS record_register_id, rg.name AS record_register, rr.number AS record_number, fl.label AS record_field,
+      rf.record_id::text, rr.register_id::text AS record_register_id, rg.system_key AS record_register_key, rg.name AS record_register, rr.number AS record_number, fl.label AS record_field,
       ef.evidence_id::text, ev.number AS evidence_number,
-      dc.record_id::text AS decision_record, dr.register_id::text AS decision_register,
+      dc.record_id::text AS decision_record, dr.register_id::text AS decision_register, dg.system_key AS decision_register_key,
       dv.id::text AS version_id, dv.document_id::text, dv.title AS document_title
     FROM files f
     LEFT JOIN file_texts t ON t.file_id = f.id
@@ -133,6 +131,7 @@ async function searchFiles(db: Db, q: string, limit: number, offset: number, doc
     LEFT JOIN evidence ev ON ev.id = ef.evidence_id
     LEFT JOIN LATERAL (SELECT x.record_id FROM register_decisions x WHERE x.file_id = f.id LIMIT 1) dc ON true
     LEFT JOIN register_records dr ON dr.id = dc.record_id
+    LEFT JOIN registers dg ON dg.id = dr.register_id
     LEFT JOIN LATERAL (
       SELECT x.id, x.document_id, x.title FROM document_versions x JOIN documents dd ON dd.id = x.document_id AND dd.deleted_at IS NULL
       WHERE x.pdf_file_id = f.id ORDER BY x.no DESC LIMIT 1) dv ON true

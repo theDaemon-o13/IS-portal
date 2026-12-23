@@ -26,8 +26,9 @@ const day = (n: number) => addDaysIso(today, n);
 /** total списка раздела по ссылке KPI или плитки — тем же разбором адреса, что у GET /registers/:id/records. */
 async function totalByLink(tx: Tx, link: string): Promise<number> {
   const url = new URL(link, 'https://portal.local');
-  if (url.pathname === '/registers') {
-    const registerId = url.hash.slice(1).split('/')[0] as string;
+  if (['/registers', '/incidents', '/risks'].includes(url.pathname)) {
+    const registerId = url.pathname === '/registers' ? url.hash.slice(1).split('/')[0] as string
+      : (await tx.register.findFirstOrThrow({ where: { systemKey: url.pathname.slice(1) } })).id;
     const q = Object.fromEntries(url.searchParams) as Record<string, string>;
     const filter = parseRecordFilter(await loadRegister(tx, registerId), q);
     return (await records.listRecords(tx, registerId, { limit: 1, filter })).total;

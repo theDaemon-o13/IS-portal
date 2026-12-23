@@ -46,11 +46,9 @@ export interface BoardFilter {
   registerId?: string;
   /** Узел «Уязвимостей» (1.18.0): подгруппа «узел × правило» вместе с automationId. */
   nodeId?: string;
-  /** Только эскалации (1.18.0): «Эскалации п. 7.4». */
-  escalations?: boolean;
 }
 
-export const TASK_VIEWS = ['mine', 'unassigned', 'overdue', 'review', 'operplan'] as const;
+export const TASK_VIEWS = ['mine', 'unassigned', 'overdue', 'review', 'operplan', 'escalations'] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
 export const DUE_FILTERS = ['overdue', 'today', 'week', 'none'] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
@@ -65,6 +63,7 @@ export function viewWhere(view: TaskView, me: string | undefined, today: string,
     case 'unassigned': return { assigneeId: null, completedAt: null };
     case 'overdue': return overdueTaskWhere(today);
     case 'review': return { status: { systemKey: 'review' }, completedAt: null, reviewerId: me ?? '00000000-0000-0000-0000-000000000000' };
+    case 'escalations': return { completedAt: null, automation: { is: { action: { path: ['eventType'], equals: 'escalate' } } } };
     case 'operplan': return { ...operPlanWhere(ctx), completedAt: null };
   }
 }
@@ -133,7 +132,6 @@ export function boardWhere(
   if (f.module && !skip.module) and.push(moduleWhere(f.module));
   if (f.registerId) and.push({ automation: { is: { registerId: f.registerId } } });
   if (f.nodeId) and.push({ record: { is: { vuln: { is: { nodeId: f.nodeId } } } } });
-  if (f.escalations) and.push({ automation: { is: { action: { path: ['eventType'], equals: 'escalate' } } } });
   if (f.assignees?.length) {
     const ids = f.assignees.filter((a) => a !== 'none');
     const or: Prisma.TaskWhereInput[] = [];
@@ -275,8 +273,8 @@ export async function boardView(db: Db, actorId: string, f: BoardFilter, statusI
 /** Числа быстрых видов (1.16.0) при тех же остальных фильтрах: «Все» и четыре вида. */
 export async function viewCounts(db: Db, f: BoardFilter, today: string, ctx: BoardContext) {
   const n = (view?: TaskView) => db.task.count({ where: boardWhere({ ...f, view }, today, ctx) });
-  const [all, mine, unassigned, overdue, review, operplan] = await Promise.all([n(), ...TASK_VIEWS.map((v) => n(v))]);
-  return { all: all ?? 0, mine: mine ?? 0, unassigned: unassigned ?? 0, overdue: overdue ?? 0, review: review ?? 0, operplan: operplan ?? 0 };
+  const [all, mine, unassigned, overdue, review, operplan, escalations] = await Promise.all([n(), ...TASK_VIEWS.map((v) => n(v))]);
+  return { all: all ?? 0, mine: mine ?? 0, unassigned: unassigned ?? 0, overdue: overdue ?? 0, review: review ?? 0, operplan: operplan ?? 0, escalations: escalations ?? 0 };
 }
 
 /** Числа чипов «Из разделов» при тех же остальных фильтрах; вне этой вкладки — пусто. */
