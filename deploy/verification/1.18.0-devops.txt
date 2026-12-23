@@ -9,6 +9,9 @@
      cd /srv/ibportal/releases && sha256sum -c ibportal-1.18.0.tar.gz.sha256           → OK
      tar -xzf ibportal-1.18.0.tar.gz && cd ibportal-1.18.0 && sha256sum -c SHA256SUMS → все OK
      docker load -i ibportal-images-1.18.0.tar.gz
+   Если есть клон репозитория: git fetch --tags --force
+     git rev-parse v1.18.0            → da19ecf43df1375930394e66c294899708be84a9   (объект тега)
+     git rev-parse 'v1.18.0^{commit}' → f3a1a6d690286ef34430bbb8f1e142aa18f11e60   (коммит)
    Не совпало — стоп, сообщить разработчику.
 
 1. ДО ВЫКЛАДКИ (на работающей 1.17.0)
