@@ -178,8 +178,10 @@ describe('Учебные письма: от правила до «Отправл
     const drawer = `document.querySelector('aside.drawer[aria-label="Задача"]')`;
     await ui.waitFor(`!!${drawer}?.querySelector('[data-testid=task-origin]')`, 'блок «Рассылка по расписанию»');
     assert.match(await ui.text(`${drawer}.querySelector('.dp-eyebrow')`), new RegExp(`создана расписанием: ${RUN} Ежегодная`));
+    // Кнопка неактивна уже во время запроса — ждём ответ сервера, а не её исчезновение.
+    const took = ui.mark();
     await ui.click($.button('Взять себе', drawer));
-    await ui.waitFor(`!${$.button('Взять себе', drawer)}`, 'задача взята');
+    assert.equal((await ui.request(took, 'POST', `/api/v1/tasks/${task.id}/actions/take`)).status, 200);
     task = await api('GET', `/api/v1/tasks/${task.id}`);
     assert.equal(task.assignee?.id, users.staff.id);
     const letterId = task.origin.letter.id;

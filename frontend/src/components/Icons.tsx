@@ -62,6 +62,24 @@ const paths: Record<IconName, ReactElement> = {
       <path d="M8.5 12l2.5 2.5 4.5-5" />
     </>
   ),
+  incident: (
+    <>
+      <path d="M12 4l9 16H3z" />
+      <path d="M12 10v4.5M12 17.2v.1" />
+    </>
+  ),
+  risk: (
+    <>
+      <path d="M4 20V4M4 20h16" />
+      <path d="M7.5 15.5l4-5 3 2.5 5-7" />
+    </>
+  ),
+  report: (
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M9.5 17v-3M12 17v-6M14.5 17v-4.5" />
+    </>
+  ),
   // Конверт: учебные письма (1.9.0).
   duty: (
     <>

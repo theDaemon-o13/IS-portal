@@ -105,6 +105,14 @@ model User {
   evidenceFilesRemoved       EvidenceFile[]              @relation("EvidenceFileRemover")
   taskFilesAdded             TaskFile[]                  @relation("TaskFileAdder")
   taskFilesRemoved           TaskFile[]                  @relation("TaskFileRemover")
+  reportsCreated             Report[]                    @relation("ReportCreator")
+  reportsFinalized           Report[]                    @relation("ReportFinalizer")
+  reportsOnDuty              Report[]                    @relation("ReportDuty")
+  reportFilesAdded           ReportFile[]                @relation("ReportFileAdder")
+  reportFilesRemoved         ReportFile[]                @relation("ReportFileRemover")
+  reportViews                ReportViewer[]              @relation("ReportViewerUser")
+  reportViewsGranted         ReportViewer[]              @relation("ReportViewerGranter")
+  reportViewsRevoked         ReportViewer[]              @relation("ReportViewerRevoker")
   recordFilesAdded           RegisterRecordFile[]        @relation("RecordFileAdder")
   recordFilesRemoved         RegisterRecordFile[]        @relation("RecordFileRemover")
   dashboardTiles             DashboardTile[]
@@ -1744,6 +1752,7 @@ model File {
   approvalNotes    DocumentApproval[]
   evidenceLinks    EvidenceFile[]
   taskLinks        TaskFile[]
+  reportLinks      ReportFile[]
   recordLinks      RegisterRecordFile[]
   imports          RegisterImport[]
   text             FileText?
@@ -2298,6 +2307,7 @@ model DutyShiftType {
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   assignments DutyAssignment[]
+  reports     Report[]
 
   @@map("duty_shift_types")
 }
@@ -2434,4 +2444,95 @@ model DutyAcknowledgement {
 
   @@id([scheduleId, userId])
   @@map("duty_acknowledgements")
+}
+
+/// Отчёты отдела (1.18.0, ADR-0059). Строка — версия отчёта; серия — id первой версии. Готовый отчёт не меняется
+/// (триггер reports_guard), удаление — мягкое и только у черновика. Частичные уникальные индексы — в SQL миграции.
+model Report {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number        Int       @unique @default(autoincrement())
+  seriesId      String    @map("series_id") @db.Uuid
+  versionNo     Int       @default(1) @map("version_no")
+  previousId    String?   @map("previous_id") @db.Uuid
+  /// soc_shift | quarterly | audit | risk | regulator — после создания не меняется.
+  type          String
+  title         String
+  summary       String    @default("")
+  periodStart   DateTime  @map("period_start") @db.Date
+  periodEnd     DateTime  @map("period_end") @db.Date
+  /// Только «Отчёт смены SOC»: смена, снимок её названия и дежурный.
+  shiftTypeId   String?   @map("shift_type_id") @db.Uuid
+  shiftName     String?   @map("shift_name")
+  dutyUserId    String?   @map("duty_user_id") @db.Uuid
+  /// Реквизиты типа: состав проверяет backend.
+  details       Json      @default("{}")
+  /// draft | final | superseded
+  status        String    @default("draft")
+  changeComment String    @default("") @map("change_comment")
+  onlyofficeUrl String    @default("") @map("onlyoffice_url")
+  letterSubject String    @default("") @map("letter_subject")
+  letterTo      String    @default("") @map("letter_to")
+  letterNumber  String    @default("") @map("letter_number")
+  letterOn      DateTime? @map("letter_on") @db.Date
+  letterBody    String    @default("") @map("letter_body")
+  version       Int       @default(1)
+  createdBy     String    @map("created_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  finalizedBy   String?   @map("finalized_by") @db.Uuid
+  finalizedAt   DateTime? @map("finalized_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  series    Report         @relation("ReportSeries", fields: [seriesId], references: [id], onDelete: Restrict)
+  versions  Report[]       @relation("ReportSeries")
+  previous  Report?        @relation("ReportPrevious", fields: [previousId], references: [id], onDelete: Restrict)
+  next      Report[]       @relation("ReportPrevious")
+  shiftType DutyShiftType? @relation(fields: [shiftTypeId], references: [id], onDelete: Restrict)
+  dutyUser  User?          @relation("ReportDuty", fields: [dutyUserId], references: [id], onDelete: Restrict)
+  creator   User           @relation("ReportCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  finalizer User?          @relation("ReportFinalizer", fields: [finalizedBy], references: [id], onDelete: Restrict)
+  files     ReportFile[]
+  viewers   ReportViewer[]
+
+  @@map("reports")
+}
+
+/// Файлы отчёта: приложить и снять можно только у черновика; снятие — один раз, строка не удаляется.
+model ReportFile {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reportId  String    @map("report_id") @db.Uuid
+  fileId    String    @map("file_id") @db.Uuid
+  /// attachment | letter
+  kind      String    @default("attachment")
+  createdBy String    @map("created_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  removedBy String?   @map("removed_by") @db.Uuid
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
+
+  report  Report @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  file    File   @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  adder   User   @relation("ReportFileAdder", fields: [createdBy], references: [id], onDelete: Restrict)
+  remover User?  @relation("ReportFileRemover", fields: [removedBy], references: [id], onDelete: Restrict)
+
+  @@index([fileId])
+  @@map("report_files")
+}
+
+/// Поимённый доступ к отчётам аудита и отчётам регулятору — на серию версий. Отзыв — один раз, строка не удаляется.
+model ReportViewer {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seriesId  String    @map("series_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  grantedBy String    @map("granted_by") @db.Uuid
+  grantedAt DateTime  @default(now()) @map("granted_at") @db.Timestamptz(3)
+  revokedBy String?   @map("revoked_by") @db.Uuid
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  series  Report @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  user    User   @relation("ReportViewerUser", fields: [userId], references: [id], onDelete: Restrict)
+  granter User   @relation("ReportViewerGranter", fields: [grantedBy], references: [id], onDelete: Restrict)
+  revoker User?  @relation("ReportViewerRevoker", fields: [revokedBy], references: [id], onDelete: Restrict)
+
+  @@map("report_viewers")
 }

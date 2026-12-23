@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TaskViews } from '../../api/tasks';
 import { useHotkey } from '../../components/hotkeys';
 import { useMediaQuery } from '../../components/DetailPanel';
-import { activeCount, DUE_OPTIONS, EMPTY, isDefault, plaques, QUICK_VIEWS, toggle, type Mode, type SavedView, type TaskFilters } from './filters';
+import { activeCount, DUE_OPTIONS, EMPTY, isDefault, MODULES, plaques, quickViews, toggle, type Mode, type SavedView, type TaskFilters } from './filters';
 
 export interface Option { id: string; label: string; count?: number; muted?: boolean }
 
@@ -65,6 +65,12 @@ export interface FilterBarProps {
   set: (f: TaskFilters) => void;
   mode: Mode;
   views?: TaskViews;
+  /** Числа чипов «Из разделов» (1.18.0). */
+  modules?: { module: string; count: number }[];
+  /** Есть категория «Оперплан» — виден её вид. */
+  operPlan?: boolean;
+  /** Страница раздела (1.18.0): сохранённых видов нет, они — у «Задач». */
+  embedded?: boolean;
   search: string;
   onSearch: (v: string) => void;
   sources: Option[];
@@ -156,7 +162,7 @@ export function FilterBar(p: FilterBarProps) {
     <div className="fbar" aria-label="Фильтры задач">
       <div className="fbar-r1">
         <div className="filters qviews" role="group" aria-label="Быстрые виды">
-          {QUICK_VIEWS.map((v) => (
+          {quickViews(f.scope, !!p.operPlan).map((v) => (
             <button key={v.key || 'all'} type="button" aria-pressed={f.view === v.key} data-view={v.key || 'all'} onClick={() => set({ ...f, view: v.key })}>
               {v.label} <span className="count">{fmt(p.views ? p.views[(v.key || 'all') as keyof TaskViews] : undefined)}</span>
             </button>
@@ -167,11 +173,20 @@ export function FilterBar(p: FilterBarProps) {
           <kbd className="kbd" aria-hidden="true">/</kbd>
         </div>
       </div>
+      {f.scope === 'modules' && (
+        <div className="filters qmods" role="group" aria-label="Откуда задача">
+          {[{ key: '' as const, label: 'Все разделы' }, ...MODULES].map((m) => (
+            <button key={m.key || 'all'} type="button" aria-pressed={f.module === m.key} data-module={m.key || 'all'} onClick={() => set({ ...f, module: m.key })}>
+              {m.label} <span className="count">{fmt(m.key ? p.modules?.find((x) => x.module === m.key)?.count : p.modules?.reduce((s, x) => s + x.count, 0))}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="fbar-r2">
         {narrow ? (
           <button type="button" className={`btn sm fbtn${n ? ' on' : ''}`} aria-expanded={sheet} onClick={() => setSheet(true)}>Фильтры{n ? ` (${n})` : ''}</button>
         ) : buttons}
-        <FilterPop label={`Виды${p.saved.length ? ` · ${p.saved.length}` : ''}`} active={false} testid="f-views" wide>
+        {!p.embedded && <FilterPop label={`Виды${p.saved.length ? ` · ${p.saved.length}` : ''}`} active={false} testid="f-views" wide>
           {(close) => (
             <div className="fpop-list">
               {p.saved.length === 0 && <div className="hint">Сохраните набор фильтров кнопкой «Сохранить как вид»</div>}
@@ -185,7 +200,7 @@ export function FilterBar(p: FilterBarProps) {
               ))}
             </div>
           )}
-        </FilterPop>
+        </FilterPop>}
         {p.extra}
       </div>
       {(pl.length > 0 || !isDefault(f)) && (
@@ -196,8 +211,8 @@ export function FilterBar(p: FilterBarProps) {
               <button type="button" aria-label={`Снять: ${x.label}`} onClick={() => set(x.without)}>×</button>
             </span>
           ))}
-          <button type="button" className="btn sm link" onClick={() => { p.onSearch(''); set({ ...EMPTY, sort: f.sort, dir: f.dir }); }}>Сбросить</button>
-          <button type="button" className="btn sm link" onClick={p.onSaveView}>Сохранить как вид</button>
+          <button type="button" className="btn sm link" onClick={() => { p.onSearch(''); set({ ...EMPTY, scope: f.scope, sort: f.sort, dir: f.dir }); }}>Сбросить</button>
+          {!p.embedded && <button type="button" className="btn sm link" onClick={p.onSaveView}>Сохранить как вид</button>}
         </div>
       )}
       {narrow && sheet && (

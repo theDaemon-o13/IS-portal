@@ -125,6 +125,8 @@ const RegisterListItem = z.object({
   archived: z.boolean(),
   /** Системный реестр: не удаляется (1.6.1) и не архивируется. */
   system: z.boolean(),
+  /** Ключ системного реестра (1.18.0): «Инциденты» и «Реестр рисков» — свои разделы. */
+  systemKey: z.string().nullable(),
   version: z.number().int(),
   fieldCount: z.number().int(),
   recordCount: z.number().int(),

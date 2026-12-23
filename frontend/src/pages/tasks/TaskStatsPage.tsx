@@ -1,4 +1,4 @@
-// «Задачи → Отчёт» (1.6.4): выполненные задачи за период — цифры, иллюстрации и список, чтобы понять, как работал
+// «Отчёты → По задачам» (1.6.4, с 1.18.0 — в «Отчётах»): выполненные задачи за период — цифры, иллюстрации и список, чтобы понять, как работал
 // сотрудник. Страница и выгрузка — по праву «Задачи: отчёт» (tasks.report); фильтры — в адресе страницы.
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -8,6 +8,7 @@ import { settingsApi } from '../../api/settings';
 import { tasksApi, tkeys, type TaskStatsFilter } from '../../api/tasks';
 import { useToast } from '../../components/Toast';
 import { formatDate } from '../registers/logic';
+import { ReportTabs } from '../reports/ReportsPage';
 import { todayLocal } from './logic';
 import { CLOSED_BY, days, pct, PRESETS, presetOf, presetRange, sortItems, type SortKey } from './stats';
 import { CategoriesChart, PeopleChart, WeeksChart } from './StatsCharts';
@@ -107,11 +108,12 @@ export function TaskStatsPage() {
           <p>Что сделано за период, в срок ли, сколько заняло и кто принял. Выполненной считается задача в колонке «Выполнено»; задачи, переданные другому ответственному, — только с «С архивом».</p>
         </div>
         <div className="row">
-          <Link className="btn" to="/tasks">К доске</Link>
           <button className="btn" type="button" onClick={() => setAdvanced(true)}>Расширенная выгрузка</button>
           <button className="btn primary" type="button" disabled={busy} onClick={() => void exportXlsx()}>{busy ? 'Выгружаем…' : 'Выгрузить в Excel'}</button>
         </div>
       </div>
+
+      <ReportTabs me={me} />
 
       <div className="st-filters" data-testid="stats-filters">
         <div className="filters" role="group" aria-label="Период">

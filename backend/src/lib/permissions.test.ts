@@ -25,8 +25,12 @@ describe('коды прав и системные роли', () => {
     }
   });
 
-  it('релиз 1.4.0: «SOC» — ровно права «Сотрудника ИБ»', () => {
-    expect([...role('soc')].sort()).toEqual([...role('ib_staff')].sort());
+  it('«SOC» — права «Сотрудника ИБ», кроме отчётов: у него reports.soc, у сотрудника — reports.view (1.18.0)', () => {
+    const base = (code: string) => role(code).filter((c) => !c.startsWith('reports.')).sort();
+    expect(base('soc')).toEqual(base('ib_staff'));
+    const reports = (code: string) => role(code).filter((c) => c.startsWith('reports.'));
+    expect([reports('soc'), reports('ib_staff'), reports('ib_head'), reports('super_admin')]).toEqual([['reports.soc'], ['reports.view'], ['reports.view', 'reports.manage'], []]);
+    expect(PERMISSION_CODES.filter((c) => c.startsWith('reports.'))).toHaveLength(3);
   });
 
   it('супер-администратор не получает права этапов согласования; киоск — только своё право', () => {

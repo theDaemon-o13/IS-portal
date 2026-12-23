@@ -16,7 +16,7 @@ import { resultText, STATE_TONE, validText } from './logic';
 /** Куда ведёт объект доказательства. */
 function objectLink(e: EvidenceDetail): string | null {
   if (e.object.type === 'document') return `/documents?doc=${e.object.id}`;
-  if (e.object.type === 'record' && e.object.registerId) return `/registers?record=${e.object.id}#${e.object.registerId}/records`;
+  if (e.object.href) return e.object.href;
   return null;
 }
 

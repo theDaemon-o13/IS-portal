@@ -9,6 +9,7 @@
 //   lopen=<id поля связи>        — связь пустая или связанная запись не в закрывающем статусе (1.8.0): исключается
 //                                  только запись, у которой связанная запись жива и закрыта («(уволен)»)
 //   date=<id поля>&from=&to=     — дата поля в интервале (включительно), ГГГГ-ММ-ДД
+import { registerPath, type RegisterRef } from './paths.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { z } from 'zod';
 import type { Db } from '../../lib/db.js';
@@ -139,10 +140,9 @@ export function filterToParams(filter: RecordFilter): Record<string, string> {
   return p;
 }
 
-/** Ссылка на реестр с фильтром: /registers?…#<id>/records (адрес реестра — в хеше, см. RegistersPage). */
-export function registerLink(registerId: string, filter: RecordFilter = {}): string {
-  const qs = new URLSearchParams(filterToParams(filter)).toString();
-  return `/registers${qs ? `?${qs}` : ''}#${registerId}/records`;
+/** Ссылка на реестр с фильтром; «Инциденты» и «Риски» — на свои разделы (1.18.0). */
+export function registerLink(reg: RegisterRef, filter: RecordFilter = {}): string {
+  return registerPath(reg, new URLSearchParams(filterToParams(filter)).toString());
 }
 
 /** Закрыта ли запись — тем же правилом, что isClosed(): значение статуса с is_closed (неудалённое). */

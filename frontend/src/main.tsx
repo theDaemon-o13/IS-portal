@@ -16,6 +16,7 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/assessment.css';
 import './styles/awareness.css';
+import './styles/reports.css';
 
 initTheme();
 installInputTracking();

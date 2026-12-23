@@ -275,6 +275,14 @@ export function originText(t: Pick<Task, 'source' | 'origin'>): string {
   return SOURCE_LABEL[t.source] ?? OTHER_SOURCE;
 }
 
+/** Откуда задача — страница источника (вкладка «Из разделов», 1.18.0); письмо и ручная — без ссылки. */
+export function sourceHref(t: Pick<Task, 'origin' | 'document' | 'evidence'>): string | null {
+  if (t.origin?.kind === 'document_control') return `/documents?doc=${t.origin.document.id}`;
+  if (t.origin?.kind === 'schedule' || t.origin?.kind === 'letter') return t.origin.letter && !t.origin.letter.deleted ? `/awareness/letters?letter=${t.origin.letter.id}` : null;
+  if (t.document) return `/documents?doc=${t.document.id}`;
+  return t.evidence ? `/evidence?ev=${t.evidence.id}` : null;
+}
+
 /** Метка источника на карточке доски; у задачи, поставленной вручную, — нет. */
 export function sourceChip(t: Pick<Task, 'source' | 'origin'>): { label: string; title: string } | null {
   if (t.origin?.kind === 'schedule') return { label: 'рассылка', title: `Создана расписанием: ${t.origin.rule.title}` };

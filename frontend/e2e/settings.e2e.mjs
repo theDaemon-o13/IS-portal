@@ -347,7 +347,11 @@ describe('Роли и права', () => {
     assert.ok(heads.includes('Начальник ИБ'), `столбцы: ${heads.join(', ')}`);
     assert.ok(heads.includes('SOC'), `столбцы: ${heads.join(', ')}`);
     const on = (role) => `[...document.querySelectorAll('input.perm')].filter((i) => i.getAttribute('aria-label').startsWith(${JSON.stringify(`${role}: `)}) && i.checked).map((i) => i.getAttribute('aria-label').slice(${role.length + 2})).sort()`;
-    assert.deepEqual(await ui.evaluate(on('SOC')), await ui.evaluate(on('Сотрудник ИБ')));
+    // Права на отчёты (1.18.0) у них разные: «SOC» ведёт отчёты смен, «Сотрудник ИБ» читает готовые.
+    const [soc, staff] = [await ui.evaluate(on('SOC')), await ui.evaluate(on('Сотрудник ИБ'))];
+    const reports = (list) => list.filter((x) => x.startsWith('Отчёты'));
+    assert.deepEqual(soc.filter((x) => !x.startsWith('Отчёты')), staff.filter((x) => !x.startsWith('Отчёты')));
+    assert.deepEqual([reports(soc), reports(staff)], [['Отчёты: смены SOC'], ['Отчёты: просмотр']]);
   });
 });
 

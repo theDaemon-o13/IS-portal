@@ -24,7 +24,7 @@ const Item = z.object({
   kind: z.enum(EVIDENCE_KINDS),
   kindName: z.string(),
   title: z.string(),
-  object: z.object({ type: ObjectType, id: z.string(), label: z.string(), registerId: z.string().nullable() }),
+  object: z.object({ type: ObjectType, id: z.string(), label: z.string(), registerId: z.string().nullable(), href: z.string().nullable() }),
   template: z.object({ id: z.string(), name: z.string() }).nullable(),
   /** Сверка формы: «passed из total», несоответствия по названиям полей. */
   result: z.object({ passed: z.number().int(), total: z.number().int(), fails: z.array(z.string()) }).nullable(),

@@ -8,6 +8,7 @@ import { actorOf } from '../settings/common.js';
 import { describeRules } from '../automations/service.js';
 import { FileOut } from '../files/routes.js';
 import * as board from './board.js';
+import { vulnTaskGroups } from './auto-groups.js';
 import * as taskFiles from './files.js';
 import * as bulk from './bulk.js';
 import { BULK_ACTION_MAX, BULK_ACTIONS, runBulk } from './bulk-actions.js';
@@ -16,6 +17,7 @@ import { addDaysIso, todayIso } from '../../lib/today.js';
 import type { TaskActor } from './flow.js';
 import { PROCESS_ACTIONS, runAction, TAKE_MANY_MAX, takeMany, withActions } from './process.js';
 import { exportTaskReport, REPORT_LIMIT, REPORT_PERIODS } from './report.js';
+import { myScopes, TASK_MODULES, TASK_SCOPES } from './scope.js';
 import { STATS_LIMIT, taskStats } from './stats.js';
 import { replaceReviewer } from './reviewer.js';
 import { myDay } from './today.js';
@@ -188,6 +190,11 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     status: z.string().uuid().optional(),
     /** period — «Выполнено» за период из «Параметров портала» (tasks.board), all — все выполненные. */
     done: z.enum(['period', 'all']).optional(),
+    // 1.18.0: раздел «Задач»; без него — все задачи, как в 1.16.0.
+    scope: z.enum(TASK_SCOPES).optional(),
+    module: z.enum(TASK_MODULES).optional(),
+    registerId: z.string().uuid().optional(),
+    nodeId: z.string().uuid().optional(),
   });
   type BoardQ = z.infer<typeof BoardQuery>;
   const list = (v?: string) => (v ? v.split(',').filter(Boolean) : undefined);
@@ -199,10 +206,12 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
       chainId: q.chainId, q: q.q, group: q.group === 'true',
       view: q.view, me, assignees: list(q.assignees), categoryIds: list(q.sources), due: q.due, priorityId: q.priorityId, statusId: q.status,
+      scope: q.scope, module: q.module, registerId: q.registerId, nodeId: q.nodeId,
       doneSince: doneDays > 0 ? addDaysIso(todayIso(), -doneDays) : undefined,
     };
   };
-  const Views = z.object({ all: z.number().int(), mine: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), review: z.number().int() });
+  const Views = z.object({ all: z.number().int(), mine: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), review: z.number().int(), operplan: z.number().int(), escalations: z.number().int() });
+  const Modules = z.array(z.object({ module: z.enum(TASK_MODULES), count: z.number().int() }));
   const SystemChainCell = z.object({
     chain: z.object({ id: z.string(), title: z.string() }),
     count: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), nearestDue: z.string().nullable(), takeable: z.number().int(),
@@ -228,6 +237,39 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     return { ...d, mine: { ...d.mine, overdue: d.mine.overdue.map(asTask), today: d.mine.today.map(asTask), week: d.mine.week.map(asTask) }, review: { ...d.review, items: d.review.items.map(asTask) } };
   });
 
+  app.get('/tasks/scopes', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Мои открытые задачи по разделам: ручные и оперплан, «Из разделов», «Уязвимости», «Реестры» (1.18.0)',
+      response: {
+        200: z.object({
+          mine: z.object({ work: z.number().int(), modules: z.number().int(), vulns: z.number().int(), registers: z.number().int() }),
+          /** Категория «Оперплан»; null — ключ не проставлен, вид скрыт. */
+          operPlanCategoryId: z.string().nullable(),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => myScopes(db, actorOf(request).id));
+
+  const GroupCounts = { records: z.number().int(), tasks: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), nearestDue: z.string().nullable() };
+  app.get('/tasks/vuln-groups', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Активные автозадачи «Уязвимостей» по группам и подгруппам «узел × правило»; records — активные записи (1.18.0)',
+      response: {
+        200: z.object({
+          groups: z.array(z.object({
+            groupId: z.string().nullable(), name: z.string(), ...GroupCounts,
+            items: z.array(z.object({ nodeId: z.string().nullable(), node: z.string(), automationId: z.string(), rule: z.string(), escalation: z.boolean(), ...GroupCounts })),
+          })),
+          records: z.number().int(), tasks: z.number().int(),
+        }),
+        ...errors,
+      },
+    },
+  }, async () => vulnTaskGroups(db));
+
   app.get('/tasks/board', {
     preHandler: view,
     schema: {
@@ -238,6 +280,8 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
           total: z.number().int(), archivedTotal: z.number().int(),
           /** Числа быстрых видов при тех же остальных фильтрах (1.16.0). */
           views: Views,
+          /** Чипы «Из разделов» — только при scope=modules (1.18.0). */
+          modules: Modules,
           /** Период «Выполнено» в днях (tasks.board); 0 — все. */
           doneDays: z.number().int(),
           categories: z.array(z.object({ categoryId: z.string(), count: z.number().int() })),
@@ -296,7 +340,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       }),
       response: {
         200: z.object({
-          total: z.number().int(), rowsTotal: z.number().int(), views: Views, archivedTotal: z.number().int(),
+          total: z.number().int(), rowsTotal: z.number().int(), views: Views, modules: Modules, archivedTotal: z.number().int(),
           categories: z.array(z.object({ categoryId: z.string(), count: z.number().int() })),
           automations: z.array(z.object({ automationId: z.string(), label: z.string(), count: z.number().int() })),
           items: z.array(Task), nextCursor: z.string().nullable(),

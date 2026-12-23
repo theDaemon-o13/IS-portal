@@ -314,7 +314,7 @@ describe('Кнопки «Обновить / вверх / вниз» (1.13.3)', (
 describe('Доска считает все задачи (1.15.1)', () => {
   it('заголовок колонки — полное число с сервера; карточки — порциями по 50 и «Показать ещё»; поиск находит задачу вне первой порции', async () => {
     const backlogTotal = async () => {
-      const b = await api('GET', '/api/v1/tasks/board?archived=false&group=true');
+      const b = await api('GET', '/api/v1/tasks/board?archived=false&group=true&scope=work');
       const id = (await api('GET', '/api/v1/catalogs/task_statuses/items')).items.find((s) => s.systemKey === 'new').id;
       return b.columns.find((c) => c.statusId === id).total;
     };
@@ -512,7 +512,7 @@ describe('Процесс по кнопкам', () => {
 });
 
 describe('Отчёт по задачам', () => {
-  it('«Отчёт» → страница выполненных задач: цифры, иллюстрации, список; щелчок по сотруднику — фильтр; Excel за период', async () => {
+  it('«Отчёты → По задачам» → страница выполненных задач: цифры, иллюстрации, список; щелчок по сотруднику — фильтр; Excel за период', async () => {
     const t = await makeTask('выполнена для отчёта', { dueDate: '2020-01-10' });
     let cur = await api('POST', `/api/v1/tasks/${t.id}/actions/start`, { version: t.version });
     cur = await api('POST', `/api/v1/tasks/${t.id}/actions/complete`, { version: cur.version, comment: 'сделано' }).catch(async () => {
@@ -520,9 +520,9 @@ describe('Отчёт по задачам', () => {
       const done = statuses.find((s) => s.systemKey === 'done');
       return api('PATCH', `/api/v1/tasks/${t.id}`, { version: cur.version, statusId: done.id, comment: 'сделано' });
     });
-    await openBoard();
-    await ui.click(`[...document.querySelectorAll('a.btn')].find((a) => a.textContent === 'Отчёт')`, '«Отчёт»');
-    await ui.waitFor(`location.pathname === '/tasks/report' && !!document.querySelector('[data-testid=stats-kpis]')`, 'страница отчёта с цифрами');
+    // Прежний адрес /tasks/report ведёт на новую страницу (1.18.0).
+    await ui.goto('/tasks/report');
+    await ui.waitFor(`location.pathname === '/reports/tasks' && !!document.querySelector('[data-testid=stats-kpis]')`, 'страница отчёта с цифрами');
     const title = `${RUN} выполнена для отчёта`;
     const row = `[...document.querySelectorAll('[data-testid=stats-table] tbody tr')].find((tr) => tr.textContent.includes(${JSON.stringify(title)}))`;
     await ui.waitFor(`!!${row}`, 'задача в списке выполненных');

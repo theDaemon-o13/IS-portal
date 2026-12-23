@@ -41,6 +41,7 @@ import { healthRoutes } from './modules/health/routes.js';
 import { IMPORT_BODY_LIMIT, registerRoutes, XLSX_TYPE } from './modules/registers/routes.js';
 import { roleRoutes } from './modules/roles/routes.js';
 import { searchRoutes } from './modules/search/routes.js';
+import { reportRoutes } from './modules/reports/routes.js';
 import { trashRoutes } from './modules/trash/routes.js';
 import { journalRoutes } from './modules/settings/journal.js';
 import { auditRoutes } from './modules/audit/routes.js';
@@ -145,6 +146,7 @@ export async function buildApp(deps: AppDeps) {
   await app.register(searchRoutes, { prefix: '/api/v1', db: deps.db });
   await app.register(awarenessRoutes, { prefix: '/api/v1', db: deps.db });
   await app.register(letterRoutes, { prefix: '/api/v1', db: deps.db, portalUrl: deps.portalUrl, store: deps.files });
+  await app.register(reportRoutes, { prefix: '/api/v1', db: deps.db, store: deps.files ?? missingStore, docUrlPrefix: deps.docUrlPrefix ?? '' });
   await app.register(trashRoutes, { prefix: '/api/v1', db: deps.db });
   await app.register(dutyRoutes, { prefix: '/api/v1', db: deps.db, store: deps.files ?? missingStore });
   // Дашборд и мониторинг делят кэш: KPI считаются раз в минуту для обоих.

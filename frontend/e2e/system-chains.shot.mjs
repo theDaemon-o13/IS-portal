@@ -39,7 +39,7 @@ async function shot(name, th, width) {
 }
 async function board(grouped) {
   await ui.evaluate(`localStorage.setItem('ibportal.tasks.groupChains', ${JSON.stringify(grouped ? '1' : '0')})`);
-  await kit.open('/tasks?mode=board', `document.querySelectorAll('.board .col').length >= 5 && document.querySelectorAll('.board .card, .board .chain-group').length > 0`, 'доска');
+  await kit.open('/tasks?scope=all&mode=board', `document.querySelectorAll('.board .col').length >= 1 && document.querySelectorAll('.board .card, .board .chain-group').length > 0`, 'доска');
   // Обрезанные названия группы «E2E-…» на снимке не нужны: метка прогона убирается из видимого текста.
   await ui.evaluate(`document.querySelectorAll('.cc-t, .card-t, .dp-title, h2').forEach((el) => { el.childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/${RUN} /g, ''); }); })`);
 }
@@ -95,6 +95,14 @@ it('доска до и после, раскрытая цепочка, панел
       await kit.open(`/tasks?chain=${chain.chain.id}`, `!!${kit.q('[data-testid=system-chain-note]')}`, 'панель цепочки');
       await ui.evaluate(`document.querySelectorAll('[data-testid=chain-panel] *').forEach((el) => { el.childNodes.forEach((n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/${RUN} /g, ''); }); })`);
       await shot('chain-panel', th, width);
+      // «Уязвимости → Задачи и сроки» (1.18.0): раскрытая группа.
+      const g = `document.querySelector(${JSON.stringify(`[data-group="${groups.a.name}"]`)})`;
+      await kit.open('/vulns/tasks', `!!${g}`, 'группы');
+      await ui.click(`${g}.querySelector('.vt-h')`);
+      await ui.waitFor(`!!${g}.querySelector('.vt-subs')`, 'группа раскрыта');
+      await ui.evaluate(`document.querySelectorAll('.vt-name').forEach((el) => { el.textContent = el.textContent.replace(/${RUN} /g, ''); })`);
+      if (width < 500) await ui.evaluate(`${g}.scrollIntoView({ block: 'start' })`);
+      await shot('vulns-tasks-groups', th, width);
     }
   }
 });

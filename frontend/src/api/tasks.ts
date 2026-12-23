@@ -17,7 +17,12 @@ export type BoardColumnPage = Res<'/api/v1/tasks/board/column', 'get'>;
 export interface BoardFilter {
   archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; q?: string; group: boolean;
   /** 1.16.0: быстрый вид, источники и исполнители (несколько), срок, приоритет, колонка (список), период «Выполнено». */
-  view?: 'mine' | 'unassigned' | 'overdue' | 'review';
+  view?: 'mine' | 'unassigned' | 'overdue' | 'review' | 'operplan' | 'escalations';
+  /** 1.18.0: раздел задач, чип «Из разделов», реестр, узел «Уязвимостей». */
+  scope?: 'all' | 'work' | 'modules' | 'vulns' | 'registers';
+  module?: string;
+  registerId?: string;
+  nodeId?: string;
   sources?: string[];
   assignees?: string[];
   due?: 'overdue' | 'today' | 'week' | 'none';
@@ -33,6 +38,10 @@ const boardQs = (f: BoardFilter) => {
   if (f.chainId) p.set('chainId', f.chainId);
   if (f.q?.trim()) p.set('q', f.q.trim());
   if (f.view) p.set('view', f.view);
+  if (f.scope) p.set('scope', f.scope);
+  if (f.module) p.set('module', f.module);
+  if (f.registerId) p.set('registerId', f.registerId);
+  if (f.nodeId) p.set('nodeId', f.nodeId);
   if (f.sources?.length) p.set('sources', f.sources.join(','));
   if (f.assignees?.length) p.set('assignees', f.assignees.join(','));
   if (f.due) p.set('due', f.due);
@@ -41,6 +50,9 @@ const boardQs = (f: BoardFilter) => {
   if (f.done) p.set('done', f.done);
   return p;
 };
+/** Автозадачи «Уязвимостей» по группам и подгруппам (1.18.0). */
+export type VulnTaskGroups = Res<'/api/v1/tasks/vuln-groups', 'get'>;
+export type AutoSource = 'register' | 'vuln_group';
 /** Список задач (1.16.0). */
 export type TaskListPage = Res<'/api/v1/tasks/list', 'get'>;
 export type TaskViews = TaskListPage['views'];
@@ -90,6 +102,9 @@ export const tasksApi = {
   removeFile: (id: string, linkId: string) => request<{ items: TaskFile[] }>('POST', `/api/v1/tasks/${id}/files/${linkId}/remove`),
   list: (q: { archived: boolean; categoryId?: string; automationId?: string; overdue?: boolean; chainId?: string; statusId?: string }) =>
     request<TaskPage>('GET', `/api/v1/tasks?archived=${q.archived}${q.categoryId ? `&categoryId=${q.categoryId}` : ''}${q.automationId ? `&automationId=${q.automationId}` : ''}${q.overdue ? '&overdue=true' : ''}${q.chainId ? `&chainId=${q.chainId}` : ''}${q.statusId ? `&statusId=${q.statusId}` : ''}`),
+  /** Мои открытые задачи по разделам (1.18.0). */
+  scopes: () => request<Res<'/api/v1/tasks/scopes', 'get'>>('GET', '/api/v1/tasks/scopes'),
+  vulnGroups: () => request<VulnTaskGroups>('GET', '/api/v1/tasks/vuln-groups'),
   myDay: () => request<MyDay>('GET', '/api/v1/me/today'),
   board: (f: BoardFilter) => request<TaskBoard>('GET', `/api/v1/tasks/board?${boardQs(f).toString()}`),
   taskList: (f: BoardFilter, sort: string, dir: 'asc' | 'desc', cursor?: string, limit = 50) => {
@@ -182,12 +197,12 @@ export const chainsApi = {
   /** «Найти цепочки среди старых задач» — «Задачи: постановка другим». */
   discoverPreview: () => request<DiscoverPreview>('POST', '/api/v1/task-chains/discover/preview'),
   discoverApply: (body: DiscoverApply) => request<{ created: number; attached: number; tasks: number }>('POST', '/api/v1/task-chains/discover/apply', body),
-  systemDiscoverPreview: () => request<SystemDiscoverPreview>('POST', '/api/v1/task-chains/discover-system/preview'),
-  systemDiscoverApply: (p: SystemDiscoverPreview) => request<{ created: number; attached: number; tasks: number }>('POST', '/api/v1/task-chains/discover-system/apply', {
+  systemDiscoverPreview: (src: AutoSource) => request<SystemDiscoverPreview>('POST', `/api/v1/task-chains/discover-system/preview?sourceType=${src}`),
+  systemDiscoverApply: (src: AutoSource, p: SystemDiscoverPreview) => request<{ created: number; attached: number; tasks: number }>('POST', `/api/v1/task-chains/discover-system/apply?sourceType=${src}`, {
     expected: p.groups.map((g) => ({ sourceType: g.sourceType, sourceId: g.sourceId, tasks: g.tasks, fingerprint: g.fingerprint })),
   }),
   /** «Очистка автозадач реестров» (1.17.0): confirm — введённое число задач. */
-  cleanupPreview: () => request<CleanupPreview>('POST', '/api/v1/task-chains/cleanup/preview'),
+  cleanupPreview: (src: AutoSource) => request<CleanupPreview>('POST', `/api/v1/task-chains/cleanup/preview?sourceType=${src}`),
   cleanupApply: (body: Body<'/api/v1/task-chains/cleanup/apply', 'post'>) => request<Res<'/api/v1/task-chains/cleanup/apply', 'post'>>('POST', '/api/v1/task-chains/cleanup/apply', body),
   move: (taskId: string, version: number, toChainId: string) => request<ChainDetail>('POST', `/api/v1/tasks/${taskId}/move-chain`, { version, toChainId }),
 };
@@ -203,6 +218,8 @@ export const tkeys = {
   comments: (id: string) => ['tasks', 'comments', id] as const,
   files: (id: string) => ['tasks', 'files', id] as const,
   history: (id: string) => ['tasks', 'history', id] as const,
+  scopes: ['tasks', 'scopes'] as const,
+  vulnGroups: ['tasks', 'vuln-groups'] as const,
   summary: ['tasks', 'summary'] as const,
   myDay: ['tasks', 'my-day'] as const,
   chains: ['tasks', 'chains'] as const,

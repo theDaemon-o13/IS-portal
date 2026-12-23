@@ -19,7 +19,7 @@ import { seedRisks } from './risks.js';
 import { seedStarter } from './starter.js';
 import { seedSystemItems } from './system-items.js';
 import { seedSystemUser } from './system-user.js';
-import { seedTaskProcess, seedTaskReviewers } from './tasks.js';
+import { seedOperPlan, seedTaskProcess, seedTaskReviewers } from './tasks.js';
 import { seedVulnGroups } from './vuln-groups.js';
 import { seedVulnLegacy } from './vuln-legacy.js';
 import { seedVulns } from './vulns.js';
@@ -69,6 +69,7 @@ async function main() {
     });
 
     await seedStarter(tx);
+    await seedOperPlan(tx);
     await seedRegisters(tx);
     await seedVulns(tx);
     await seedVulnGroups(tx);

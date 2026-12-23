@@ -2,12 +2,14 @@
 // Кто видит файл, решают ссылки на него: решение другого отдела, доказательство и поле «Файл» записи реестра —
 // ib.work; PDF версии документа — тот, кто видит эту версию (ADR-0010); файл без ссылок — только загрузивший.
 // Текст PDF для поиска извлекается фоновым прогоном (text.ts): при загрузке PDF получает строку file_texts 'pending'.
+// Файл отчёта (1.18.0, ADR-0059) — только тому, кому открыт сам отчёт: ib.work недостаточно.
 // Файл физически не удаляется; отметка «удалён» — только когда ссылок нет (сервис и триггер files_guard).
 import { createHash } from 'node:crypto';
 import { withTx, type Db } from '../../lib/db.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { checkFile } from '../../lib/file-type.js';
 import type { FileStore } from '../../lib/file-store.js';
+import { reportLabel, reportVisible } from '../reports/access.js';
 import { auditSettings, type Actor } from '../settings/common.js';
 import { accessOf, versionVisible, type DocAccess } from '../documents/service.js';
 
@@ -15,8 +17,11 @@ import { fileDto, withUploader, type FileDto } from './links.js';
 
 export { fileDto, type FileDto };
 
-/** Загрузить: проверка имени, размера и типа по содержимому, запись на диск, затем строка в БД. */
-export async function uploadFile(db: Db, store: FileStore, actor: Actor, rawName: string, data: Buffer): Promise<FileDto> {
+/**
+ * Загрузить: проверка имени, размера и типа по содержимому, запись на диск, затем строка в БД.
+ * neutral — к чему файл («Отчёт аудита № 7»): имя файла тогда в журнал не пишется.
+ */
+export async function uploadFile(db: Db, store: FileStore, actor: Actor, rawName: string, data: Buffer, opts: { neutral?: string } = {}): Promise<FileDto> {
   const check = checkFile(rawName, data);
   if (!check.ok) throw new AppError(check.code === 'FILE_TOO_LARGE' ? 413 : 400, check.code, check.message);
   const sha256 = createHash('sha256').update(data).digest('hex');
@@ -30,8 +35,8 @@ export async function uploadFile(db: Db, store: FileStore, actor: Actor, rawName
     if (check.mime === 'application/pdf') await tx.fileText.create({ data: { fileId: row.id } });
     await auditSettings(tx, actor, {
       action: 'file.uploaded', entity: 'file', entityId: row.id,
-      summary: `Загружен файл «${check.name}» (${check.mime}, ${data.length} Б)`,
-      after: { name: check.name, mime: check.mime, size: data.length, sha256 },
+      summary: `Загружен файл ${opts.neutral ? `(${opts.neutral})` : `«${check.name}»`} (${check.mime}, ${data.length} Б)`,
+      after: { ...(opts.neutral ? {} : { name: check.name }), mime: check.mime, size: data.length, sha256 },
     });
     return fileDto(row);
   });
@@ -42,14 +47,14 @@ export async function uploadFile(db: Db, store: FileStore, actor: Actor, rawName
 const DOC_FILE_KIND: Record<string, string> = { draft: 'Файл драфта', head_approved: 'Одобренная начальником ИБ', final: 'Финальная', response: 'Ответ ответственного лица', translation: 'Перевод' };
 
 export interface FileRef {
-  kind: 'evidence' | 'decision' | 'document_pdf' | 'document_file' | 'record' | 'compare' | 'vuln_scan' | 'vuln_extension' | 'awareness_letter' | 'awareness_layout' | 'duty_schedule' | 'task';
+  kind: 'evidence' | 'decision' | 'document_pdf' | 'document_file' | 'record' | 'compare' | 'vuln_scan' | 'vuln_extension' | 'awareness_letter' | 'awareness_layout' | 'duty_schedule' | 'task' | 'report';
   id: string;
   label: string;
 }
 
 /** Действующие ссылки на файл (то же, что file_active_refs() в БД). */
 export async function fileRefs(db: Db, fileId: string): Promise<(FileRef & { versionId?: string })[]> {
-  const [links, decisions, versions, records, compares, docFiles, returnNotes, scans, handovers, extensions, versionDocx, translationFiles, letterExports, logos, duty, tasks] = await Promise.all([
+  const [links, decisions, versions, records, compares, docFiles, returnNotes, scans, handovers, extensions, versionDocx, translationFiles, letterExports, logos, duty, tasks, reports] = await Promise.all([
     db.evidenceFile.findMany({ where: { fileId, removedAt: null }, select: { evidence: { select: { id: true, number: true, title: true } } } }),
     db.registerDecision.findMany({ where: { fileId }, select: { id: true, documentTitle: true, documentNumber: true } }),
     db.documentVersion.findMany({ where: { pdfFileId: fileId }, select: { id: true, no: true, documentId: true, title: true } }),
@@ -80,6 +85,8 @@ export async function fileRefs(db: Db, fileId: string): Promise<(FileRef & { ver
     db.dutySchedule.findMany({ where: { OR: [{ scanFileId: fileId }, { sourceFileId: fileId }] }, select: { id: true, periodStart: true, versionNo: true, scanFileId: true } }),
     // Файлы задач (1.17.0): файл удалённой задачи не выдаётся — задачи нет и в карточке.
     db.taskFile.findMany({ where: { fileId, removedAt: null, task: { deletedAt: null } }, select: { task: { select: { id: true, number: true, title: true } } } }),
+    // Отчёты (1.18.0): и удалённый черновик — ссылка, но не открывается никому.
+    db.reportFile.findMany({ where: { fileId, removedAt: null }, select: { report: { select: { id: true, type: true, versionNo: true, series: { select: { number: true } } } } } }),
   ]);
   return [
     ...records.map((r) => ({ kind: 'record' as const, id: r.record.id, label: `«${r.record.register.name}», запись #${r.record.number}: ${r.field.label}` })),
@@ -113,12 +120,13 @@ export async function fileRefs(db: Db, fileId: string): Promise<(FileRef & { ver
       label: `График дежурств ${x.periodStart.toISOString().slice(0, 7)}, версия ${x.versionNo}: ${x.scanFileId === fileId ? 'скан подписанного' : 'исходный файл импорта'}`,
     })),
     ...tasks.map((x) => ({ kind: 'task' as const, id: x.task.id, label: `Задача #${x.task.number} «${x.task.title}»` })),
+    ...reports.map((x) => ({ kind: 'report' as const, id: x.report.id, label: reportLabel(x.report.type, x.report.series.number, x.report.versionNo) })),
   ];
 }
 
 async function canRead(db: Db, a: DocAccess, f: { id: string; uploadedBy: string }, refs: Awaited<ReturnType<typeof fileRefs>>): Promise<boolean> {
   if (!refs.length) return f.uploadedBy === a.userId;
-  if (a.ibWork) return true;
+  if (a.ibWork && refs.some((r) => r.kind !== 'report')) return true;
   for (const r of refs) {
     if ((r.kind === 'document_pdf' || r.kind === 'document_file') && r.versionId && (await versionVisible(db, a, r.versionId))) return true;
   }
@@ -129,9 +137,14 @@ async function canRead(db: Db, a: DocAccess, f: { id: string; uploadedBy: string
 async function readable(db: Db, userId: string, id: string) {
   const f = await db.file.findUnique({ where: { id }, include: withUploader });
   if (!f || f.deletedAt) throw notFound('Файл');
-  const refs = await fileRefs(db, id);
-  if (!(await canRead(db, await accessOf(db, userId), f, refs))) throw notFound('Файл');
-  return { f, refs };
+  const access = await accessOf(db, userId);
+  const all = await fileRefs(db, id);
+  // Ссылка из отчёта, который не открыт этому пользователю, не показывается и прав не даёт.
+  const refs: typeof all = [];
+  for (const r of all) if (r.kind !== 'report' || (await reportVisible(db, { id: userId, perms: access.perms }, r.id))) refs.push(r);
+  const allowed = refs.some((r) => r.kind === 'report') || ((refs.length > 0 || !all.length) && (await canRead(db, access, f, refs)));
+  if (!allowed) throw notFound('Файл');
+  return { f, refs, ofReport: all.some((r) => r.kind === 'report') };
 }
 
 export async function getFileMeta(db: Db, actor: Actor, id: string) {
@@ -147,10 +160,10 @@ export async function getFileMeta(db: Db, actor: Actor, id: string) {
 
 /** Открыть содержимое на чтение (с проверкой прав); выдача пишется в журнал. */
 export async function openFile(db: Db, store: FileStore, actor: Actor, id: string) {
-  const { f } = await readable(db, actor.id, id);
+  const { f, refs, ofReport } = await readable(db, actor.id, id);
   await auditSettings(db, actor, {
     action: 'file.downloaded', entity: 'file', entityId: f.id,
-    summary: `Выдан файл «${f.originalName}»`,
+    summary: ofReport ? `Выдан файл (${refs.find((r) => r.kind === 'report')?.label ?? 'отчёт'})` : `Выдан файл «${f.originalName}»`,
   });
   return { file: fileDto(f), stream: store.open(f.storageKey) };
 }

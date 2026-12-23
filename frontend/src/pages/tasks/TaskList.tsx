@@ -1,12 +1,13 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { tasksApi, tkeys, BULK_MAX, type BoardFilter, type BulkAction, type BulkResult, type Task, type TaskListPage, type TaskRef } from '../../api/tasks';
 import { useHotkey } from '../../components/hotkeys';
 import { Overlay } from '../../components/Overlay';
 import { FileCount } from './TaskFiles';
 import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
-import { dueLabel, initials, originText } from './logic';
+import { dueLabel, initials, originText, sourceHref } from './logic';
 import { LIST_COL_LABEL, LIST_COLS, type ListCol, type ListLayout, type SortKey } from './filters';
 
 const PAGE = 50;
@@ -319,7 +320,7 @@ export function TaskList(p: Props) {
                     <span className="tl-title">{!has('number') && <span className="mono hint">#{t.number} </span>}{t.title}</span>
                     {p.layout.density === 'normal' && (
                       <span className="tl-sub" data-testid="tl-sub">
-                        {t.category.value} · {originText(t)}
+                        {t.category.value} · {sourceHref(t) ? <Link className="tl-link" to={sourceHref(t) as string}>{originText(t)}</Link> : originText(t)}
                         {t.chain && <> · <button type="button" className="tl-link" onClick={() => p.onOpenChain(t.chain?.id ?? '')}>{t.chain.title}</button></>}
                         {t.commentCount > 0 && <> · комментариев {t.commentCount}</>}
                         {t.fileCount > 0 && <> · <FileCount n={t.fileCount} /></>}

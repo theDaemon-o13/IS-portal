@@ -191,6 +191,23 @@ if [ "$(printf '%s\n' 1.17.0 "$VERSION" | sort -V | head -n1)" = 1.17.0 ]; then
 else
   echo "· системные объекты 1.17.0 не проверяются: VERSION=$VERSION"
 fi
+# 1.18.0: раздел «Отчёты» (миграция reports; ADR-0059) и права reports.* из seed. Каждая строка — ровно 1.
+release_objects_1180() {
+  compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F "|" -v ON_ERROR_STOP=1' <<'SQL'
+SELECT 'отчёты: таблицы (3)', ((SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'
+  AND table_name IN ('reports', 'report_files', 'report_viewers')) = 3)::int
+UNION ALL SELECT 'отчёты: триггеры (4)', ((SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal
+  AND tgname IN ('reports_guard', 'report_files_guard', 'report_files_file_alive', 'report_viewers_guard')) = 4)::int
+UNION ALL SELECT 'отчёты: часовая очистка учитывает файлы отчётов и задач (file_active_refs)', (SELECT count(*) FROM pg_proc
+  WHERE proname = 'file_active_refs' AND prosrc LIKE '%report_files%' AND prosrc LIKE '%task_files%')::int
+UNION ALL SELECT 'отчёты: права (3)', ((SELECT count(*) FROM permissions WHERE code IN ('reports.view', 'reports.soc', 'reports.manage')) = 3)::int;
+SQL
+}
+if [ "$(printf '%s\n' 1.18.0 "$VERSION" | sort -V | head -n1)" = 1.18.0 ]; then
+  OBJECTS="$OBJECTS"$'\n'"$(release_objects_1180)" || bad "системные объекты 1.18.0: запрос к базе не выполнился"
+else
+  echo "· системные объекты 1.18.0 не проверяются: VERSION=$VERSION"
+fi
 while IFS='|' read -r what n; do
   [ -n "$what" ] || continue
   if [ "$n" = 1 ]; then ok "$what"; else bad "$what: найдено $n, нужно 1 — migrate не выполнен или прерван (RELEASE.md, шаг 5)"; fi

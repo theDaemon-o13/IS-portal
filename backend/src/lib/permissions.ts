@@ -45,6 +45,10 @@ export const PERMISSIONS = [
     code: 'duty.manage', name: 'Дежурство SOC: графики',
     description: 'Создание и правка графиков дежурств, отправка на утверждение, отметка утверждения, изменения, импорт, настройки раздела (1.15.0). Просмотр — с ib.work',
   },
+  // «Отчёты» (1.18.0, ADR-0059): вместе с ib.work.
+  { code: 'reports.view', name: 'Отчёты: просмотр', description: 'Готовые отчёты смен SOC, квартальные и по рискам. Отчёты аудита и регулятору — только по назначению в карточке' },
+  { code: 'reports.soc', name: 'Отчёты: смены SOC', description: 'Видеть и вести отчёты смен SOC, в том числе черновики' },
+  { code: 'reports.manage', name: 'Отчёты: ведение', description: 'Видеть и вести отчёты всех типов, архив, доступ к отчётам аудита и регулятору' },
   {
     code: 'monitor.kiosk', name: 'Настенный монитор',
     description: 'Только экран мониторинга, вход с адресов MONITOR_ALLOWED_IPS. Не сочетается с другими правами и ролями',
@@ -103,13 +107,13 @@ export const SYSTEM_ROLES = [
     code: 'ib_staff',
     name: 'Сотрудник ИБ',
     description: 'Повседневная работа отдела',
-    permissions: ['ib.work', 'records.edit', 'evidence.review'],
+    permissions: ['ib.work', 'records.edit', 'evidence.review', 'reports.view'],
   },
   {
     code: 'soc',
     name: 'SOC',
     description: 'Сотрудник SOC: права как у «Сотрудника ИБ» (релиз 1.4.0)',
-    permissions: ['ib.work', 'records.edit', 'evidence.review'],
+    permissions: ['ib.work', 'records.edit', 'evidence.review', 'reports.soc'],
   },
   {
     code: 'ib_head',
@@ -118,7 +122,7 @@ export const SYSTEM_ROLES = [
     // С 1.4.0 без docs.approve.head (только новая установка; существующая роль не перезаписывается).
     permissions: [
       'tasks.assign', 'tasks.review', 'tasks.status.override', 'tasks.report', 'docs.delete', 'awareness.delete',
-      'history.view', 'audit.view', 'duty.manage',
+      'history.view', 'audit.view', 'duty.manage', 'reports.view', 'reports.manage',
     ],
   },
   {
@@ -180,6 +184,12 @@ export const PERMISSION_GRANTS: readonly { key: string; release: string; grants:
     key: 'rbac.permissions.v1_15_0',
     release: '1.15.0',
     grants: { ib_head: ['duty.manage'] },
+  },
+  {
+    // Отчёты (1.18.0, ADR-0059): «Супер-администратору» не выдаются.
+    key: 'rbac.permissions.v1_18_0',
+    release: '1.18.0',
+    grants: { ib_head: ['reports.view', 'reports.manage'], ib_staff: ['reports.view'], soc: ['reports.soc'] },
   },
 ];
 

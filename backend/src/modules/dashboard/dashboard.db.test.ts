@@ -26,8 +26,9 @@ const day = (n: number) => addDaysIso(today, n);
 /** total списка раздела по ссылке KPI или плитки — тем же разбором адреса, что у GET /registers/:id/records. */
 async function totalByLink(tx: Tx, link: string): Promise<number> {
   const url = new URL(link, 'https://portal.local');
-  if (url.pathname === '/registers') {
-    const registerId = url.hash.slice(1).split('/')[0] as string;
+  if (['/registers', '/incidents', '/risks'].includes(url.pathname)) {
+    const registerId = url.pathname === '/registers' ? url.hash.slice(1).split('/')[0] as string
+      : (await tx.register.findFirstOrThrow({ where: { systemKey: url.pathname.slice(1) } })).id;
     const q = Object.fromEntries(url.searchParams) as Record<string, string>;
     const filter = parseRecordFilter(await loadRegister(tx, registerId), q);
     return (await records.listRecords(tx, registerId, { limit: 1, filter })).total;
@@ -104,8 +105,8 @@ describe('KPI: граничные сроки и архив', () => {
       await mk('Вчера, выполнена', day(-1), { completedAt: new Date() });
       await mk('Вчера, архив', day(-1), { archivedAt: new Date() });
       const k = kpi(await computeKpis(tx), 'tasks_overdue');
-      expect(k).toMatchObject({ value: 2, link: '/tasks?overdue=1', tone: 'warn' });
-      expect(await totalByLink(tx, '/tasks?overdue=1')).toBe(2);
+      expect(k).toMatchObject({ value: 2, link: '/tasks?scope=all&overdue=1', tone: 'warn' });
+      expect(await totalByLink(tx, '/tasks?scope=all&overdue=1')).toBe(2);
     }));
 
   it('риски без решения ОУР: без решения — да; с решением и архивные — нет', () =>

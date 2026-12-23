@@ -4,6 +4,7 @@
 import type { Prisma } from '../../src/generated/prisma/client.js';
 import { reviewerFor } from '../../src/lib/hierarchy.js';
 import { recordTransition } from '../../src/modules/tasks/flow.js';
+import { OPER_PLAN_KEY } from '../../src/modules/tasks/scope.js';
 import { once } from './registers.js';
 
 type Tx = Prisma.TransactionClient;
@@ -121,6 +122,25 @@ export async function seedTaskReviewers(tx: Tx): Promise<void> {
     });
     // Строку summary печатает once; id — отдельной строкой для журнала выкладок.
     if (set.length) console.log(`Задачи 1.4.0: id задач с назначенным проверяющим: ${set.map((x) => x.id).join(', ')}`);
+    return summary;
+  });
+}
+
+/**
+ * Релиз 1.18.0, однократно: ключ oper_plan — единственному действующему значению «Оперплан» справочника категорий.
+ * Не системное: переименовать и архивировать можно, вид «Оперплан» найдёт его по ключу. Не нашлось или их несколько —
+ * ничего не создаётся, вид скрыт.
+ */
+export async function seedOperPlan(tx: Tx): Promise<void> {
+  await once(tx, 'tasks.oper_plan.v1_18_0', async () => {
+    const found = await tx.catalogItem.findMany({
+      where: { catalogCode: 'task_categories', deletedAt: null, archivedAt: null, value: { equals: 'Оперплан', mode: 'insensitive' } }, select: { id: true, systemKey: true },
+    });
+    const item = found[0];
+    if (found.length !== 1 || !item || item.systemKey) return `Задачи 1.18.0: значение «Оперплан» не определено (подходящих ${found.length}) — вид «Оперплан» скрыт`;
+    await tx.catalogItem.update({ where: { id: item.id }, data: { systemKey: OPER_PLAN_KEY, version: { increment: 1 } } });
+    const summary = 'Задачи 1.18.0: категория «Оперплан» отмечена для вида «Оперплан»';
+    await tx.auditLog.create({ data: { userId: null, action: 'catalog.item.updated', entity: 'catalog_item', entityId: item.id, diff: { summary: `Обновление 1.18.0: ${summary}` } } });
     return summary;
   });
 }

@@ -1,10 +1,12 @@
 // Раздел «Журнал» (релиз 1.2.0, ADR-0021): все действия пользователей из audit_log по праву audit.view.
 // Журнал только читается — записи не меняются (CLAUDE.md, раздел 3.5). Меняется лишь то, кто его видит.
+import { recordPath, registerPath } from '../registers/paths.js';
 import ExcelJS from 'exceljs';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Db } from '../../lib/db.js';
 import { conflict } from '../../lib/errors.js';
 import { appTimeZone, todayIso } from '../../lib/today.js';
+import { auditReportsSql, type ReportViewerIdentity } from '../reports/access.js';
 import type { Actor } from '../settings/common.js';
 import { loginFailureSummary, maskLogin } from '../auth/reasons.js';
 import { actionLabel, entityLabel, SETTINGS_ENTITIES } from './labels.js';
@@ -27,6 +29,8 @@ export interface AuditFilter {
    * Ставит маршрут по правам того, кто смотрит, — не пользователь.
    */
   hideAssessment?: boolean;
+  /** Кто смотрит: записи об отчётах и их файлах — только тем, кому открыт отчёт (ADR-0059). Ставит маршрут. */
+  viewer?: ReportViewerIdentity;
 }
 
 /** Сущности самооценки в журнале: assessment, assessment_methodology… */
@@ -43,6 +47,8 @@ const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 function whereSql(f: AuditFilter): Prisma.Sql {
   const parts: Prisma.Sql[] = [Prisma.sql`TRUE`];
   if (f.hideAssessment) parts.push(assessmentHidden);
+  const reports = f.viewer ? auditReportsSql(f.viewer) : null;
+  if (reports) parts.push(reports);
   if (f.from) parts.push(Prisma.sql`a.at >= ${new Date(f.from)}`);
   if (f.to) parts.push(Prisma.sql`a.at < ${new Date(f.to)}`);
   if (f.userId === 'system') parts.push(Prisma.sql`a.user_id IS NULL`);
@@ -105,7 +111,8 @@ async function resolveLinks(db: Db, rows: readonly { entity: string | null; enti
   const ids = (entity: string) => [...new Set(rows.filter((r) => r.entity === entity && r.entity_id && UUID_RE.test(r.entity_id)).map((r) => r.entity_id as string))];
   const out = new Map<string, Link>();
   const put = (entity: string, id: string, href: string | null, deleted = false) => out.set(`${entity}:${id}`, { href: deleted ? null : href, deleted });
-  const reg = (registerId: string, tab: string) => `/registers#${registerId}/${tab}`;
+  const keys = new Map((await db.register.findMany({ where: { systemKey: { not: null } }, select: { id: true, systemKey: true } })).map((r) => [r.id, r.systemKey]));
+  const reg = (registerId: string, tab: string) => registerPath({ id: registerId, systemKey: keys.get(registerId) ?? null }, '', tab);
 
   const tasks = ids('task');
   if (tasks.length) for (const t of await db.task.findMany({ where: { id: { in: tasks } }, select: { id: true, deletedAt: true } })) {
@@ -116,12 +123,16 @@ async function resolveLinks(db: Db, rows: readonly { entity: string | null; enti
     put('task_chain', c.id, `/tasks/chains?chain=${c.id}`, c.deletedAt !== null);
   }
   const records = ids('register_record');
-  if (records.length) for (const r of await db.registerRecord.findMany({ where: { id: { in: records } }, select: { id: true, registerId: true, deletedAt: true } })) {
-    put('register_record', r.id, `/registers?record=${r.id}#${r.registerId}/records`, r.deletedAt !== null);
+  if (records.length) for (const r of await db.registerRecord.findMany({ where: { id: { in: records } }, select: { id: true, deletedAt: true, register: { select: { id: true, systemKey: true } } } })) {
+    put('register_record', r.id, recordPath(r.register, r.id), r.deletedAt !== null);
   }
   const docs = ids('document');
   if (docs.length) for (const d of await db.document.findMany({ where: { id: { in: docs } }, select: { id: true } })) {
     put('document', d.id, `/documents?doc=${d.id}`);
+  }
+  const reports = ids('report');
+  if (reports.length) for (const r of await db.report.findMany({ where: { id: { in: reports } }, select: { id: true, deletedAt: true } })) {
+    put('report', r.id, `/reports?report=${r.id}`, r.deletedAt !== null);
   }
   const ev = ids('evidence');
   if (ev.length) for (const e of await db.evidence.findMany({ where: { id: { in: ev } }, select: { id: true, deletedAt: true } })) {
@@ -220,8 +231,9 @@ export async function listAudit(db: Db, f: AuditFilter & { limit: number; cursor
 }
 
 /** Для фильтров: виды действий, которые есть в журнале, и разделы — с русскими названиями. */
-export async function auditFacets(db: Db, opts: { hideAssessment?: boolean } = {}) {
-  const hide = opts.hideAssessment ? Prisma.sql`AND ${assessmentHidden}` : Prisma.empty;
+export async function auditFacets(db: Db, opts: { hideAssessment?: boolean; viewer?: ReportViewerIdentity } = {}) {
+  const reports = opts.viewer ? auditReportsSql(opts.viewer) : null;
+  const hide = Prisma.sql`${opts.hideAssessment ? Prisma.sql`AND ${assessmentHidden}` : Prisma.empty} ${reports ? Prisma.sql`AND ${reports}` : Prisma.empty}`;
   const [actions, entities, users] = await Promise.all([
     db.$queryRaw<{ action: string }[]>`SELECT DISTINCT action FROM audit_log a WHERE TRUE ${hide}`,
     db.$queryRaw<{ entity: string }[]>`SELECT DISTINCT entity FROM audit_log a WHERE entity IS NOT NULL ${hide}`,
@@ -308,7 +320,7 @@ export async function exportAudit(
   await db.auditLog.create({
     data: {
       userId: actor.id, action: 'audit.exported', entity: 'audit', ip: actor.ip,
-      diff: { summary: `Журнал выгружен в Excel: ${rows.length} записей`, actorRoles: [...actor.roleNames], filter: { ...f }, rows: rows.length },
+      diff: { summary: `Журнал выгружен в Excel: ${rows.length} записей`, actorRoles: [...actor.roleNames], filter: { ...f, viewer: undefined }, rows: rows.length },
     },
   });
   return { fileName: `Журнал ${todayIso()}.xlsx`, buffer };

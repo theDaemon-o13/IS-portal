@@ -69,8 +69,10 @@ export const monitorRoutes: FastifyPluginAsyncZod<{ db: Db; cache: DashboardCach
       summary: 'Экран мониторинга одним запросом (кэш 1 минута): включённые слайды по порядку с данными каждого (релиз 1.1.0)',
       response: { 200: MonitorResponse, 401: ErrorResponse, 403: ErrorResponse },
     },
-  }, async () => {
-    const { value, computedAt } = await cache.get('monitor', () => slides.monitorScreen(db));
+  }, async (request) => {
+    // Монитор не видит инциденты и риски (1.18.0): свой набор данных и свой ключ кэша — ответ сотрудника ему не достанется.
+    const audience = request.user?.permissions.has('ib.work') ? 'staff' : 'wall';
+    const { value, computedAt } = await cache.get(`monitor:${audience}`, () => slides.monitorScreen(db, audience));
     // Полоса «Дежурный SOC» (1.15.0) — мимо кэша: смена и правила видны сразу, запросы лёгкие.
     return { ...value, computedAt, duty: await monitorDuty(db) };
   });

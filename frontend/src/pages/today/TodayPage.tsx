@@ -67,7 +67,7 @@ export function TodayPage() {
     <section className={`today-g${tone}`} data-testid={testid} aria-label={title}>
       <h3>{title} <span className="count">{total}</span></h3>
       {items.length > 0 && <ul className="today-list">{items.map(row)}</ul>}
-      {total > items.length && <Link className="btn sm link" to="/tasks">Ещё {total - items.length} — на странице «Задачи»</Link>}
+      {total > items.length && <Link className="btn sm link" to="/tasks?scope=all&v=mine">Ещё {total - items.length} — на странице «Задачи»</Link>}
     </section>
   );
 
@@ -83,13 +83,13 @@ export function TodayPage() {
           <p>{d ? `${dayTitle(d.today)}. Здравствуйте, ${firstName}.` : 'Загрузка…'}</p>
         </div>
         <div className="row">
-          <Link className="btn" to="/tasks">Все задачи</Link>
+          <Link className="btn" to="/tasks?scope=all&v=mine">Все мои задачи</Link>
         </div>
       </div>
 
       <h2 className="sr-only">Требует внимания</h2>
       <div className="today-kpis" role="list" aria-label="Требует внимания">
-        <Link role="listitem" className={`kpi kpi-link${c?.overdue ? ' bad' : ''}`} to="/tasks?overdue=1" data-testid="today-kpi-overdue">
+        <Link role="listitem" className={`kpi kpi-link${c?.overdue ? ' bad' : ''}`} to="/tasks?scope=all&v=mine&due=overdue" data-testid="today-kpi-overdue">
           <div className="l">Просрочено у меня</div><div className="v">{c?.overdue ?? '—'}</div>
         </Link>
         <a role="listitem" className="kpi kpi-link" href="#today-today" data-testid="today-kpi-today">
@@ -114,7 +114,7 @@ export function TodayPage() {
             {d && d.mine.counts.today > 0 && <div id="today-today">{group('Сегодня', d.mine.today, d.mine.counts.today, 'today-today')}</div>}
             {d && d.mine.counts.week > 0 && group('На этой неделе', d.mine.week, d.mine.counts.week, 'today-week')}
             {d && c && c.later + c.noDue > 0 && (
-              <p className="hint">Позже — {c.later}, без срока — {c.noDue} {plural(c.later + c.noDue, 'задача', 'задачи', 'задач')}. Все — на странице «Задачи».</p>
+              <p className="hint">Позже — {c.later}, без срока — {c.noDue} {plural(c.later + c.noDue, 'задача', 'задачи', 'задач')}. <Link to="/tasks?scope=all&v=mine">Показать все</Link></p>
             )}
           </div>
         </div>
@@ -131,7 +131,7 @@ export function TodayPage() {
                 ))}
               </ul>
             )}
-            {d && d.review.total > 5 && <Link className="btn sm link" to="/tasks">Ещё {d.review.total - 5}</Link>}
+            {d && d.review.total > 5 && <Link className="btn sm link" to="/tasks?v=review&scope=all">Ещё {d.review.total - 5}</Link>}
           </section>
 
           <section className="panel today-card" data-testid="today-approve">

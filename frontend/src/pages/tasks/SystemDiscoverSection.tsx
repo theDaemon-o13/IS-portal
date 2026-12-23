@@ -1,22 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError } from '../../api/client';
-import { chainsApi, tkeys } from '../../api/tasks';
+import { chainsApi, tkeys, type AutoSource } from '../../api/tasks';
 import { useToast } from '../../components/Toast';
 import { plural } from './logic';
 
 const n = (k: number, one: string, few: string, many: string) => `${k} ${plural(k, one, few, many)}`;
 
 /**
- * «Системные цепочки реестров» в окне «Найти цепочки среди старых задач» (1.14.0, ADR-0053): автозадачи реестров,
+ * «Системные цепочки реестров» (1.14.0, ADR-0053; с 1.18.0 — отдельно группы «Уязвимостей» и остальные реестры): автозадачи реестров,
  * созданные до 1.14.0, — в цепочки «Уязвимости · <группа>» и «Реестр · <название>». Предпросмотр: какие цепочки, сколько
  * задач (выполненные и архивные тоже), что не определить. Применение — только после подтверждения; повторный запуск
  * безопасен: задачи с цепочкой и отвязанные вручную пропускаются.
  */
-export function SystemDiscoverSection() {
+export function SystemDiscoverSection({ source }: { source: AutoSource }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const preview = useQuery({ queryKey: ['tasks', 'chains', 'discover-system'], queryFn: chainsApi.systemDiscoverPreview, staleTime: 0, gcTime: 0 });
+  const preview = useQuery({ queryKey: ['tasks', 'chains', 'discover-system', source], queryFn: () => chainsApi.systemDiscoverPreview(source), staleTime: 0, gcTime: 0 });
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function SystemDiscoverSection() {
     setBusy(true);
     setError(null);
     try {
-      const r = await chainsApi.systemDiscoverApply(p);
+      const r = await chainsApi.systemDiscoverApply(source, p);
       await qc.invalidateQueries({ queryKey: tkeys.all });
       toast(`Системных цепочек создано: ${r.created}, дополнено: ${r.attached}, задач привязано: ${r.tasks}`);
       setConfirm(false);
@@ -52,7 +52,7 @@ export function SystemDiscoverSection() {
     <section className="sys-discover" aria-label="Системные цепочки реестров" data-testid="system-discover">
       <h3>Системные цепочки реестров</h3>
       <p className="hint">
-        Задачи автоматизаций реестров, созданные до обновления, — в цепочки «Уязвимости · группа» и «Реестр · название», как новые.
+        Задачи автоматизаций реестров, созданные до обновления, — в цепочки {source === 'vuln_group' ? '«Уязвимости · группа»' : '«Реестр · название»'}, как новые.
         Выполненные и архивные тоже. Задачи, которые кто-то уже отвязывал или переносил, не трогаются.
       </p>
       {preview.isPending && <p className="hint">Ищем…</p>}

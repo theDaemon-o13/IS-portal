@@ -3,6 +3,7 @@
 // шаблона и значений (checks). Проверка «принять / отклонить» — право evidence.review, но не своё доказательство:
 // проверяющий не принимает то, что загрузил сам (или к чему сам приложил файл).
 // Новый файл возвращает доказательство на проверку; отвязать файл можно только у доказательства на проверке.
+import { recordPath } from '../registers/paths.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { workUsersWhere } from '../../lib/work-users.js';
 import { SYSTEMS_CATALOG } from '../../lib/catalogs.js';
@@ -52,7 +53,7 @@ const dayDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const objectOf = (r: { recordId: string | null; documentId: string | null; systemItemId: string | null }): ObjectRef =>
   r.recordId ? { type: 'record', id: r.recordId } : r.documentId ? { type: 'document', id: r.documentId } : { type: 'system', id: r.systemItemId as string };
 
-interface ObjectInfo { type: ObjectType; id: string; label: string; registerId: string | null; exists: boolean }
+interface ObjectInfo { type: ObjectType; id: string; label: string; registerId: string | null; href?: string; exists: boolean }
 
 /** Подписи объектов по текущим названиям: переименование записи, документа или системы видно сразу. */
 async function objectInfos(db: Db, refs: readonly ObjectRef[]): Promise<Map<string, ObjectInfo>> {
@@ -62,7 +63,7 @@ async function objectInfos(db: Db, refs: readonly ObjectRef[]): Promise<Map<stri
   if (recIds.length) {
     const recs = await db.registerRecord.findMany({
       where: { id: { in: recIds } },
-      select: { id: true, number: true, values: true, registerId: true, deletedAt: true, register: { select: { name: true } } },
+      select: { id: true, number: true, values: true, registerId: true, deletedAt: true, register: { select: { id: true, name: true, systemKey: true } } },
     });
     const titles = await db.registerField.findMany({
       where: { registerId: { in: [...new Set(recs.map((r) => r.registerId))] }, isTitle: true, deletedAt: null },
@@ -72,7 +73,7 @@ async function objectInfos(db: Db, refs: readonly ObjectRef[]): Promise<Map<stri
       const tf = titles.find((t) => t.registerId === r.registerId);
       const title = tf ? (r.values as Record<string, unknown>)[tf.id] : undefined;
       out.set(`record:${r.id}`, {
-        type: 'record', id: r.id, registerId: r.registerId, exists: r.deletedAt === null,
+        type: 'record', id: r.id, registerId: r.registerId, href: recordPath(r.register, r.id), exists: r.deletedAt === null,
         label: `${r.register.name}, запись #${r.number}${typeof title === 'string' && title ? ` «${title}»` : ''}`,
       });
     }
@@ -134,7 +135,7 @@ function toItem(e: Row, objects: Map<string, ObjectInfo>, today: string) {
     kind: e.kind as EvidenceKind,
     kindName: EVIDENCE_KIND_NAMES[e.kind as EvidenceKind] ?? e.kind,
     title: e.title,
-    object: { type: ref.type, id: ref.id, label: obj?.label ?? '—', registerId: obj?.registerId ?? null },
+    object: { type: ref.type, id: ref.id, label: obj?.label ?? '—', registerId: obj?.registerId ?? null, href: obj?.href ?? null },
     template: e.template ? { id: e.template.id, name: e.template.name } : null,
     result: checksSummary(e.checks as CheckItem[] | null),
     files: e.files.map((l) => ({ id: l.file.id, name: l.file.originalName, mime: l.file.mime })),

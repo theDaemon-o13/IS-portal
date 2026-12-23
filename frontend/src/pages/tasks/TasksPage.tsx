@@ -1,20 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ApiError, type Me } from '../../api/client';
 import { settingsApi } from '../../api/settings';
 import { chainsApi, tasksApi, tkeys, type Task, type TaskListPage } from '../../api/tasks';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
 import {
-  actionNeedsComment, candidatesChip, candidatesLabel, cardStep, categoryTone, chainCounts, columnEntries, dueLabel, GROUP_CHAINS_KEY, initials, needsComment,
+  actionNeedsComment, plural, candidatesChip, candidatesLabel, cardStep, categoryTone, chainCounts, columnEntries, dueLabel, GROUP_CHAINS_KEY, initials, needsComment,
   overdueDays, sortColumn, sourceChip, todayLocal, type ProcessAction,
 } from './logic';
 import { FilterBar, FilterPop, type Option } from './FilterBar';
 import { TaskList } from './TaskList';
 import {
   apiFilter, deleteView, FILTER_KEYS, isDefault, loadLast, loadLayout, loadMode, loadViews, parseFilters, saveLast, saveLayout, saveMode, saveView,
-  writeFilters, type ListLayout, type Mode, type SavedView, type TaskFilters,
+  EMPTY, writeFilters, type ListLayout, type Mode, type SavedView, type TaskFilters,
 } from './filters';
 import { ChainPanel } from './ChainPanel';
 import { SystemChainCard } from './SystemChainCard';
@@ -163,33 +163,89 @@ function Card({ t, today, archived, drag, canDrag, onPointerDown, onOpen, onStep
   );
 }
 
+/** Где показаны задачи: страница раздела (1.18.0) — «Уязвимости → Задачи и сроки» или вкладка «Задачи» реестра. */
+export interface TasksPlace {
+  scope: 'vulns' | 'registers';
+  registerId?: string;
+  title?: string;
+  intro: string;
+  /** Кнопки в шапке. */
+  actions?: ReactNode;
+  /** Блок над списком: выбор подгруппы ставит узел и правило в фильтр. */
+  top?: (pick: (nodeId: string, automationId: string) => void, picked: { nodeId: string; automationId: string }) => ReactNode;
+  nodeName?: (id: string) => string | undefined;
+}
+
+/** Параметры адреса без потери хеша: выбранный реестр «Конструктора» — в хеше. */
+function useParamsKeepHash() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { pathname, hash } = useLocation();
+  const set = useCallback((next: (p: URLSearchParams) => URLSearchParams, opts?: { replace?: boolean }) => {
+    const qs = next(new URLSearchParams(params)).toString();
+    navigate({ pathname, search: qs ? `?${qs}` : '', hash }, { replace: opts?.replace, preventScrollReset: true });
+  }, [params, navigate, pathname, hash]);
+  return [params, set] as const;
+}
+
+const OTHER_SCOPES = [
+  { key: 'modules', label: 'Из разделов', to: '/tasks?scope=modules&v=mine' },
+  { key: 'vulns', label: 'Уязвимости', to: '/vulns/tasks?v=mine' },
+  { key: 'registers', label: 'Реестры', to: '/tasks?scope=registers&v=mine' },
+] as const;
+
+/** «Ещё N ваших задач» (1.18.0): назначенные мне задачи других разделов не теряются из виду. */
+function OtherMine({ scope, mine }: { scope: string; mine: Record<'work' | 'modules' | 'vulns' | 'registers', number> }) {
+  const rest = OTHER_SCOPES.filter((o) => o.key !== scope && mine[o.key] > 0);
+  const n = rest.reduce((s, o) => s + mine[o.key], 0);
+  if (!n) return null;
+  return (
+    <p className="hint other-mine" data-testid="other-mine">
+      Ещё {n.toLocaleString('ru-RU')} {plural(n, 'ваша задача', 'ваши задачи', 'ваших задач')}:{' '}
+      {rest.map((o, i) => <span key={o.key}>{i > 0 && ' · '}<Link to={o.to}>{o.label}</Link> {mine[o.key].toLocaleString('ru-RU')}</span>)}
+    </p>
+  );
+}
+
+const SCOPE_NOTE: Partial<Record<TaskFilters['scope'], string>> = {
+  all: 'Показаны задачи всех разделов', vulns: 'Показаны автозадачи «Уязвимостей»', registers: 'Показаны автозадачи реестров',
+};
+
 export function TasksPage() {
+  return <TasksView />;
+}
+
+export function TasksView({ place }: { place?: TasksPlace }) {
   const me = useOutletContext<Me>();
   const qc = useQueryClient();
   const toast = useToast();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useParamsKeepHash();
   const openId = params.get('task');
   // Цепочки (1.7.0): ?chain= — открыта панель цепочки.
   const openChain = params.get('chain');
-  const f = useMemo(() => parseFilters(params), [params]);
+  const fixed = place?.scope;
+  const f = useMemo(() => { const x = parseFilters(params); return fixed ? { ...x, scope: fixed, module: '' as const } : x; }, [params, fixed]);
+  const scopes = useQuery({ queryKey: tkeys.scopes, queryFn: tasksApi.scopes, enabled: !place });
   // Режим (1.16.0): список — главный вид; выбор запоминается, ?mode= в адресе главнее.
   const mode: Mode = params.get('mode') === 'board' ? 'board' : params.get('mode') === 'list' ? 'list' : loadMode();
   const setMode = (m: Mode) => { saveMode(m); setParams((pp) => { const n = new URLSearchParams(pp); n.set('mode', m); return n; }); };
   const setFilters = useCallback((nf: TaskFilters) => {
-    saveLast(me.id, nf);
-    setParams((pp) => writeFilters(pp, nf));
-  }, [me.id, setParams]);
+    if (!fixed && nf.scope === 'work') saveLast(me.id, nf);
+    setParams((pp) => { const n = writeFilters(pp, nf); if (fixed) n.delete('scope'); return n; });
+  }, [me.id, setParams, fixed]);
   // Без фильтров в адресе — последний набор этого пользователя (перезагрузка и переход из меню его не сбрасывают).
   const restored = useRef(false);
   useEffect(() => {
-    if (restored.current) return;
+    if (restored.current || fixed) return;
     restored.current = true;
     // Ссылка на задачу или цепочку (уведомление, «Мой день», возврат после входа) открывается как есть.
     if (FILTER_KEYS.some((k) => params.has(k)) || params.has('task') || params.has('chain')) return;
     const last = loadLast(me.id);
     if (last && !isDefault(last)) setParams((pp) => writeFilters(pp, last), { replace: true });
-  }, [me.id, params, setParams]);
-  const [group, setGroup] = useState(loadGroupChains);
+  }, [me.id, params, setParams, fixed]);
+  const [groupPref, setGroup] = useState(loadGroupChains);
+  // У «Уязвимостей» список делят подгруппы над ним — вторая группировка по цепочкам не нужна.
+  const group = groupPref && !(fixed === 'vulns' && mode === 'list');
   const toggleGroup = () => setGroup((v) => { saveGroupChains(!v); return !v; });
   // Поиск — на сервере (1.15.1), запрос уходит через 300 мс после последнего ввода.
   const [search, setSearch] = useState(f.q);
@@ -228,7 +284,7 @@ export function TasksPage() {
   const categories = useQuery({ queryKey: tkeys.categories, queryFn: () => settingsApi.items('task_categories', false) });
   const priorities = useQuery({ queryKey: ['settings', 'items', 'task_priorities'], queryFn: () => settingsApi.items('task_priorities', false) });
   const people = useQuery({ queryKey: ['settings', 'userOptions'], queryFn: settingsApi.userOptions });
-  const filter = apiFilter(f, group);
+  const filter = { ...apiFilter(f, group), registerId: place?.registerId };
   // Доска (1.15.1): числа — с сервера по одному фильтру; колонка — первая порция. «Выполнено» — за период (tasks.board).
   const tasks = useQuery({ queryKey: tkeys.board(filter), queryFn: () => tasksApi.board(filter), enabled: mode === 'board' });
   const [listMeta, setListMeta] = useState<TaskListPage | undefined>(undefined);
@@ -410,13 +466,14 @@ export function TasksPage() {
     .filter((c) => !c.archived || catCounts.has(c.id) || f.sources.includes(c.id))
     .map((c) => ({ id: c.id, label: c.value, count: catCounts.get(c.id) ?? 0, muted: !catCounts.get(c.id) }));
   const peopleOpts: Option[] = (people.data?.items ?? []).map((x) => ({ id: x.id, label: x.id === me.id ? `${x.fullName} (я)` : x.fullName }));
-  const chainOpts: Option[] = (chainList.data?.items ?? []).filter((c) => c.status === 'open' || c.id === f.chainId).map((c) => ({ id: c.id, label: c.title }));
+  const chainOpts: Option[] = (chainList.data?.items ?? []).filter((c) => (c.status === 'open' && (f.scope === 'all' || (c.kind === 'system') === (f.scope === 'vulns' || f.scope === 'registers'))) || c.id === f.chainId).map((c) => ({ id: c.id, label: c.title }));
   const autoOpts: Option[] = (meta?.automations ?? []).map((a) => ({ id: a.automationId, label: a.label, count: a.count }));
   const prioOpts: Option[] = (priorities.data?.items ?? []).map((x) => ({ id: x.id, label: x.value }));
   const nameOf = (list: Option[], fallback: string) => (id: string) => list.find((o) => o.id === id)?.label ?? fallback;
   const names = {
     source: nameOf(sourceOpts, 'источник'), person: nameOf(peopleOpts, 'сотрудник'), chain: (id: string) => chainInfo.get(id)?.title ?? 'выбранная',
     automation: nameOf(autoOpts, 'правило'), priority: nameOf(prioOpts, 'приоритет'), status: (id: string) => cols.find((c) => c.id === id)?.value ?? 'статус',
+    node: (id: string) => place?.nodeName?.(id) ?? 'выбранный',
   };
   const [saved, setSaved] = useState<SavedView[]>(() => loadViews(me.id));
   const [layout, setLayoutState] = useState<ListLayout>(() => loadLayout(me.id));
@@ -436,7 +493,7 @@ export function TasksPage() {
   };
   const onApplyView = (v: SavedView) => {
     saveMode(v.mode);
-    saveLast(me.id, v.filters);
+    if (v.filters.scope === 'work') saveLast(me.id, v.filters);
     setSearch(v.filters.q);
     if (v.layout) setLayout(v.layout);
     setParams((pp) => { const n = writeFilters(pp, v.filters); n.set('mode', v.mode); return n; });
@@ -487,9 +544,9 @@ export function TasksPage() {
     <>
       <div className="head">
         <div>
-          <h1>Задачи</h1>
+          {place ? place.title && <h1>{place.title}</h1> : <h1>Задачи</h1>}
           <p>
-            Почта, проекты, оперплан и автоматизации реестров. Нажмите задачу, чтобы открыть её.
+            {place?.intro ?? (f.scope === 'modules' ? 'Задачи, которые поставили письма, документы, доказательства и рассылки.' : 'Поручения, проекты и оперплан. Нажмите задачу, чтобы открыть её.')}
             {mode === 'board' && (canOverride ? ' Перетащите карточку в другую колонку, чтобы сменить статус.' : ' Статус меняется кнопками в карточке.')}
           </p>
         </div>
@@ -498,19 +555,39 @@ export function TasksPage() {
             <button type="button" aria-pressed={mode === 'list'} onClick={() => setMode('list')}>Список</button>
             <button type="button" aria-pressed={mode === 'board'} onClick={() => setMode('board')}>Доска</button>
           </div>
-          <Link className="btn" to="/tasks/chains">Цепочки</Link>
-          {me.permissions.includes('tasks.report') && <Link className="btn" to="/tasks/report">Отчёт</Link>}
-          <button className="btn" type="button" onClick={() => setMailOpen(true)}>Задача из письма</button>
-          <button className="btn primary" type="button" onClick={() => setNewOpen(true)}>+ Задача</button>
+          {place?.actions}
+          {!place && (
+            <>
+              <Link className="btn" to="/tasks/chains">Цепочки</Link>
+              <button className="btn" type="button" onClick={() => setMailOpen(true)}>Задача из письма</button>
+              <button className="btn primary" type="button" onClick={() => setNewOpen(true)}>+ Задача</button>
+            </>
+          )}
         </div>
       </div>
+      {!place && (
+        <>
+          <div className="tabs task-tabs" role="tablist" aria-label="Разделы задач">
+            {([['work', 'Задачи'], ['modules', 'Из разделов']] as const).map(([k, t]) => (
+              <button key={k} type="button" role="tab" aria-selected={f.scope === k} onClick={() => { setSearch(''); setFilters({ ...EMPTY, scope: k }); }}>{t}</button>
+            ))}
+          </div>
+          {SCOPE_NOTE[f.scope] && (
+            <div className="note scope-note" role="status" data-testid="scope-note">
+              {SCOPE_NOTE[f.scope]}. <button type="button" className="btn sm link" onClick={() => setFilters({ ...EMPTY, scope: 'work' })}>Только «Задачи»</button>
+            </div>
+          )}
+          {scopes.data && f.scope !== 'all' && <OtherMine scope={f.scope} mine={scopes.data.mine} />}
+        </>
+      )}
+      {place?.top?.((nodeId, automationId) => setFilters({ ...f, nodeId, automationId, chainId: '' }), { nodeId: f.nodeId, automationId: f.automationId })}
 
-      <FilterBar f={f} set={setFilters} mode={mode} views={meta?.views} search={search} onSearch={setSearch}
+      <FilterBar f={f} set={setFilters} mode={mode} views={meta?.views} modules={meta?.modules} operPlan={!!scopes.data?.operPlanCategoryId} embedded={!!place} search={search} onSearch={setSearch}
         sources={sourceOpts} people={peopleOpts} chains={chainOpts} automations={autoOpts} priorities={prioOpts} names={names}
         saved={saved} onSaveView={onSaveView} onApplyView={onApplyView} onDeleteView={onDeleteView} archivedTotal={meta?.archivedTotal}
         extra={(
           <div className="fbar-x">
-            <button type="button" className={`btn sm fbtn${group ? ' on' : ''}`} aria-pressed={group} onClick={toggleGroup}>Группировать по цепочкам</button>
+            {!(fixed === 'vulns' && mode === 'list') && <button type="button" className={`btn sm fbtn${group ? ' on' : ''}`} aria-pressed={group} onClick={toggleGroup}>Группировать по цепочкам</button>}
             {mode === 'board' && workload}
           </div>
         )} />
