@@ -14,7 +14,7 @@ import { visibleTasksWhere } from './chains.js';
 import type { TaskActor } from './flow.js';
 import {
   ensureSystemChain, linkedAuditRows, manuallyChained, sourceOfRegister, sourcesOfRecords, systemChainTitle, writeAudit,
-  type ChainSource, type NoSourceReason, type SourceOf,
+  type ChainSource, type NoSourceReason, type SourceOf, type SourceType,
 } from './system-chains.js';
 
 /** Задач в списке «Источник не определён» (остальные — числом). */
@@ -45,7 +45,7 @@ interface Plan {
   skippedManual: number;
 }
 
-async function buildPlan(db: Db, actor: TaskActor): Promise<Plan> {
+async function buildPlan(db: Db, actor: TaskActor, only?: SourceType): Promise<Plan> {
   const rows = await db.task.findMany({
     where: { AND: [visibleTasksWhere(actor), { source: 'automation', chainId: null }] },
     select: {
@@ -63,6 +63,8 @@ async function buildPlan(db: Db, actor: TaskActor): Promise<Plan> {
     const of: SourceOf = t.recordId
       ? byRecord.get(t.recordId) ?? { source: null, reason: 'no_link' }
       : t.automation ? sourceOfRegister(t.automation.register) : { source: null, reason: 'no_link' };
+    // 1.18.0: группы собираются в «Уязвимостях», остальные реестры — в «Реестрах».
+    if (only && (of.source ? of.source.type !== only : (of.reason === 'no_link') !== (only === 'register'))) continue;
     if (!of.source) {
       plan.unknown.push({ id: t.id, number: t.number, title: t.title, reason: of.reason, reasonLabel: NO_SOURCE_LABEL[of.reason] });
       continue;
@@ -99,9 +101,9 @@ async function buildPlan(db: Db, actor: TaskActor): Promise<Plan> {
 const publicGroup = ({ source: _s, members: _m, ...g }: Plan['groups'][number]): SystemDiscoverGroup => g;
 
 /** Предпросмотр: какие цепочки создадутся или дополнятся, сколько задач, что не определить. Ничего не меняет. */
-export async function systemDiscoverPreview(db: Db, actor: TaskActor) {
+export async function systemDiscoverPreview(db: Db, actor: TaskActor, only?: SourceType) {
   assertAllowed(actor);
-  const plan = await buildPlan(db, actor);
+  const plan = await buildPlan(db, actor, only);
   return {
     groups: plan.groups.map(publicGroup),
     tasks: plan.groups.reduce((s, g) => s + g.tasks, 0),
@@ -117,11 +119,11 @@ export interface SystemDiscoverExpected { sourceType: string; sourceId: string; 
  * Применение всех групп предпросмотра одной транзакцией. План строится заново; не совпал с expected (группы, число
  * задач, состав) — 409 BULK_CHANGED, не применяется ничего. Журнал — на каждую задачу и итог.
  */
-export async function systemDiscoverApply(db: Db, actor: TaskActor, expected: readonly SystemDiscoverExpected[]) {
+export async function systemDiscoverApply(db: Db, actor: TaskActor, expected: readonly SystemDiscoverExpected[], only?: SourceType) {
   assertAllowed(actor);
   if (!expected.length) throw badRequest('NOTHING_SELECTED', 'Нечего собирать — обновите предпросмотр');
   return withTx(db, async (tx) => {
-    const plan = await buildPlan(tx, actor);
+    const plan = await buildPlan(tx, actor, only);
     const changed = () => conflict('BULK_CHANGED', 'После предпросмотра задачи изменились. Обновите предпросмотр');
     if (plan.groups.length !== expected.length) throw changed();
     const want = new Map(expected.map((e) => [`${e.sourceType}|${e.sourceId}`, e]));

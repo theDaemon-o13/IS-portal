@@ -14,12 +14,13 @@ import { activeAutoTaskWhere, archiveAutoTasks, lineOfAction, type ArchiveReason
 import { assertAllowed } from './chain-discover.js';
 import { visibleTasksWhere } from './chains.js';
 import type { TaskActor } from './flow.js';
+import type { SourceType } from './system-chains.js';
 
 /** Назначенных задач в списке «не тронутся» (остальные — числом). */
 export const TAKEN_LIST_MAX = 200;
 
 export interface CleanupChain {
-  chain: { id: string; number: number; title: string };
+  chain: { id: string; number: number; title: string; sourceType: string | null };
   active: number;
   recordClosed: number;
   recordArchived: number;
@@ -55,7 +56,7 @@ async function buildPlan(db: Db, actor: TaskActor): Promise<Plan> {
     where: { AND: [visibleTasksWhere(actor), activeAutoTaskWhere, { recordId: { not: null } }] },
     select: {
       id: true, number: true, title: true, dueDate: true, recordId: true, assigneeId: true, assignee: { select: { fullName: true } },
-      automation: { select: { action: true } }, chain: { select: { id: true, number: true, title: true } },
+      automation: { select: { action: true } }, chain: { select: { id: true, number: true, title: true, sourceType: true } },
     },
     orderBy: { number: 'asc' },
   });
@@ -101,9 +102,12 @@ async function buildPlan(db: Db, actor: TaskActor): Promise<Plan> {
 }
 
 /** Предпросмотр: что уйдёт в архив по каждой цепочке и что останется. Ничего не меняет. */
-export async function cleanupPreview(db: Db, actor: TaskActor) {
+export async function cleanupPreview(db: Db, actor: TaskActor, only?: SourceType) {
   assertAllowed(actor);
-  const p = await buildPlan(db, actor);
+  const all = await buildPlan(db, actor);
+  const chainsOf = only ? all.chains.filter((c) => c.chain.sourceType === only) : all.chains;
+  const numbers = new Set(chainsOf.map((c) => c.chain.number));
+  const p: Plan = { chains: chainsOf, taken: all.taken.filter((t) => numbers.has(t.chainNumber)) };
   const sum = (f: (c: Plan['chains'][number]) => number) => p.chains.reduce((s, c) => s + f(c), 0);
   return {
     chains: p.chains.map(({ items: _i, ...c }) => c),

@@ -44,6 +44,8 @@ export interface BoardFilter {
   module?: TaskModule;
   /** Автозадачи правил одного реестра (1.18.0): вкладка «Задачи» реестра. */
   registerId?: string;
+  /** Узел «Уязвимостей» (1.18.0): подгруппа «узел × правило» вместе с automationId. */
+  nodeId?: string;
   /** Только эскалации (1.18.0): «Эскалации п. 7.4». */
   escalations?: boolean;
 }
@@ -130,6 +132,7 @@ export function boardWhere(
   if (f.scope && !(f.scope === 'work' && f.view === 'review' && !skip.view)) and.push(scopeWhere(f.scope, ctx));
   if (f.module && !skip.module) and.push(moduleWhere(f.module));
   if (f.registerId) and.push({ automation: { is: { registerId: f.registerId } } });
+  if (f.nodeId) and.push({ record: { is: { vuln: { is: { nodeId: f.nodeId } } } } });
   if (f.escalations) and.push({ automation: { is: { action: { path: ['eventType'], equals: 'escalate' } } } });
   if (f.assignees?.length) {
     const ids = f.assignees.filter((a) => a !== 'none');

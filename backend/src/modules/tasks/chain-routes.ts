@@ -156,10 +156,13 @@ export const chainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
 
   // «Системные цепочки реестров» среди старых задач (1.14.0, ADR-0053): автозадачи до 1.14.0 — в цепочки источников.
   const SourceType = z.enum(['register', 'vuln_group']);
+  /** 1.18.0: только группы «Уязвимостей» или только остальные реестры; без параметра — всё, как раньше. */
+  const Only = z.object({ sourceType: SourceType.optional() });
   app.post('/task-chains/discover-system/preview', {
     preHandler: view,
     schema: {
       tags, summary: 'Системные цепочки реестров среди старых задач — предпросмотр («Задачи: постановка другим» или «Настройки»): цепочки, число задач, неопределимые',
+      querystring: Only,
       response: {
         200: z.object({
           groups: z.array(z.object({
@@ -176,26 +179,28 @@ export const chainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         ...errors,
       },
     },
-  }, async (request) => systemDiscoverPreview(db, taskActor(request)));
+  }, async (request) => systemDiscoverPreview(db, taskActor(request), request.query.sourceType));
 
   app.post('/task-chains/discover-system/apply', {
     preHandler: view,
     schema: {
       tags, summary: 'Системные цепочки реестров среди старых задач — применить все группы предпросмотра одной транзакцией; изменилось — 409 BULK_CHANGED',
+      querystring: Only,
       body: z.object({ expected: z.array(z.object({ sourceType: SourceType, sourceId: z.string().uuid(), tasks: z.number().int().min(1), fingerprint: z.string().max(64) })).min(1).max(10_000) }),
       response: { 200: z.object({ created: z.number().int(), attached: z.number().int(), tasks: z.number().int() }), ...errors },
     },
-  }, async (request) => systemDiscoverApply(db, taskActor(request), request.body.expected));
+  }, async (request) => systemDiscoverApply(db, taskActor(request), request.body.expected, request.query.sourceType));
 
   // Очистка накопленных автозадач (1.17.0, ADR-0057): предпросмотр → ввод числа → применение.
   app.post('/task-chains/cleanup/preview', {
     preHandler: view,
     schema: {
       tags, summary: 'Очистка автозадач реестров — предпросмотр («Задачи: постановка другим» или «Настройки»): по цепочкам, что уйдёт в архив и что останется',
+      querystring: Only,
       response: {
         200: z.object({
           chains: z.array(z.object({
-            chain: z.object({ id: z.string(), number: z.number().int(), title: z.string() }),
+            chain: z.object({ id: z.string(), number: z.number().int(), title: z.string(), sourceType: z.string().nullable() }),
             active: z.number().int(), recordClosed: z.number().int(), recordArchived: z.number().int(), duplicates: z.number().int(),
             remain: z.number().int(), taken: z.number().int(), fingerprint: z.string(),
           })),
@@ -209,7 +214,7 @@ export const chainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         ...errors,
       },
     },
-  }, async (request) => cleanupPreview(db, taskActor(request)));
+  }, async (request) => cleanupPreview(db, taskActor(request), request.query.sourceType));
 
   app.post('/task-chains/cleanup/apply', {
     preHandler: view,

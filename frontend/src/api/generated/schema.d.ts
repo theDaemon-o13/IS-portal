@@ -28791,6 +28791,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/vuln-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Активные автозадачи «Уязвимостей» по группам и подгруппам «узел × правило»; records — активные записи (1.18.0) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            groups: {
+                                groupId: string | null;
+                                name: string;
+                                records: number;
+                                tasks: number;
+                                unassigned: number;
+                                overdue: number;
+                                nearestDue: string | null;
+                                items: {
+                                    nodeId: string | null;
+                                    node: string;
+                                    automationId: string;
+                                    rule: string;
+                                    escalation: boolean;
+                                    records: number;
+                                    tasks: number;
+                                    unassigned: number;
+                                    overdue: number;
+                                    nearestDue: string | null;
+                                }[];
+                            }[];
+                            records: number;
+                            tasks: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/board": {
         parameters: {
             query?: never;
@@ -28820,6 +28965,7 @@ export interface paths {
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
                     escalations?: "true" | "false";
+                    nodeId?: string;
                     perColumn?: number;
                 };
                 header?: never;
@@ -29154,6 +29300,7 @@ export interface paths {
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
                     escalations?: "true" | "false";
+                    nodeId?: string;
                     statusId: string;
                     cursor?: string;
                     limit?: number;
@@ -29441,6 +29588,7 @@ export interface paths {
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
                     escalations?: "true" | "false";
+                    nodeId?: string;
                     sort?: "due" | "status" | "assignee" | "source" | "created" | "number";
                     dir?: "asc" | "desc";
                     cursor?: string;
@@ -30234,6 +30382,7 @@ export interface paths {
                     module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
                     registerId?: string;
                     escalations?: "true" | "false";
+                    nodeId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -34825,7 +34974,9 @@ export interface paths {
         /** Системные цепочки реестров среди старых задач — предпросмотр («Задачи: постановка другим» или «Настройки»): цепочки, число задач, неопределимые */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    sourceType?: "register" | "vuln_group";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -34972,7 +35123,9 @@ export interface paths {
         /** Системные цепочки реестров среди старых задач — применить все группы предпросмотра одной транзакцией; изменилось — 409 BULK_CHANGED */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    sourceType?: "register" | "vuln_group";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -35110,7 +35263,9 @@ export interface paths {
         /** Очистка автозадач реестров — предпросмотр («Задачи: постановка другим» или «Настройки»): по цепочкам, что уйдёт в архив и что останется */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    sourceType?: "register" | "vuln_group";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -35129,6 +35284,7 @@ export interface paths {
                                     id: string;
                                     number: number;
                                     title: string;
+                                    sourceType: string | null;
                                 };
                                 active: number;
                                 recordClosed: number;

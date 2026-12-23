@@ -8,6 +8,7 @@ import { actorOf } from '../settings/common.js';
 import { describeRules } from '../automations/service.js';
 import { FileOut } from '../files/routes.js';
 import * as board from './board.js';
+import { vulnTaskGroups } from './auto-groups.js';
 import * as taskFiles from './files.js';
 import * as bulk from './bulk.js';
 import { BULK_ACTION_MAX, BULK_ACTIONS, runBulk } from './bulk-actions.js';
@@ -194,6 +195,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     module: z.enum(TASK_MODULES).optional(),
     registerId: z.string().uuid().optional(),
     escalations: z.enum(['true', 'false']).optional(),
+    nodeId: z.string().uuid().optional(),
   });
   type BoardQ = z.infer<typeof BoardQuery>;
   const list = (v?: string) => (v ? v.split(',').filter(Boolean) : undefined);
@@ -205,7 +207,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       archived: q.archived === 'true', categoryId: q.categoryId, automationId: q.automationId, overdue: q.overdue === 'true',
       chainId: q.chainId, q: q.q, group: q.group === 'true',
       view: q.view, me, assignees: list(q.assignees), categoryIds: list(q.sources), due: q.due, priorityId: q.priorityId, statusId: q.status,
-      scope: q.scope, module: q.module, registerId: q.registerId, escalations: q.escalations === 'true',
+      scope: q.scope, module: q.module, registerId: q.registerId, nodeId: q.nodeId, escalations: q.escalations === 'true',
       doneSince: doneDays > 0 ? addDaysIso(todayIso(), -doneDays) : undefined,
     };
   };
@@ -250,6 +252,24 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
       },
     },
   }, async (request) => myScopes(db, actorOf(request).id));
+
+  const GroupCounts = { records: z.number().int(), tasks: z.number().int(), unassigned: z.number().int(), overdue: z.number().int(), nearestDue: z.string().nullable() };
+  app.get('/tasks/vuln-groups', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Активные автозадачи «Уязвимостей» по группам и подгруппам «узел × правило»; records — активные записи (1.18.0)',
+      response: {
+        200: z.object({
+          groups: z.array(z.object({
+            groupId: z.string().nullable(), name: z.string(), ...GroupCounts,
+            items: z.array(z.object({ nodeId: z.string().nullable(), node: z.string(), automationId: z.string(), rule: z.string(), escalation: z.boolean(), ...GroupCounts })),
+          })),
+          records: z.number().int(), tasks: z.number().int(),
+        }),
+        ...errors,
+      },
+    },
+  }, async () => vulnTaskGroups(db));
 
   app.get('/tasks/board', {
     preHandler: view,
