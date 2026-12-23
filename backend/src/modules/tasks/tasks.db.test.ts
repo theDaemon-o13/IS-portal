@@ -313,6 +313,18 @@ describe('задачи', () => {
       const created = await app.inject({ method: 'POST', url: '/api/v1/tasks', headers: { cookie: S }, payload: { title: 'HTTP задача', categoryId: project.id, assigneeId: staff.id } });
       expect(created.statusCode).toBe(201);
       const t = created.json() as { id: string; version: number };
+      // Без категории (форма «Новая задача» её не спрашивает) — 201 и системная «Без категории», а не 500.
+      const plain = await app.inject({ method: 'POST', url: '/api/v1/tasks', headers: { cookie: S }, payload: { title: 'Без выбора категории', description: 'Что сделать' } });
+      expect(plain.statusCode, plain.body).toBe(201);
+      expect(plain.json()).toMatchObject({ category: { value: 'Без категории', systemKey: 'none' }, priority: { systemKey: 'normal' } });
+      const plainRow = await tx.task.findUniqueOrThrow({ where: { id: (plain.json() as { id: string }).id } });
+      expect([plainRow.description, plainRow.source]).toEqual(['Что сделать', 'manual']);
+      // Переданная категория проверяется как прежде: неизвестная и архивная — 400.
+      const wrong = await app.inject({ method: 'POST', url: '/api/v1/tasks', headers: { cookie: S }, payload: { title: 'Х', categoryId: '00000000-0000-4000-8000-000000000000' } });
+      expect([wrong.statusCode, (wrong.json() as { error: { code: string } }).error.code]).toEqual([400, 'BAD_VALUE']);
+      const old = await tx.catalogItem.create({ data: { catalogCode: 'task_categories', value: 'Архивная категория', sortOrder: 999, archivedAt: new Date() } });
+      const archivedCategory = await app.inject({ method: 'POST', url: '/api/v1/tasks', headers: { cookie: S }, payload: { title: 'Х', categoryId: old.id } });
+      expect(archivedCategory.statusCode).toBe(400);
       expect((await app.inject({ url: '/api/v1/tasks', headers: { cookie: S } })).statusCode).toBe(200);
       expect((await app.inject({ url: '/api/v1/tasks/summary', headers: { cookie: S } })).statusCode).toBe(200);
       const archived = await app.inject({ method: 'POST', url: `/api/v1/tasks/${t.id}/archive`, headers: { cookie: S }, payload: { version: t.version } });

@@ -130,15 +130,20 @@ describe('Доска задач', () => {
     const title = `${RUN} быстрая задача`;
     // «+ Задача» (1.16.0) — окно с полями прежней строки быстрой постановки.
     await ui.click($.button('+ Задача'), '«+ Задача»');
-    await ui.waitFor(`!!document.querySelector('form.quick input[aria-label="Новая задача"]')`, 'окно новой задачи');
-    await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, title);
-    await ui.select(`document.querySelector('form.quick select[aria-label="Категория"]')`, category.id);
+    await ui.waitFor(`!!${$.field('Тема задачи', `document.querySelector('form.quick')`)}`, 'окно новой задачи');
+    await ui.type($.field('Тема задачи', `document.querySelector('form.quick')`), title);
+    await ui.type(`[...document.querySelectorAll('form.quick label')].find((l) => l.textContent.trim().startsWith('Описание задачи'))?.querySelector('textarea')`, 'Что нужно сделать');
+    assert.equal(await ui.evaluate(`!!document.querySelector('form.quick select[aria-label="Категория"]')`), false, 'категорию форма не спрашивает');
     await ui.select(`document.querySelector('form.quick select[aria-label="Ответственный"]')`, me.id);
     const m = ui.mark();
     await ui.click($.button('Назначить'));
     const created = await ui.request(m, 'POST', '/api/v1/tasks');
     assert.equal(created.status, 201, created.body);
     assert.equal(created.json.title, title);
+    // created.json — тело запроса: категорию форма не передаёт, её ставит портал.
+    assert.equal(created.json.categoryId, undefined);
+    const saved = await api('GET', `/api/v1/tasks/${(await ui.response(created)).id}`);
+    assert.deepEqual([saved.category.value, saved.description], ['Без категории', 'Что нужно сделать']);
     // С исполнителем — сразу «Поставленные» (релиз 1.2.0).
     await ui.waitFor(`!!${card(title)} && ${col(statuses.find((s) => s.systemKey === 'assigned').value)}.contains(${card(title)})`, 'задача в колонке «Поставленные»');
     assert.match(await ui.text(card(title)), new RegExp(me.fullName));
