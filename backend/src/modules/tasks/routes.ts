@@ -504,7 +504,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
   app.post('/tasks', {
     preHandler: view,
     schema: {
-      tags, summary: 'Поставить задачу. С mail.raw — задача из письма (категория «Почта», письмо сохраняется)',
+      tags, summary: 'Поставить задачу. Без categoryId — категория «Без категории», без priorityId — «Обычный». С mail.raw — задача из письма (категория «Почта», письмо сохраняется)',
       body: z.object({
         title: z.string().max(svc.TITLE_MAX),
         description: z.string().max(svc.DESCRIPTION_MAX).optional(),

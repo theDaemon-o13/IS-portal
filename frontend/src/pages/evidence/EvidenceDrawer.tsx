@@ -8,6 +8,7 @@ import { FilePreview } from '../../components/files/FilePreview';
 import { FileUpload } from '../../components/files/FileUpload';
 import { LockIcon } from '../../components/LockIcon';
 import { DetailPanel } from '../../components/DetailPanel';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { useToast } from '../../components/Toast';
 import { formatDate } from '../registers/logic';
 import { formatDateTime } from '../settings/logic';
@@ -30,12 +31,14 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
   const [comment, setComment] = useState('');
   const [added, setAdded] = useState<FileInfo[]>([]);
   const [stale, setStale] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const e = ev.data;
-
+  const failed = e?.checks?.filter((c) => !c.ok) ?? [];
 
   const done = async (r: EvidenceDetail, text: string) => {
     qc.setQueryData(ekeys.detail(id), r);
     setMode('view');
+    setFailure(null);
     setComment('');
     setAdded([]);
     await Promise.all([qc.invalidateQueries({ queryKey: ekeys.all }), qc.invalidateQueries({ queryKey: ['tasks'] })]);
@@ -43,10 +46,11 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
   };
   const onError = (err: unknown) => {
     if (err instanceof ApiError && (err.code === 'VERSION_CONFLICT' || err.code === 'NOT_PENDING')) {
+      setFailure(null);
       setStale(true);
       return;
     }
-    toast(err instanceof Error ? err.message : 'Не удалось выполнить действие', 'error');
+    setFailure(err instanceof Error ? err.message : 'Не удалось выполнить действие');
   };
   const v = e?.version ?? 0;
   const accept = useMutation({ mutationFn: () => evidenceApi.review(id, { version: v, decision: 'accept' }), onSuccess: (r) => done(r, r.validUntil ? `Доказательство принято, действует до ${formatDate(r.validUntil)}` : 'Доказательство принято'), onError });
@@ -60,14 +64,28 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
   });
   const busy = accept.isPending || reject.isPending || addFiles.isPending || removeFile.isPending || archive.isPending;
   const file = e?.fileList[Math.min(fileIdx, Math.max(0, (e?.fileList.length ?? 1) - 1))];
+  const canReview = !!e?.can.review && mode === 'view';
+  const footer = failure || canReview ? (
+    <div className="doc-foot">
+      {failure && <div className="banner red" role="alert">{failure}</div>}
+      {canReview && (
+        <div className="row">
+          <button className="btn primary" type="button" disabled={busy} onClick={() => accept.mutate()}>Принять</button>
+          <button className="btn" type="button" disabled={busy} onClick={() => { setFailure(null); setMode('reject'); }}>Отклонить</button>
+          <span className="hint">Сверьте значения формы с приложенными файлами</span>
+        </div>
+      )}
+    </div>
+  ) : undefined;
   const link = e ? objectLink(e) : null;
 
   return (
-    <DetailPanel label="Доказательство" wide onClose={onClose} scrollKey={id}
+    <DetailPanel label="Доказательство" wide onClose={onClose} scrollKey={id} footer={footer}
       eyebrow={e ? <>{e.kindName}, #{e.number}</> : 'Доказательство'}
       title={e?.title ?? 'Загрузка…'}
       badges={e ? <><span className={`chip ${STATE_TONE[e.state]}`}>{e.stateName}</span>{e.archived && <span className="chip">в архиве</span>}</> : undefined}>
-          {ev.isError && <div className="form-error">{ev.error.message}</div>}
+          {ev.isError && <LoadError message={ev.error.message} onRetry={() => void ev.refetch()} />}
+          {ev.isPending && <SkeletonBlock rows={8} />}
           {stale && (
             <div className="note conflict" role="alert">
               Доказательство уже изменили или проверили. Обновите карточку.
@@ -76,13 +94,6 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
           )}
           {e && (
             <>
-              {e.can.review && mode === 'view' && (
-                <div className="row">
-                  <button className="btn primary" type="button" disabled={busy} onClick={() => accept.mutate()}>Принять</button>
-                  <button className="btn" type="button" disabled={busy} onClick={() => setMode('reject')}>Отклонить</button>
-                  <span className="hint">Сверьте значения формы с приложенными файлами</span>
-                </div>
-              )}
               {e.reviewBlocked && <div className="note ro"><LockIcon /><span>{e.reviewBlocked}</span></div>}
               {mode === 'reject' && (
                 <form className="task-form" onSubmit={(x) => { x.preventDefault(); reject.mutate(); }}>
@@ -94,6 +105,14 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
                     <button className="btn" type="button" onClick={() => setMode('view')}>Отмена</button>
                   </div>
                 </form>
+              )}
+
+              {failed.length > 0 && (
+                <div className="banner red" data-testid="ev-failed">
+                  <div className="min0"><b>Не соответствует требованиям: {failed.length} из {e.checks?.length}</b>
+                    <ul className="plain">{failed.map((c) => <li key={c.fieldId}>{c.label}: указано «{c.value || 'пусто'}», нужно — {c.requirement}</li>)}</ul>
+                  </div>
+                </div>
               )}
 
               <div className="meta-grid">
@@ -126,7 +145,7 @@ export function EvidenceDrawer({ id, onClose }: { id: string; onClose: () => voi
                       <thead><tr><th scope="col">Требование</th><th scope="col">Нужно</th><th scope="col">Указано</th><th scope="col" aria-label="Соответствие" /></tr></thead>
                       <tbody>
                         {e.checks.map((c) => (
-                          <tr key={c.fieldId}>
+                          <tr key={c.fieldId} className={c.ok ? undefined : 'chk-no'}>
                             <td>{c.label}</td>
                             <td className="hint">{c.requirement}</td>
                             <td className="mono">{c.value || '—'}</td>

@@ -48,6 +48,8 @@ const DocItem = z.object({
   statusName: z.string(),
   stage: z.number().int().nullable(),
   stageName: z.string().nullable(),
+  /** День перехода в нынешнее состояние маршрута (1.18.1): «ждёт N дн.». */
+  stageSince: z.string().nullable(),
   waitingForMe: z.boolean(),
   /** «Сейчас у» (1.4.0): кто действует на текущем этапе; missingHead — этап начальника ИБ, отметка никому не стоит. */
   holders: z.object({ people: z.array(z.object({ id: z.string(), fullName: z.string(), inactive: z.boolean().optional() })), missingHead: z.boolean() }).nullable(),
@@ -598,6 +600,32 @@ export const documentRoutes: FastifyPluginAsyncZod<{ db: Db; docUrlPrefix?: stri
     createdAt: z.string(), updatedAt: z.string(),
   });
   const ib = requirePerm('ib.work');
+
+  app.get('/document-controls', {
+    preHandler: ib,
+    schema: {
+      tags, summary: 'Механизмы контроля всех утверждённых документов: ближайшая проверка и незакрытая задача (1.18.1)',
+      querystring: z.object({
+        q: z.string().max(200).optional(), due: z.enum(['overdue', 'soon', 'none']).optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(100), cursor: z.string().max(20).optional(),
+      }),
+      response: {
+        200: z.object({
+          items: z.array(z.object({
+            id: z.string(), position: z.number().int(), clause: z.string(), requirement: z.string(), mechanism: z.string(), executorUnit: z.string(),
+            document: z.object({ id: z.string(), number: z.number().int(), title: z.string(), owner: z.string() }),
+            checks: z.array(z.object({ id: z.string(), cadenceLabel: z.string(), assignee: z.string(), noAssignee: z.boolean() })),
+            next: z.string().nullable(),
+            openTask: z.object({ id: z.string(), number: z.number().int(), due: z.string().nullable() }).nullable(),
+            overdue: z.boolean(),
+          })),
+          total: z.number().int(), nextCursor: z.string().nullable(),
+          counts: z.object({ all: z.number().int(), overdue: z.number().int(), soon: z.number().int(), none: z.number().int() }),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => automations.listAllControls(db, actorOf(request), request.query));
 
   app.get('/documents/:id/controls', {
     preHandler: ib,

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { settingsApi, type PortalParam, type PortalParamOptions } from '../../api/settings';
 import { useAction } from './useAction';
 import { Select } from '../../components/Select';
+import { SkeletonBlock } from '../../components/TableState';
 
 const paramsKey = ['settings', 'portal-params'] as const;
 type Assets = { significantLevelOptionIds: string[]; dlpRegisterId: string | null };
@@ -176,7 +177,7 @@ function ParamPanel({ param, options }: { param: PortalParam; options: PortalPar
 
 export function PortalParams() {
   const q = useQuery({ queryKey: paramsKey, queryFn: settingsApi.portalParams });
-  if (q.isPending) return <div className="panel panel-b hint">Загрузка…</div>;
+  if (q.isPending) return <div className="panel panel-b"><SkeletonBlock /></div>;
   if (q.isError) return <div className="panel panel-b hint">Не удалось загрузить: {q.error.message}</div>;
   return (
     <div className="stack">

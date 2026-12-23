@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { searchApi, snippetParts, type SearchHit, type SearchKind } from '../../api/search';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 const SECTIONS: { kind: SearchKind; title: string }[] = [
   { kind: 'records', title: 'Записи реестров' },
@@ -64,8 +65,8 @@ export function SearchPage() {
         <button className="btn primary" type="submit">Найти</button>
       </form>
       {q.length > 0 && q.length < 2 && <div className="panel panel-b hint">Введите хотя бы 2 символа</div>}
-      {query.isPending && q.length >= 2 && <div className="panel panel-b hint">Ищем…</div>}
-      {query.isError && <div className="panel panel-b form-error">{query.error.message}</div>}
+      {query.isPending && q.length >= 2 && <div className="panel panel-b"><SkeletonBlock /></div>}
+      {query.isError && <LoadError message={query.error.message} onRetry={() => void query.refetch()} />}
       {first && (
         <>
           {(first.noTextFiles > 0 || first.pendingFiles > 0) && (

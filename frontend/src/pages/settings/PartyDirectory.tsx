@@ -5,6 +5,7 @@ import { CopyButton } from '../../components/CopyButton';
 import { emailOk } from '../documents/party-batch';
 import { byPersonName, matchPerson, sameNamePeople } from '../documents/logic';
 import { keys, useAction } from './useAction';
+import { ErrorRow, SkeletonRows } from '../../components/TableState';
 
 const NAME_MAX = 300;
 const POSITION_MAX = 300;
@@ -94,8 +95,8 @@ export function PartyDirectory() {
         <table className="cat-tbl party-dir">
           <thead><tr><th scope="col">ФИО</th><th scope="col">Подразделение или должность</th><th scope="col">Почта</th><th scope="col">Активно</th><th scope="col" aria-label="Действия" /></tr></thead>
           <tbody>
-            {list.isPending && <tr><td colSpan={5} className="hint">Загрузка…</td></tr>}
-            {list.isError && <tr><td colSpan={5} className="form-error">{list.error.message}</td></tr>}
+            {list.isPending && <SkeletonRows span={5} />}
+            {list.isError && <ErrorRow span={5} message={list.error.message} onRetry={() => void list.refetch()} />}
             {list.isSuccess && shown.length === 0 && (
               <tr><td colSpan={5} className="hint">{items.length ? 'Ничего не найдено' : 'Список пуст. Добавьте первого человека в форме ниже: ФИО и подразделение или должность.'}</td></tr>
             )}

@@ -1,8 +1,6 @@
 /* 1.18.0: «Отчёты», разделы «Задач», подгруппы автозадач «Уязвимостей». Цвета — только токены. */
 .rep-form{align-content:start}
 .rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px}
-.rep-letter{display:grid;gap:10px;margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);min-width:0}
-.rep-letter legend{padding:0 6px;font-weight:600;font-size:13px}
 .rep-lf{padding:8px 0;border-top:1px solid var(--border)}
 .rep-lf:first-child{border-top:0}
 .rep-lv{display:flex;align-items:flex-start;gap:6px;min-width:0}

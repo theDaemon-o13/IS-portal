@@ -75,6 +75,16 @@ export const roleRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
     return reply.status(204).send(null);
   });
 
+  app.put('/roles/:id/permissions', {
+    preHandler: manage,
+    schema: {
+      tags, summary: 'Изменить права роли одним сохранением: всё или ничего; version — версия роли на экране (разошлась — 409)',
+      params: z.object({ id: z.string().uuid() }),
+      body: z.object({ version: z.number().int().positive(), changes: z.array(z.object({ code: Perm, granted: z.boolean() })).min(1).max(100) }),
+      response: { 200: Role.extend({ changed: z.number().int(), warnings: z.array(z.string()) }), ...errors },
+    },
+  }, async (request) => svc.setRolePermissions(db, actorOf(request), request.params.id, request.body.changes, request.body.version));
+
   app.put('/roles/:id/permissions/:code', {
     preHandler: manage,
     schema: {

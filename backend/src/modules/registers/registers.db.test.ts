@@ -300,6 +300,28 @@ describe('записи', () => {
 });
 
 describe('предпросмотр «Попадёт на дашборд»', () => {
+  it('динамика по дате: 12 последних месяцев с пустыми, старые записи и записи без даты не попадают (1.18.1)', async () => {
+    const { registerAnalytics, lastMonths } = await import('./analytics.service.js');
+    const { todayIso } = await import('../../lib/today.js');
+    await inTx(async (tx) => {
+      const x = await makeRegister(tx);
+      await structure.addField(tx, x.actor, x.reg.id, { label: 'Дата события', type: 'date', analyticsRole: 'date' });
+      const when = must((await x.reload()).fields.find((f) => f.label === 'Дата события'));
+      const months = lastMonths(todayIso(), 13);
+      const add = (title: string, date?: string) => records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: title, ...(date ? { [when.id]: date } : {}) } });
+      await add('старая', `${must(months[0])}-15`);
+      await add('год назад', `${must(months[1])}-01`);
+      await add('этот месяц', `${must(months[12])}-01`);
+      await add('этот месяц, ещё', `${must(months[12])}-01`);
+      await add('без даты');
+      const w = must((await registerAnalytics(tx, x.reg.id)).find((r) => r.fieldId === when.id));
+      expect(w.kind).toBe('timeline');
+      expect(w.filled).toBe(4);
+      expect(w.rows?.map((r) => r.label)).toEqual(months.slice(1));
+      expect(w.rows?.map((r) => r.count)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    });
+  });
+
   it('распределение по значениям, показатель, сроки; архивные записи не считаются', async () => {
     const { registerAnalytics } = await import('./analytics.service.js');
     await inTx(async (tx) => {
@@ -317,7 +339,39 @@ describe('предпросмотр «Попадёт на дашборд»', () =
       expect(level).toMatchObject({ kind: 'distribution', empty: 1, rows: [{ label: 'Высокий', count: 2 }, { label: 'Средний', count: 1 }, { label: 'Низкий', count: 0 }] });
       expect(w.find((i) => i.fieldId === x.f.score)).toMatchObject({ kind: 'metric', avg: 6, max: 9, filled: 3 });
       expect(w.find((i) => i.fieldId === x.f.due)).toMatchObject({ kind: 'deadline' });
-      expect(w.find((i) => i.fieldId === x.f.status)?.rows[0]).toEqual({ label: 'Новый', count: 4 });
+      expect(w.find((i) => i.fieldId === x.f.status)?.rows[0]).toEqual({ label: 'Новый', count: 4, key: x.opt('status', 'Новый') });
     });
   });
+});
+
+describe('история реестра целиком (1.18.1)', () => {
+  it('новые сверху, страницами по курсору, без чужих реестров и без записей в корзине', () =>
+    inTx(async (tx) => {
+      const x = await makeRegister(tx);
+      const other = await makeRegister(tx, 'Соседний реестр');
+      const a = await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А' } });
+      const b = await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'Б' } });
+      await records.createRecord(tx, other.actor, other.reg.id, { values: { [other.f.title]: 'Чужая' } });
+      const a2 = await records.updateRecord(tx, x.actor, a.id, { version: a.version, values: { [x.f.score]: 7 } });
+
+      const first = await records.registerHistory(tx, x.reg.id, { limit: 2 });
+      expect(first.items.map((h) => [h.record.title, h.action])).toEqual([['А', 'register_record.updated'], ['Б', 'register_record.created']]);
+      expect(first.items[0]?.changes).toEqual([{ fieldId: x.f.score, label: 'Баллы', from: '', to: '7' }]);
+      expect(first.items[0]?.record).toEqual({ id: a.id, number: a.number, title: 'А' });
+      const second = await records.registerHistory(tx, x.reg.id, { limit: 2, cursor: must(first.nextCursor) });
+      expect(second.items.map((h) => h.record.title)).toEqual(['А']);
+      expect(second.nextCursor).toBeNull();
+
+      await records.deleteRecord(tx, x.actor, a.id, a2.version, { reasonCode: 'other', reason: 'Создана по ошибке' });
+      expect((await records.registerHistory(tx, x.reg.id, { limit: 50 })).items.map((h) => h.record.id)).toEqual([b.id]);
+    }));
+
+  it('ошибка значения называет поле: details.fields', () =>
+    inTx(async (tx) => {
+      const x = await makeRegister(tx);
+      await expect(records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А', [x.f.score]: 'много' } }))
+        .rejects.toMatchObject({ code: 'INVALID_VALUES', message: 'Баллы: Ожидается число', details: { fields: { [x.f.score]: 'Ожидается число' } } });
+      await expect(records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.score]: 1 } }))
+        .rejects.toMatchObject({ code: 'TITLE_REQUIRED', details: { fields: { [x.f.title]: 'Заполните поле' } } });
+    }));
 });

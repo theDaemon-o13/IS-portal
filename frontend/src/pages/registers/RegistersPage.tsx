@@ -4,8 +4,10 @@ import { Navigate, useLocation, useNavigate, useOutletContext, useParams } from 
 import type { Me } from '../../api/client';
 import { registersApi } from '../../api/registers';
 import { AutomationTab } from './AutomationTab';
+import { AnalyticsTab } from './AnalyticsTab';
 import { DashboardPreview } from './DashboardPreview';
 import { FieldsTab } from './FieldsTab';
+import { HistoryTab } from './HistoryTab';
 import { RecordsTab } from './RecordsTab';
 import { rkeys } from './keys';
 import { REG_TABS, RegisterBar } from './RegisterBar';
@@ -25,7 +27,9 @@ export function RegistersPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const canManage = me.permissions.includes('registers.manage');
-  const { id, tab } = parseRegHash(location.hash);
+  const canHistory = me.permissions.includes('history.view');
+  const { id, tab: asked } = parseRegHash(location.hash);
+  const tab: RegTab = asked === 'history' && !canHistory ? 'records' : asked;
   const list = useQuery({ queryKey: rkeys.listWith(false), queryFn: () => registersApi.list(false) });
   const detail = useQuery({ queryKey: rkeys.detail(id ?? ''), queryFn: () => registersApi.get(id ?? ''), enabled: !!id });
   const go = (regId: string, t: RegTab = tab) => navigate({ pathname: '/registers', hash: `${regId}/${t}` });
@@ -55,7 +59,7 @@ export function RegistersPage() {
           <p>Реестр собирается из полей. Форма карточки записи строится по полям: новое поле сразу появляется в карточке. Выгрузка в Excel и обратная загрузка обновляют записи по колонке ID.</p>
         </div>
       </div>
-      <RegisterBar reg={reg} owner={owner} tab={tab} canManage={canManage} canDeleteRecords={canDeleteRecords(reg)} canDeleteData={me.permissions.includes('data.delete')}
+      <RegisterBar reg={reg} owner={owner} tab={tab} canManage={canManage} canHistory={canHistory} canDeleteRecords={canDeleteRecords(reg)} canDeleteData={me.permissions.includes('data.delete')}
         onPick={go} onTab={(t) => id && go(id, t)} onDeleted={() => navigate({ pathname: '/registers', hash: '' })} />
       {detail.isError && <div className="panel panel-b form-error">Реестр не найден. Выберите другой в шапке.</div>}
       {list.isSuccess && list.data.items.length === 0 && !id && (
@@ -74,6 +78,8 @@ export function RegistersPage() {
           <AutomationTab key={reg.id} reg={reg} canManage={canManage && !reg.archived} />
         </div>
       )}
+      {reg && tab === 'analytics' && <AnalyticsTab reg={reg} recordsHref={(q) => `/registers?${q}#${reg.id}/records`} fieldsHref={canManage && !reg.archived ? `/registers#${reg.id}/fields` : null} />}
+      {reg && tab === 'history' && <HistoryTab registerId={reg.id} onOpen={(r) => navigate({ pathname: '/registers', search: `?record=${r}`, hash: `${reg.id}/records` })} />}
       {reg && tab === 'tasks' && <RegisterTasks me={me} registerId={reg.id} />}
       {reg && tab === 'records' && (
         <div className="panel min0">

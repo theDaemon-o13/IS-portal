@@ -21,7 +21,6 @@ const GROUPS: { key: ImportGroup | 'unchanged'; title: string; hint: string }[] 
 ];
 
 export function ScanImportDialog({ node, nodeLabel, onClose, onDone }: { node: VulnNode; nodeLabel: string; onClose: () => void; onDone: (scanId: string) => void }) {
-  const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ScanPreview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +35,6 @@ export function ScanImportDialog({ node, nodeLabel, onClose, onDone }: { node: V
       setPreview(await vulnsApi.previewScan(node.id, file));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось прочитать файл');
-      toast('Файл не загружен', 'error');
     } finally {
       setBusy(false);
     }
@@ -61,7 +59,6 @@ export function ScanImportDialog({ node, nodeLabel, onClose, onDone }: { node: V
 
 /** Импорт со страницы группы: узел предлагается по профилю из имени файла. Дальше — общий предпросмотр. */
 export function GroupScanImportDialog({ group, canStructure, onClose, onDone }: { group: VulnGroup; canStructure: boolean; onClose: () => void; onDone: (scanId: string) => void }) {
-  const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [detected, setDetected] = useState<{ id: string; label: string } | null>(null);
@@ -76,7 +73,6 @@ export function GroupScanImportDialog({ group, canStructure, onClose, onDone }: 
       await what();
     } catch (err) {
       setError(err instanceof Error ? err.message : failure);
-      toast(failure, 'error');
     } finally {
       setBusy(false);
     }

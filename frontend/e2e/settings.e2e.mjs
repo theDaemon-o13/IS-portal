@@ -325,12 +325,16 @@ describe('Роли и права', () => {
     const box = `document.querySelector('input.perm[aria-label=${JSON.stringify(`${renamed}: Записи реестров: добавление и правка`)}]')`;
     for (const granted of [true, false]) {
       await ui.waitFor(`${box} && !${box}.disabled`, 'флажок права доступен');
-      m = ui.mark();
       await ui.click(box);
-      const req = await ui.request(m, 'PUT', '/permissions/records.edit');
+      await ui.waitFor(`${box}?.checked === ${granted} && document.querySelector('[data-testid=perm-save]')?.textContent.includes('Изменено 1 право у роли')`, 'итог до сохранения');
+      m = ui.mark();
+      await ui.click(`document.querySelector('[data-testid=perm-save] .btn.primary')`, '«Сохранить»');
+      const req = await ui.request(m, 'PUT', '/permissions');
       assert.equal(req.status, 200);
-      assert.equal(req.json.granted, granted);
-      await ui.waitFor(`${box}?.checked === ${granted}`, 'флажок обновился');
+      const saved = await ui.response(req);
+      assert.equal(saved.changed, 1);
+      assert.equal(saved.permissions.includes('records.edit'), granted);
+      await ui.waitFor(`${box}?.checked === ${granted} && !document.querySelector('[data-testid=perm-save]')`, 'сохранено, полосы нет');
     }
 
     await action('Удал.', th(renamed), 'POST', '/delete', 204);

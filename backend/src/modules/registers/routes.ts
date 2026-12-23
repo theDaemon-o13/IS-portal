@@ -9,7 +9,7 @@ import { TEXT_MAX_MULTILINE } from '../../lib/field-settings.js';
 import { PageQuery } from '../../lib/pagination.js';
 import { ANALYTICS_ROLES, FIELD_TYPES } from '../../lib/register-values.js';
 import { ErrorResponse } from '../../plugins/errors.js';
-import { requireAnyPerm, requirePerm } from '../../plugins/rbac.js';
+import { requireAllPerms, requireAnyPerm, requirePerm } from '../../plugins/rbac.js';
 import { RECORD_REASONS } from '../trash/service.js';
 import { actorOf } from '../settings/common.js';
 import { assetImportAdapter } from '../assets/import.js';
@@ -285,7 +285,7 @@ export const registerRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }>
           items: z.array(z.object({
             fieldId: z.string(), label: z.string(), role: z.string(),
             kind: z.enum(['distribution', 'metric', 'timeline', 'deadline']),
-            rows: z.array(z.object({ label: z.string(), count: z.number().int() })),
+            rows: z.array(z.object({ label: z.string(), count: z.number().int(), key: z.string().nullable() })),
             empty: z.number().int(), avg: z.number().nullable(), max: z.number().nullable(), filled: z.number().int(),
           })),
         }),
@@ -490,6 +490,21 @@ export const registerRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }>
     preHandler: requirePerm('history.view'),
     schema: { tags: ['register-records'], summary: 'История изменений записи', params: IdParams, response: { 200: z.object({ items: z.array(HistoryEntry) }), ...errors } },
   }, async (request) => ({ items: await records.recordHistory(db, request.params.id) }));
+
+  // История всего реестра (1.18.1) — то же право, что у истории в карточке; раздел реестров — `ib.work`.
+  app.get('/registers/:id/history', {
+    preHandler: requireAllPerms(['ib.work', 'history.view']),
+    schema: {
+      tags: ['register-records'], summary: 'История изменений записей реестра, новые — сверху', params: IdParams, querystring: PageQuery,
+      response: {
+        200: z.object({
+          items: z.array(HistoryEntry.extend({ record: z.object({ id: z.string(), number: z.number().int(), title: z.string() }) })),
+          nextCursor: z.string().nullable(),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => records.registerHistory(db, request.params.id, request.query));
 
   // Длина — до лимита многострочного поля; лимит конкретного поля проверяет normalizeInput.
   const Values = z.record(z.string().uuid(), z.union([z.string().max(TEXT_MAX_MULTILINE), z.number(), z.array(z.string().uuid()).max(200), z.null()]));

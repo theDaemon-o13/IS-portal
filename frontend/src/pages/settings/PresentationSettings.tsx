@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { settingsApi } from '../../api/settings';
 import { keys, useAction } from './useAction';
+import { SkeletonBlock } from '../../components/TableState';
 
 const presentationKey = ['settings', 'presentation'] as const;
 
@@ -15,7 +16,7 @@ export function PresentationSettings() {
     success: () => 'Подпись сохранена',
     onDone: () => setDraft(null),
   });
-  if (q.isPending) return <div className="panel panel-b hint">Загрузка…</div>;
+  if (q.isPending) return <div className="panel panel-b"><SkeletonBlock /></div>;
   if (q.isError) return <div className="panel panel-b hint">Не удалось загрузить: {q.error.message}</div>;
   const value = draft ?? q.data.signature;
   const submit = (e: FormEvent) => {

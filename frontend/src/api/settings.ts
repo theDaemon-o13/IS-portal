@@ -111,7 +111,8 @@ export const settingsApi = {
   createRole: (body: Body<'/api/v1/roles', 'post'>) => request<Role>('POST', '/api/v1/roles', body),
   updateRole: (id: string, body: Body<'/api/v1/roles/{id}', 'patch'>) => request<Role>('PATCH', `/api/v1/roles/${id}`, body),
   deleteRole: (id: string, version: number) => request<undefined>('POST', `/api/v1/roles/${id}/delete`, { version }),
-  setPermission: (roleId: string, code: string, granted: boolean) =>
-    request<RolePermissionResult>('PUT', `/api/v1/roles/${roleId}/permissions/${enc(code)}`, { granted }),
+  /** Права роли одним сохранением (1.18.1): всё или ничего. */
+  setPermissions: (roleId: string, body: Body<'/api/v1/roles/{id}/permissions', 'put'>) =>
+    request<Res<'/api/v1/roles/{id}/permissions', 'put'>>('PUT', `/api/v1/roles/${roleId}/permissions`, body),
 
 };

@@ -10,9 +10,11 @@ import { formatDate } from '../registers/logic';
 import { todayLocal } from '../tasks/logic';
 import { DocumentPanel } from './DocumentPanel';
 import { HoldersLine } from './Holders';
-import { DUE_FILTERS, groupByType, isDocDue, parseSort, reviewLabel, SORTS, STATUS_TONE, stageHint, versionLabel } from './logic';
+import { DUE_FILTERS, groupByType, isDocDue, parseSort, reviewLabel, SORTS, STATUS_TONE, stageHint, versionLabel, waitText } from './logic';
 import { NewDocumentDrawer } from './NewDocumentDrawer';
 import { Select } from '../../components/Select';
+import { EmptyRow, ErrorRow, SkeletonRows } from '../../components/TableState';
+import { ControlsList } from './ControlsList';
 
 const STATUS_FILTERS: { key: DocStatus; title: string }[] = [
   { key: 'draft', title: 'Черновики' },
@@ -44,11 +46,14 @@ const ROUTE_STAGES = [21, 22, 23, 24];
 const STAGE_FILTERS: { stage: number; title: string }[] = [
   { stage: 21, title: 'Драфт' }, { stage: 22, title: 'Согласование' }, { stage: 23, title: 'Перевод' }, { stage: 24, title: 'Утверждение' },
 ];
-/** Подменю раздела (1.11.0): все документы, «В работе», «Утверждённые». */
-const VIEWS: { key: DocView | null; path: string; title: string }[] = [
+/** Подменю раздела: 1.11.0 — все документы, «В работе», «Утверждённые»; 1.18.1 — «Пересмотр» и «Механизмы контроля». */
+type Tab = DocView | 'review' | 'controls' | null;
+const VIEWS: { key: Tab; path: string; title: string }[] = [
   { key: null, path: '/documents', title: 'Все документы' },
   { key: 'work', path: '/documents/work', title: 'В работе' },
   { key: 'approved', path: '/documents/approved', title: 'Утверждённые' },
+  { key: 'review', path: '/documents/review', title: 'Пересмотр' },
+  { key: 'controls', path: '/documents/controls', title: 'Механизмы контроля' },
 ];
 const daysTo = (iso: string, today: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 
@@ -78,6 +83,9 @@ export function DocumentsPage() {
   const ibWork = me.permissions.includes('ib.work');
   const canManage = me.permissions.includes('docs.manage');
   const filter = params.get('filter') ?? '';
+  // Прежние ссылки «К пересмотру» (/documents?filter=review) открывают ту же вкладку.
+  const review = ibWork && !view && (viewParam === 'review' || filter === 'review');
+  const tab: Tab = view ?? (review ? 'review' : viewParam === 'controls' && ibWork ? 'controls' : null);
   const archived = filter === 'archive';
   const [search, setSearch] = useState('');
   const [newOpen, setNewOpen] = useState(false);
@@ -97,7 +105,7 @@ export function DocumentsPage() {
   const query: DocQuery = {
     archived: archived && !view,
     waiting: filter === 'waiting',
-    review: filter === 'review' && !view,
+    review,
     status: STATUS_FILTERS.some((s) => s.key === filter) ? (filter as DocStatus) : undefined,
     view: view ?? undefined,
     stage,
@@ -109,7 +117,7 @@ export function DocumentsPage() {
     dueTo: dueMode === 'to' ? dueTo : undefined,
     sort,
   };
-  const docs = useQuery({ queryKey: dkeys.list(query), queryFn: () => docsApi.list(query) });
+  const docs = useQuery({ queryKey: dkeys.list(query), queryFn: () => docsApi.list(query), enabled: tab !== 'controls' });
   const summary = useQuery({ queryKey: dkeys.summary, queryFn: docsApi.summary });
   const items = docs.data?.items ?? [];
   const facets = docs.data?.facets ?? { owners: [], types: [] };
@@ -191,6 +199,7 @@ export function DocumentsPage() {
       <td>
         <RouteDots d={d} />
         {stageHint(d) && <div className={`hint${d.waitingForMe ? ' tone-accent w600' : ''}`}>{stageHint(d)}</div>}
+        {d.stageSince && <div className="hint" data-testid="doc-wait" title={`В этом состоянии с ${formatDate(d.stageSince)}`}>{waitText(d.stageSince, today)}</div>}
         {d.holders && <HoldersLine holders={d.holders} testId="doc-holders" />}
         {d.partiesDue && <div className={`hint mono${d.partiesOverdue ? ' late-t' : ''}`} title="Ближайший срок ответственного лица">лица: до {formatDate(d.partiesDue)}</div>}
         {d.openBlockers > 0 && <div><span className="chip crit" title="Открытые блокеры">блокер{d.openBlockers > 1 ? ` · ${d.openBlockers}` : ''}</span></div>}
@@ -219,13 +228,17 @@ export function DocumentsPage() {
       </div>
 
       <div className="tabs page-tabs" role="tablist" aria-label="Подменю документов">
-        {VIEWS.filter((v) => ibWork || v.key !== 'work').map((v) => (
-          <NavLink key={v.path} to={v.path} end role="tab" aria-selected={view === v.key}>{v.title}</NavLink>
+        {VIEWS.filter((v) => ibWork || v.key === null || v.key === 'approved').map((v) => (
+          <NavLink key={v.path} to={v.path} end role="tab" aria-selected={tab === v.key}>{v.title}</NavLink>
         ))}
       </div>
 
+      {tab === 'controls' ? <ControlsList /> : (
+      <>
       <div className="row docs-bar">
-        {view === 'work' ? (
+        {tab === 'review' ? (
+          <p className="hint toolbar-grow">Пересмотр просрочен или уже идёт либо наступает в ближайшие 30 дней.</p>
+        ) : view === 'work' ? (
           <ChipScroller label="Фильтр документов в работе" className="toolbar-grow">
             <button type="button" aria-pressed={!filter && !stage} onClick={() => setParam({ filter: null, stage: null, doc: null })}>Все</button>
             <button type="button" aria-pressed={filter === 'waiting'} onClick={() => setParam({ filter: 'waiting', stage: null, doc: null })}>
@@ -249,11 +262,6 @@ export function DocumentsPage() {
           <button type="button" aria-pressed={filter === 'waiting'} onClick={() => setParam({ filter: 'waiting', doc: null })}>
             Ждут вас <span className="mono">{summary.data?.waitingForMe ?? 0}</span>
           </button>
-          {ibWork && (
-            <button type="button" aria-pressed={filter === 'review'} title="Пересмотр просрочен или идёт, либо дата пересмотра в ближайшие 30 дней" onClick={() => setParam({ filter: 'review', doc: null })}>
-              К пересмотру
-            </button>
-          )}
           {ibWork && STATUS_FILTERS.map((s) => (
             <button key={s.key} type="button" aria-pressed={filter === s.key} onClick={() => setParam({ filter: s.key, doc: null })}>
               {s.title}{s.key === 'review_overdue' && <> <span className="mono">{summary.data?.reviewOverdue ?? 0}</span></>}
@@ -299,7 +307,6 @@ export function DocumentsPage() {
         </div>
       </div>
 
-      {docs.isError && <div className="form-error">{docs.error.message}</div>}
       <div className="dash ld">
         <section className="panel w8 ld-list">
           <div className="tbl-wrap">
@@ -327,11 +334,13 @@ export function DocumentsPage() {
                     );
                   })
                   : items.map(view === 'approved' ? approvedRow : row)}
+                {docs.isPending && <SkeletonRows span={9} />}
+                {docs.isError && <ErrorRow span={9} message={docs.error.message} onRetry={() => void docs.refetch()} />}
                 {docs.isSuccess && items.length === 0 && (
-                  <tr><td colSpan={7} className="hint">
+                  <EmptyRow span={9}>
                     {filter === 'waiting' ? 'Сейчас ничего не ждёт вашего согласования' : search || narrowed ? 'Ничего не найдено'
-                      : view === 'approved' ? 'Утверждённых документов пока нет' : view === 'work' ? 'Документов в работе нет' : 'Документов пока нет'}
-                  </td></tr>
+                      : tab === 'review' ? 'Документов к пересмотру нет: ближайшие 30 дней свободны' : view === 'approved' ? 'Утверждённых документов пока нет' : view === 'work' ? 'Документов в работе нет' : 'Документов пока нет'}
+                  </EmptyRow>
                 )}
               </tbody>
             </table>
@@ -345,6 +354,8 @@ export function DocumentsPage() {
             </DetailPanel>
           )}
       </div>
+      </>
+      )}
       {newOpen && <NewDocumentDrawer meId={me.id} onClose={() => setNewOpen(false)} onCreated={(id) => { setNewOpen(false); setParam({ filter: null, doc: id }); }} />}
     </>
   );

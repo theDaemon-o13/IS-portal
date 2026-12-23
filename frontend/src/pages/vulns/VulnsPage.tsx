@@ -14,19 +14,21 @@ import { rkeys } from '../registers/keys';
 import { BulkDialog } from '../registers/BulkDialog';
 import { RecordDrawer } from '../registers/RecordDrawer';
 import { AutomationTab } from '../registers/AutomationTab';
+import { RootView } from './Overview';
 import { VulnTasks } from './VulnTasks';
 import { AddTypeDialog, ChangeTypeDialog, GroupDialog, HandoverDialog, RenameGroupDialog, TransferDialog } from './Dialogs';
 import { ExtensionDialog, ExtensionList } from './ExtensionDialog';
-import { CRIT_TONE, dueHint, groupStats, lastScanOf, parseView, STATE_FILTERS, STATE_LABELS, scanAgeText, sumStats, viewPath, type Totals, type VulnView } from './logic';
+import { CRIT_TONE, dueHint, groupStats, parseView, STATE_FILTERS, STATE_LABELS, scanAgeText, sumStats, viewPath, type Totals, type VulnView } from './logic';
 import { GroupScanImportDialog, ScanImportDialog } from './ScanImportDialog';
 import { useTodayIso } from './today';
 import { VulnRecordBlock } from './VulnRecordBlock';
 import { AnnulScanDialog, DeletedStats, DeleteGroupDialog, DeleteNodeDialog } from './Deletion';
 import '../../styles/vulns.css';
 import { Select } from '../../components/Select';
+import { EmptyRow, ErrorRow, LoadError, SkeletonBlock, SkeletonRows } from '../../components/TableState';
 
 type Go = (v: VulnView) => void;
-const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
+const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, byCrit: { critical: 0, high: 0, medium: 0, low: 0 }, nearestDue: null, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
 
 function Tree({ groups, stats, view, go, canManage, onNewGroup }: { groups: VulnGroup[]; stats: NodeStats[]; view: VulnView | { kind: 'page' }; go: Go; canManage: boolean; onNewGroup: () => void }) {
   const cur = (kind: VulnView['kind'], id?: string) => (view.kind === kind && (kind === 'root' || (view as { id?: string }).id === id) ? 'true' : undefined);
@@ -97,77 +99,6 @@ function Crumbs({ parts, go }: { parts: { t: string; to?: VulnView }[]; go: Go }
         ? <span key={i}><button type="button" onClick={() => go(p.to as VulnView)}>{p.t}</button><i> / </i></span>
         : <span key={i}>{p.t}</span>))}
     </div>
-  );
-}
-
-function RootView({ groups, ov, go, canManage, onNewGroup, legacyNodeId }: {
-  groups: VulnGroup[]; ov: VulnOverview; go: Go; canManage: boolean; onNewGroup: () => void; legacyNodeId: string | null;
-}) {
-  const labelOf = (id: string) => ov.awaiting.find((a) => a.id === id)?.nodeLabel ?? '';
-  return (
-    <>
-      <div className="head">
-        <div>
-          <h1>Уязвимости</h1>
-          <p>Реестры по группам: сервисы и подразделения, внутри — типы систем. Срок устранения идёт от передачи отчёта ИКТ, продление — по обоснованию ОИКТ.</p>
-        </div>
-        {canManage && <button className="btn primary" type="button" onClick={onNewGroup}>Создать группу</button>}
-      </div>
-      <Kpis t={sumStats(ov.nodes)} extra={ov.awaiting.length} extraLabel="Сканов ждут передачи ИКТ" />
-      <div className="row v-between v-mb">
-        <DeletedStats scope={{}} />
-        {/* «Без группы» скрыта, когда записей не осталось; её сканы — здесь (1.6.1). */}
-        {legacyNodeId && <button className="btn sm ghost" type="button" onClick={() => go({ kind: 'node', id: legacyNodeId })}>Архив сканов прежнего реестра</button>}
-      </div>
-      <div className="v-grid">
-        <section className="panel v-w8">
-          <div className="panel-h"><h3>Группы</h3><span className="hint">Нажмите строку, чтобы открыть группу</span></div>
-          <div className="tbl-wrap">
-            <table className="cat-tbl v-click">
-              <thead><tr><th scope="col">Группа</th><th scope="col">Вид</th><th scope="col">Типы систем</th><th scope="col" className="v-r">Открыто</th><th scope="col" className="v-r">Критич.</th><th scope="col" className="v-r">Просроч.</th><th scope="col">Последний скан</th></tr></thead>
-              <tbody>
-                {groups.map((g) => {
-                  const st = groupStats(g, ov.nodes);
-                  const t = sumStats(st);
-                  const last = lastScanOf(st);
-                  return (
-                    <tr key={g.id} onClick={() => go({ kind: 'group', id: g.id })}>
-                      <td><b>{g.name}</b></td><td><span className="v-kind">{g.kindLabel}</span></td>
-                      <td>{g.nodes.map((n) => n.label).join(', ')}</td>
-                      <td className="v-r">{t.open}</td><td className="v-r">{t.critical}</td><td className={`v-r${t.overdue ? ' v-over' : ''}`}>{t.overdue}</td>
-                      <td>{last ? <>{formatDate(last.scanDate)} <IctChip handedOver={last.handedOver} /></> : <span className="hint">—</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <section className="panel v-w4">
-          <div className="panel-h"><h3>Ждут передачи ИКТ</h3></div>
-          <div className="panel-b">
-            {ov.awaiting.length === 0 && <p className="hint">Все сканы переданы.</p>}
-            {ov.awaiting.map((a) => (
-              <button key={a.id} type="button" className="v-await" onClick={() => go({ kind: 'scan', id: a.id })}>
-                <span>{labelOf(a.id)}</span><span className="hint">Скан {formatDate(a.scanDate)}</span>
-              </button>
-            ))}
-            <p className="hint">Пока скан не передан ИКТ, сроки по его новым уязвимостям не идут.</p>
-          </div>
-        </section>
-      </div>
-      <section className="panel v-mt" data-testid="stale-nodes">
-        <div className="panel-h"><h3>Узлов без скана дольше порога: {ov.staleNodes.length}</h3><span className="hint">Порог {ov.scanMaxAgeDays} дн. «Без группы» не считается</span></div>
-        <div className="panel-b">
-          {ov.staleNodes.length === 0 && <p className="hint">Все узлы сканировались вовремя.</p>}
-          {ov.staleNodes.map((n) => (
-            <button key={n.nodeId} type="button" className="v-await" onClick={() => go({ kind: 'node', id: n.nodeId })}>
-              <span>{n.label}</span><span className="hint v-age stale">{scanAgeText(n.ageDays)}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
   );
 }
 
@@ -363,7 +294,13 @@ function NodeView({ node, group, reg, stats, go, me, groups }: { node: VulnNode;
               </thead>
               <tbody>
                 {page?.items.map((r) => <RecordRow key={r.id} reg={reg} r={r} legacy={legacy} canEdit={canEdit} pickable={pickable} picked={picked.includes(r.id)} today={today} onPick={togglePick} onOpen={setOpened} onMove={(id) => setMoving([id])} selected={opened === r.id} />)}
-                {page && !page.items.length && <tr><td colSpan={12} className="hint">Записей нет.</td></tr>}
+                {records.isPending && <SkeletonRows span={12} />}
+                {records.isError && <ErrorRow span={12} message={records.error.message} onRetry={() => void records.refetch()} />}
+                {page && !page.items.length && (
+                  <EmptyRow span={12}>
+                    {search || crit || state !== 'open' ? <>По этим условиям записей нет. <button type="button" className="btn sm" onClick={() => { setSearch(''); setCrit(''); setState('open'); resetPage(); }}>Сбросить</button></> : 'Открытых записей нет.'}
+                  </EmptyRow>
+                )}
               </tbody>
             </table>
           </div>
@@ -376,7 +313,9 @@ function NodeView({ node, group, reg, stats, go, me, groups }: { node: VulnNode;
           </div>
         </section>
       )}
-      {tab === 'scans' && <ScansTab items={scans.data?.items ?? []} go={go} withAnnulled={withAnnulled} onToggle={setWithAnnulled} />}
+      {tab === 'scans' && scans.isPending && <section className="panel panel-b"><SkeletonBlock /></section>}
+      {tab === 'scans' && scans.isError && <LoadError message={scans.error.message} onRetry={() => void scans.refetch()} />}
+      {tab === 'scans' && scans.data && <ScansTab items={scans.data.items} go={go} withAnnulled={withAnnulled} onToggle={setWithAnnulled} />}
       {tab === 'ext' && (
         <section className="panel">
           <div className="panel-h"><h3>Продления сроков</h3><span className="hint">Только по обоснованию ОИКТ, каждое можно отменить целиком</span></div>
@@ -387,6 +326,8 @@ function NodeView({ node, group, reg, stats, go, me, groups }: { node: VulnNode;
         <section className="panel" data-testid="node-history">
           <div className="panel-h"><h3>История узла</h3></div>
           <div className="panel-b">
+            {history.isPending && <SkeletonBlock />}
+            {history.isError && <LoadError message={history.error.message} onRetry={() => void history.refetch()} />}
             {history.data?.items.length === 0 && <p className="hint">Изменений ещё не было.</p>}
             {history.data?.items.map((h) => <div key={h.id} className="hist-item"><span className="hint">{formatDateTime(h.at)} · {h.actor}</span><div>{h.summary}</div></div>)}
           </div>
@@ -450,7 +391,7 @@ function ScanView({ id, go, me, groups }: { id: string; go: Go; me: Me; groups: 
   const [annulling, setAnnulling] = useState(false);
   const viewer = useFileViewer();
   const s = scan.data;
-  if (!s) return scan.isError ? <div className="panel panel-b form-error">Скан не найден.</div> : null;
+  if (!s) return scan.isError ? <LoadError message={scan.error.message} onRetry={() => void scan.refetch()} /> : <section className="panel panel-b"><SkeletonBlock rows={6} /></section>;
   const owner = groups.find((g) => g.nodes.some((n) => n.id === s.nodeId));
   const node = owner?.nodes.find((n) => n.id === s.nodeId);
   const canEdit = me.permissions.includes('records.edit');
@@ -535,7 +476,7 @@ function ScanView({ id, go, me, groups }: { id: string; go: Go; me: Me; groups: 
                       </tr>
                     );
                   })}
-                  {!list.length && <tr><td colSpan={2} className="hint">В этой группе пусто.</td></tr>}
+                  {!list.length && <EmptyRow span={2}>В этой группе пусто.</EmptyRow>}
                 </tbody>
               </table>
             </div>
@@ -557,7 +498,7 @@ function ScanView({ id, go, me, groups }: { id: string; go: Go; me: Me; groups: 
                     <td>{str(f, 'exploit') || '—'}</td><td>{str(f, 'vector') || '—'}</td><td className="v-r">{num(f, 'hits')}</td>
                   </tr>
                 ))}
-                {!s.findings.length && <tr><td colSpan={8} className="hint">Снимка нет: файл отчёта прежнего реестра не хранился.</td></tr>}
+                {!s.findings.length && <EmptyRow span={8}>Снимка нет: файл отчёта прежнего реестра не хранился.</EmptyRow>}
               </tbody>
             </table>
           </div>
@@ -613,7 +554,8 @@ export function VulnsPage() {
     <div className="v-root">
       {ov && <Tree groups={visible} stats={ov.nodes} view={page ? { kind: 'page' } : view} go={go} canManage={canStructure} onNewGroup={() => setNewGroup(true)} />}
       <div className="v-main">
-        {(groups.isError || overview.isError) && <div className="panel panel-b form-error">Не удалось загрузить раздел. Обновите страницу.</div>}
+        {(groups.isError || overview.isError) && <LoadError message="Не удалось загрузить раздел" onRetry={() => { void groups.refetch(); void overview.refetch(); }} />}
+        {(groups.isPending || overview.isPending) && !page && <section className="panel panel-b"><SkeletonBlock rows={6} /></section>}
         {page === 'tasks' && <VulnTasks me={me} nodeName={(id) => gs.flatMap((g) => g.nodes).find((n) => n.id === id)?.label} />}
         {page === 'automations' && (
           <>

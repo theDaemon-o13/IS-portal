@@ -10,9 +10,10 @@ import { FilePreview } from '../../components/files/FilePreview';
 import { useUploads } from '../../components/files/uploads';
 import { MultiSelect } from '../../components/MultiSelect';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { formatDate } from '../registers/logic';
 import { formatDateTime } from '../settings/logic';
-import { periodText, reportPrecheck, STATUS_TONE } from './logic';
+import { hasLetter, periodText, reportPrecheck, STATUS_TONE } from './logic';
 import { ReportForm } from './ReportForm';
 
 type Ask = 'none' | 'final' | 'version' | 'delete' | 'archive';
@@ -33,7 +34,6 @@ function Files({ r, onChange }: { r: Report; onChange: (r: Report) => void }) {
   const remove = useMutation({
     mutationFn: (linkId: string) => reportsApi.removeFile(r.id, linkId),
     onSuccess: (x) => { onChange(x); toast('Файл убран из черновика'); },
-    onError: (e) => toast(e instanceof Error ? e.message : 'Не удалось убрать файл', 'error'),
   });
   const shown = r.files.find((f) => f.id === openId) ?? r.files[0];
   return (
@@ -49,6 +49,7 @@ function Files({ r, onChange }: { r: Report; onChange: (r: Report) => void }) {
         ))}
         {!r.files.length && !r.can.edit && <span className="hint">Файлов нет</span>}
       </div>
+      <FormError error={remove.error} text="Не удалось убрать файл" />
       {r.can.edit && <FileDrop onFiles={up.add}><UploadRows items={up.items} onCancel={up.cancel} /></FileDrop>}
       {shown && <FilePreview key={shown.file.id} file={shown.file} />}
     </div>
@@ -60,9 +61,8 @@ function Viewers({ r, onChange }: { r: Report; onChange: (r: Report) => void }) 
   const toast = useToast();
   const [sel, setSel] = useState<string[]>([]);
   const people = useQuery({ queryKey: repKeys.candidates, queryFn: reportsApi.candidates });
-  const onError = (e: unknown) => toast(e instanceof Error ? e.message : 'Не удалось изменить доступ', 'error');
-  const grant = useMutation({ mutationFn: () => reportsApi.grant(r.id, sel), onSuccess: (x) => { setSel([]); onChange(x); toast('Доступ открыт'); }, onError });
-  const revoke = useMutation({ mutationFn: (userId: string) => reportsApi.revoke(r.id, userId), onSuccess: (x) => { onChange(x); toast('Доступ закрыт'); }, onError });
+  const grant = useMutation({ mutationFn: () => reportsApi.grant(r.id, sel), onSuccess: (x) => { setSel([]); onChange(x); toast('Доступ открыт'); } });
+  const revoke = useMutation({ mutationFn: (userId: string) => reportsApi.revoke(r.id, userId), onSuccess: (x) => { onChange(x); toast('Доступ закрыт'); } });
   const list = r.viewers ?? [];
   const active = list.filter((v) => !v.revokedAt);
   return (
@@ -73,15 +73,16 @@ function Viewers({ r, onChange }: { r: Report; onChange: (r: Report) => void }) 
         {list.map((v) => (
           <li key={v.id} data-viewer={v.user.fullName}>
             <span><b>{v.user.fullName}</b> <span className="hint">открыл {v.grantedBy.fullName}, {formatDateTime(v.grantedAt)}{v.revokedAt && ` · закрыл ${v.revokedBy?.fullName ?? '—'}, ${formatDateTime(v.revokedAt)}`}</span></span>
-            {!v.revokedAt && <button type="button" className="btn ghost sm" disabled={revoke.isPending} aria-label={`Закрыть доступ: ${v.user.fullName}`} onClick={() => revoke.mutate(v.user.id)}>Закрыть доступ</button>}
+            {!v.revokedAt && <button type="button" className="btn ghost sm" disabled={revoke.isPending} aria-label={`Закрыть доступ: ${v.user.fullName}`} onClick={() => { grant.reset(); revoke.mutate(v.user.id); }}>Закрыть доступ</button>}
           </li>
         ))}
       </ul>
       <div className="row">
         <MultiSelect label="Выбрать сотрудников" listLabel="Сотрудники" selected={sel} onChange={setSel} max={50} testId="viewer-pick"
           options={(people.data?.items ?? []).map((p) => ({ value: p.id, label: p.fullName, disabled: active.some((v) => v.user.id === p.id), note: active.some((v) => v.user.id === p.id) ? 'доступ открыт' : undefined }))} />
-        <button type="button" className="btn sm" disabled={!sel.length || grant.isPending} onClick={() => grant.mutate()}>Открыть доступ</button>
+        <button type="button" className="btn sm" disabled={!sel.length || grant.isPending} onClick={() => { revoke.reset(); grant.mutate(); }}>Открыть доступ</button>
       </div>
+      {!grant.isPending && !revoke.isPending && <FormError error={grant.error ?? revoke.error} text="Не удалось изменить доступ" />}
       {people.isError && <div className="form-error">{people.error.message}</div>}
     </section>
   );
@@ -103,7 +104,6 @@ export function ReportDrawer({ id, onOpen, onClose }: { id: string; onOpen: (id:
   const onError = (e: unknown) => {
     setAsk('none');
     if (e instanceof ApiError && e.status === 409 && ['VERSION_CONFLICT', 'REPORT_FINAL', 'REPORT_NOT_FINAL'].includes(e.code)) setStale(true);
-    else toast(e instanceof Error ? e.message : 'Не удалось выполнить действие', 'error');
   };
   const act = useMutation({
     mutationFn: async (a: Exclude<Ask, 'none'>): Promise<{ text: string; openId: string | null }> => {
@@ -155,6 +155,7 @@ export function ReportDrawer({ id, onOpen, onClose }: { id: string; onOpen: (id:
           <div className="row mt6"><button className="btn sm primary" type="button" onClick={() => { setStale(false); void q.refetch(); }}>Обновить</button></div>
         </div>
       )}
+      {!stale && ask === 'none' && <FormError error={act.error} />}
       {r && ask !== 'none' && (
         <form className="note task-form" aria-label={ASK[ask].button} onSubmit={(e) => { e.preventDefault(); act.mutate(ask); }}>
           <span>{ASK[ask].text}</span>
@@ -177,13 +178,15 @@ export function ReportDrawer({ id, onOpen, onClose }: { id: string; onOpen: (id:
           <div><div className="eyebrow">Краткое содержание</div><div className="rep-pre">{r.summary || '—'}</div></div>
           {r.onlyofficeUrl && <div><div className="eyebrow">Файл в OnlyOffice</div><div className="rep-lv"><a href={r.onlyofficeUrl} target="_blank" rel="noreferrer noopener">{r.onlyofficeUrl}</a><CopyButton what="ссылку" value={r.onlyofficeUrl} /></div></div>}
           <Files key={r.id} r={r} onChange={put} />
-          <section aria-label="Письмо" data-testid="report-letter">
-            <LetterField label="Тема письма" what="тему" value={r.letter.subject} />
-            <LetterField label="Кому" what="получателей" value={r.letter.to} />
-            <LetterField label="Номер" what="номер" value={r.letter.number} />
-            <LetterField label="Дата" what="дату" value={r.letter.on ? formatDate(r.letter.on) : ''} />
-            <LetterField label="Текст письма" what="текст письма" value={r.letter.body} pre />
-          </section>
+          {hasLetter(r.letter) && (
+            <section aria-label="Письмо" data-testid="report-letter">
+              <LetterField label="Тема письма" what="тему" value={r.letter.subject} />
+              <LetterField label="Кому" what="получателей" value={r.letter.to} />
+              <LetterField label="Номер" what="номер" value={r.letter.number} />
+              <LetterField label="Дата" what="дату" value={r.letter.on ? formatDate(r.letter.on) : ''} />
+              <LetterField label="Текст письма" what="текст письма" value={r.letter.body} pre />
+            </section>
+          )}
           {r.viewers && r.can.grant && <Viewers r={r} onChange={put} />}
           {r.versions.length > 1 && (
             <div>

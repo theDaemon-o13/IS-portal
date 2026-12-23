@@ -26,7 +26,6 @@ export function ReportForm({ report, initialType, onDone, onClose }: { report?: 
   const [title, setTitle] = useState<string | null>(report?.title ?? null);
   const [f, setF] = useState({
     summary: report?.summary ?? '', url: report?.onlyofficeUrl ?? '',
-    subject: report?.letter.subject ?? '', to: report?.letter.to ?? '', number: report?.letter.number ?? '', on: report?.letter.on ?? '', body: report?.letter.body ?? '',
   });
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
 
@@ -49,7 +48,6 @@ export function ReportForm({ report, initialType, onDone, onClose }: { report?: 
     mutationFn: () => {
       const common = {
         title: shownTitle, summary: f.summary, onlyofficeUrl: f.url.trim(),
-        letter: { subject: f.subject, to: f.to, number: f.number, on: f.on || null, body: f.body },
         ...(fixed ? {} : period),
         ...(type === 'soc_shift' ? { ...(fixed ? {} : { shiftTypeId: shift }), dutyUserId: dutyUser } : {}),
       };
@@ -118,17 +116,6 @@ export function ReportForm({ report, initialType, onDone, onClose }: { report?: 
           <label>Название<input className="inp" required maxLength={1000} value={shownTitle} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>Краткое содержание<textarea className="inp" rows={4} maxLength={10_000} value={f.summary} onChange={(e) => set({ summary: e.target.value })} /></label>
           <label>Ссылка OnlyOffice<input className="inp" type="url" maxLength={2000} value={f.url} onChange={(e) => set({ url: e.target.value })} /></label>
-          <fieldset className="rep-letter">
-            <legend>Письмо</legend>
-            <label>Тема<input className="inp" maxLength={1000} value={f.subject} onChange={(e) => set({ subject: e.target.value })} /></label>
-            <label>Кому<input className="inp" maxLength={2000} value={f.to} onChange={(e) => set({ to: e.target.value })} /></label>
-            <div className="rep-grid">
-              <label>Номер<input className="inp" maxLength={200} value={f.number} onChange={(e) => set({ number: e.target.value })} /></label>
-              <label>Дата<input className="inp" type="date" value={f.on} onChange={(e) => set({ on: e.target.value })} /></label>
-            </div>
-            <label>Текст<textarea className="inp" rows={6} maxLength={40_000} value={f.body} onChange={(e) => set({ body: e.target.value })} /></label>
-            <p className="hint">Портал письмо не отправляет: поля можно скопировать из карточки.</p>
-          </fieldset>
           {save.isError && <div className="form-error" role="alert">{save.error.message}</div>}
           <div className="row end">
             <button className="btn" type="button" disabled={save.isPending} onClick={onClose}>Отмена</button>

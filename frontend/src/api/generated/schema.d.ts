@@ -6936,6 +6936,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roles/{id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить права роли одним сохранением: всё или ничего; version — версия роли на экране (разошлась — 409) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        changes: {
+                            /** @enum {string} */
+                            code: "ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "reports.view" | "reports.soc" | "reports.manage" | "monitor.kiosk";
+                            granted: boolean;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            code: string | null;
+                            name: string;
+                            description: string;
+                            isSystem: boolean;
+                            version: number;
+                            permissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "reports.view" | "reports.soc" | "reports.manage" | "monitor.kiosk")[];
+                            lockedPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "reports.view" | "reports.soc" | "reports.manage" | "monitor.kiosk")[];
+                            forbiddenPermissions: ("ib.work" | "records.edit" | "records.delete" | "registers.manage" | "tasks.delete" | "tasks.assign" | "tasks.review" | "tasks.status.override" | "tasks.report" | "vulns.deadlines" | "data.delete" | "evidence.review" | "docs.manage" | "docs.delete" | "awareness.delete" | "docs.approve.head" | "settings.manage" | "users.manage" | "history.view" | "audit.view" | "assessment.manage" | "duty.manage" | "reports.view" | "reports.soc" | "reports.manage" | "monitor.kiosk")[];
+                            service: boolean;
+                            activeUserCount: number;
+                            userCount: number;
+                            changed: number;
+                            warnings: string[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles/{id}/permissions/{code}": {
         parameters: {
             query?: never;
@@ -10218,6 +10367,7 @@ export interface paths {
                                 rows: {
                                     label: string;
                                     count: number;
+                                    key: string | null;
                                 }[];
                                 empty: number;
                                 avg: number | null;
@@ -15418,6 +15568,174 @@ export interface paths {
                                 }[];
                                 reason: string | null;
                             }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registers/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** История изменений записей реестра, новые — сверху */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                at: string;
+                                actor: {
+                                    fullName: string;
+                                    login: string;
+                                } | null;
+                                action: string;
+                                summary: string;
+                                via: string | null;
+                                changes: {
+                                    fieldId: string;
+                                    label: string;
+                                    from: string;
+                                    to: string;
+                                }[];
+                                reason: string | null;
+                                record: {
+                                    id: string;
+                                    number: number;
+                                    title: string;
+                                };
+                            }[];
+                            nextCursor: string | null;
                         };
                     };
                 };
@@ -22902,6 +23220,13 @@ export interface paths {
                                 notHandedOver: number;
                                 fixed: number;
                                 total: number;
+                                byCrit: {
+                                    critical: number;
+                                    high: number;
+                                    medium: number;
+                                    low: number;
+                                };
+                                nearestDue: string | null;
                                 lastScan: {
                                     id: string;
                                     scanDate: string;
@@ -22931,6 +23256,181 @@ export interface paths {
                                 fileName: string;
                                 createdAt: string;
                             }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vulns/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Показатели обзора: устранено за 30 дней, выполнение сроков за 90 дней, эскалации, 12 недель, последний импорт */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            today: string;
+                            fixed: {
+                                days: number;
+                                count: number;
+                                previous: number;
+                                undated: number;
+                            };
+                            onTime: {
+                                days: number;
+                                levels: {
+                                    /** @enum {string} */
+                                    level: "critical" | "high" | "medium" | "low";
+                                    onTime: number;
+                                    late: number;
+                                    overdue: number;
+                                    total: number;
+                                    percent: number | null;
+                                }[];
+                            };
+                            escalations: {
+                                total: number;
+                                items: {
+                                    recordId: string;
+                                    nodeId: string;
+                                    nodeLabel: string;
+                                    number: number;
+                                    title: string;
+                                    crit: ("critical" | "high" | "medium" | "low") | null;
+                                    due: string;
+                                    daysOverdue: number;
+                                    escalatedOn: string;
+                                }[];
+                            };
+                            series: {
+                                date: string;
+                                open: number;
+                                overdue: number;
+                                fixed: number;
+                            }[];
+                            lastImport: {
+                                scanId: string;
+                                nodeId: string;
+                                nodeLabel: string;
+                                scanDate: string;
+                                fileName: string;
+                                createdAt: string;
+                                createdBy: string;
+                                handedOver: boolean;
+                                findings: number;
+                                created: number;
+                                reopened: number;
+                                gone: number;
+                            } | null;
                         };
                     };
                 };
@@ -27676,7 +28176,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Поставить задачу. С mail.raw — задача из письма (категория «Почта», письмо сохраняется) */
+        /** Поставить задачу. Без categoryId — категория «Без категории», без priorityId — «Обычный». С mail.raw — задача из письма (категория «Почта», письмо сохраняется) */
         post: {
             parameters: {
                 query?: never;
@@ -36961,6 +37461,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -37140,6 +37641,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -37773,6 +38275,7 @@ export interface paths {
                             statusName: string;
                             stage: number | null;
                             stageName: string | null;
+                            stageSince: string | null;
                             waitingForMe: boolean;
                             holders: {
                                 people: {
@@ -38247,6 +38750,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -38725,6 +39229,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -39205,6 +39710,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -39687,6 +40193,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -40164,6 +40671,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -40642,6 +41150,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -41120,6 +41629,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -41596,6 +42106,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -42078,6 +42589,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -42562,6 +43074,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -43050,6 +43563,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -43524,6 +44038,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -44005,6 +44520,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -44485,6 +45001,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -44964,6 +45481,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -45442,6 +45960,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -45924,6 +46443,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -46412,6 +46932,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -46886,6 +47407,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -47365,6 +47887,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -47844,6 +48367,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -48251,6 +48775,168 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Механизмы контроля всех утверждённых документов: ближайшая проверка и незакрытая задача (1.18.1) */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    due?: "overdue" | "soon" | "none";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                position: number;
+                                clause: string;
+                                requirement: string;
+                                mechanism: string;
+                                executorUnit: string;
+                                document: {
+                                    id: string;
+                                    number: number;
+                                    title: string;
+                                    owner: string;
+                                };
+                                checks: {
+                                    id: string;
+                                    cadenceLabel: string;
+                                    assignee: string;
+                                    noAssignee: boolean;
+                                }[];
+                                next: string | null;
+                                openTask: {
+                                    id: string;
+                                    number: number;
+                                    due: string | null;
+                                } | null;
+                                overdue: boolean;
+                            }[];
+                            total: number;
+                            nextCursor: string | null;
+                            counts: {
+                                all: number;
+                                overdue: number;
+                                soon: number;
+                                none: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -49523,6 +50209,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -50002,6 +50689,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -50479,6 +51167,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -50959,6 +51648,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -51435,6 +52125,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -51911,6 +52602,7 @@ export interface paths {
                                 statusName: string;
                                 stage: number | null;
                                 stageName: string | null;
+                                stageSince: string | null;
                                 waitingForMe: boolean;
                                 holders: {
                                     people: {
@@ -65040,6 +65732,172 @@ export interface paths {
                                 subject: string;
                                 html: string;
                             }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/awareness/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** План года по месяцам (плановые и срочные рассылки, тесты INDIGO) и средний результат по подразделениям с порогом «Хорошо» */
+        get: {
+            parameters: {
+                query?: {
+                    year?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            year: number;
+                            today: string;
+                            items: {
+                                date: string;
+                                /** @enum {string} */
+                                kind: "planned" | "urgent" | "test";
+                                /** @enum {string} */
+                                state: "done" | "late" | "planned";
+                                title: string;
+                                letterId: string | null;
+                                attempts: number | null;
+                                average: number | null;
+                            }[];
+                            results: {
+                                threshold: number;
+                                average: number | null;
+                                attempts: number;
+                                link: string;
+                                departments: {
+                                    label: string;
+                                    average: number;
+                                    below: boolean;
+                                    link: string | null;
+                                }[];
+                            } | null;
                         };
                     };
                 };

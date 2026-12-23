@@ -1,5 +1,5 @@
 // Системные реестры со своими разделами меню (1.18.0). Без компонентов: используют страницы, тесты и ссылки.
-export type RegTab = 'records' | 'fields' | 'automation' | 'tasks';
+export type RegTab = 'records' | 'analytics' | 'history' | 'fields' | 'automation' | 'tasks';
 
 export const SECTION_REGISTERS = {
   incidents: { path: '/incidents', title: 'Инциденты', intro: 'Инциденты ИБ: что произошло, как отреагировали и чем закончилось.' },

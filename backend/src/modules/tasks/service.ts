@@ -4,7 +4,7 @@
 // кнопки процесса — process.ts. Проверяющий (релиз 1.4.0, ADR-0028) — reviewer.ts.
 import type { Prisma } from '../../generated/prisma/client.js';
 import { workUsersWhere } from '../../lib/work-users.js';
-import { RECIPIENTS_CATALOG } from '../../lib/catalogs.js';
+import { NO_CATEGORY_KEY, RECIPIENTS_CATALOG } from '../../lib/catalogs.js';
 import { withTx, type Db } from '../../lib/db.js';
 import { AppError, badRequest, conflict, notFound, versionConflict } from '../../lib/errors.js';
 import { taskLetterLinks, taskLinkMessage } from '../awareness-letters/links.js';
@@ -267,6 +267,7 @@ export async function getTask(db: Db, id: string) {
 export interface NewTaskInput {
   title: string;
   description?: string;
+  /** Нет — «Без категории»: форма «Новая задача» категорию не спрашивает. */
   categoryId?: string;
   priorityId?: string;
   assigneeId?: string | null;
@@ -299,7 +300,9 @@ export async function createTask(db: Db, actor: TaskActor, input: NewTaskInput) 
     }
     const categoryId = parsed
       ? await systemItemId(tx, 'task_categories', 'mail')
-      : (await catalogItem(tx, 'task_categories', input.categoryId ?? '', 'категория')).id;
+      : input.categoryId
+        ? (await catalogItem(tx, 'task_categories', input.categoryId, 'категория')).id
+        : await systemItemId(tx, 'task_categories', NO_CATEGORY_KEY);
     const priorityId = input.priorityId
       ? (await catalogItem(tx, 'task_priorities', input.priorityId, 'приоритет')).id
       : await systemItemId(tx, 'task_priorities', parsed?.urgent ? 'high' : 'normal');

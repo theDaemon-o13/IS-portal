@@ -15,12 +15,31 @@ export const STATE_FILTERS = [
   ['open', 'Открытые'], ['overdue', 'Просроченные'], ['not_handed', 'Не передано ИКТ'], ['fixed', 'Устранённые'], ['all', 'Все'],
 ] as const;
 
-export interface Totals { open: number; overdue: number; critical: number; notHandedOver: number }
+export interface Totals { open: number; overdue: number; critical: number; notHandedOver: number; soon: number }
 
 export function sumStats(list: readonly Pick<NodeStats, keyof Totals>[]): Totals {
   return list.reduce<Totals>((a, s) => ({
-    open: a.open + s.open, overdue: a.overdue + s.overdue, critical: a.critical + s.critical, notHandedOver: a.notHandedOver + s.notHandedOver,
-  }), { open: 0, overdue: 0, critical: 0, notHandedOver: 0 });
+    open: a.open + s.open, overdue: a.overdue + s.overdue, critical: a.critical + s.critical, notHandedOver: a.notHandedOver + s.notHandedOver, soon: a.soon + s.soon,
+  }), { open: 0, overdue: 0, critical: 0, notHandedOver: 0, soon: 0 });
+}
+
+export const CRIT_LEVELS = [['critical', 'Критическая'], ['high', 'Высокая'], ['medium', 'Средняя'], ['low', 'Низкая']] as const;
+export const critLevelLabel = (k: string | null) => CRIT_LEVELS.find(([key]) => key === k)?.[1] ?? '—';
+
+/** Открытые по Критичности и ближайший предстоящий срок группы (1.18.1). */
+export function groupOutlook(list: readonly Pick<NodeStats, 'byCrit' | 'nearestDue'>[]) {
+  const due = list.map((s) => s.nearestDue).filter((d): d is string => !!d).sort();
+  return {
+    parts: CRIT_LEVELS.map(([key, label]) => ({ key, label, tone: CRIT_TONE[key] ?? '', count: list.reduce((n, s) => n + s.byCrit[key], 0) })),
+    nearestDue: due[0] ?? null,
+  };
+}
+
+/** «Больше, чем за предыдущие 30 дней»: подпись под числом устранённых. */
+export function trendText(count: number, previous: number, days: number): string {
+  const diff = count - previous;
+  if (!diff) return `столько же, сколько за предыдущие ${days} дн.`;
+  return `на ${Math.abs(diff)} ${diff > 0 ? 'больше' : 'меньше'}, чем за предыдущие ${days} дн.`;
 }
 
 export const groupStats = (g: VulnGroup, stats: readonly NodeStats[]) => stats.filter((s) => g.nodes.some((n) => n.id === s.nodeId));

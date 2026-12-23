@@ -17,7 +17,7 @@ import * as decisions from '../registers/decisions.service.js';
 import { RISK_REGISTER_KEY } from '../risks/definition.js';
 import * as tasks from '../tasks/service.js';
 import { INCIDENT_DATE_KEY, INCIDENT_REGISTER_KEY } from './incidents.js';
-import { computeKpis, widgetData, type Kpi } from './service.js';
+import { computeKpis, listWidgets, widgetData, type Kpi } from './service.js';
 import * as tiles from './tiles.service.js';
 
 const today = todayIso();
@@ -285,5 +285,47 @@ describe('по HTTP: права и кэш', () => {
       expect(open(second)).toBe(open(first));
       expect(second.json().computedAt).toBe(first.json().computedAt);
       void admin;
+    }));
+});
+
+describe('обзорные виджеты (1.18.1)', () => {
+  it('задачи по статусам и загрузка — только незавершённые, «Не назначен» — последним; риски — открытые верхнего уровня; ряд уязвимостей — 12 недель', () =>
+    inTx(async (tx) => {
+      const person = await makeUser(tx, ['ib_staff']);
+      const actor = await actorFor(tx, person.id);
+      const key = async (catalogCode: string, systemKey: string) => (await tx.catalogItem.findFirstOrThrow({ where: { catalogCode, systemKey } })).id;
+      const before = await widgetData(tx, 'tasks.status');
+      const status = await key('task_statuses', 'work');
+      const base = { statusId: status, priorityId: await key('task_priorities', 'normal'), categoryId: (await tx.catalogItem.findFirstOrThrow({ where: { catalogCode: 'task_categories' } })).id, source: 'manual' };
+      await tx.task.createMany({ data: [
+        { ...base, title: 'Просроченная', assigneeId: person.id, dueDate: new Date('2020-01-01T00:00:00Z') },
+        { ...base, title: 'В срок', assigneeId: person.id },
+        { ...base, title: 'Ничья' },
+        { ...base, title: 'Закрытая', assigneeId: person.id, completedAt: new Date() },
+        { ...base, title: 'В архиве', assigneeId: person.id, archivedAt: new Date() },
+      ] });
+      const st = await widgetData(tx, 'tasks.status');
+      expect((st.total ?? 0) - (before.total ?? 0)).toBe(3);
+      expect(st.rows.find((r) => r.link?.endsWith(`status=${status}`))?.count).toBe((before.rows.find((r) => r.link?.endsWith(`status=${status}`))?.count ?? 0) + 3);
+      const load = await widgetData(tx, 'tasks.workload');
+      expect(load.rows.find((r) => r.link?.endsWith(`who=${person.id}`))).toMatchObject({ count: 2, tone: 'crit', label: `${person.fullName} · просрочено 1` });
+      expect(load.rows.at(-1)?.link).toBe('/tasks?scope=all&who=none');
+
+      const reg = await loadRegister(tx, (await tx.register.findUniqueOrThrow({ where: { systemKey: 'risks' } })).id);
+      const title = must(reg.fields.find((f) => f.isTitle));
+      const level = must(reg.fields.find((f) => f.label === 'Уровень (оценка ИБ)'));
+      const [high, , low] = level.options;
+      const risk = (name: string, value: string | undefined) => records.createRecord(tx, actor, reg.id, { values: { [title.id]: name, [level.id]: value ?? null } });
+      const r0 = await widgetData(tx, 'risks.key');
+      await risk('Высокий риск', high?.id);
+      await risk('Низкий риск', low?.id);
+      const r1 = await widgetData(tx, 'risks.key');
+      expect((r1.total ?? 0) - (r0.total ?? 0)).toBe(1);
+      expect(r1.items.map((i) => i.title)).toContain('Высокий риск');
+      expect(r1.items.map((i) => i.title)).not.toContain('Низкий риск');
+
+      const v = await widgetData(tx, 'vulns.trend');
+      expect([v.rows.length, v.stats.length, v.kind]).toEqual([12, 12, 'timeline']);
+      expect((await listWidgets(tx)).map((w) => w.key)).toEqual(expect.arrayContaining(['vulns.trend', 'tasks.status', 'tasks.workload', 'risks.key']));
     }));
 });

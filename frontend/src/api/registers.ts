@@ -65,6 +65,8 @@ export const VULN_REGISTER_KEY = 'vulns';
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export interface RecordQuery {
+  /** Сколько записей за раз; по умолчанию 100. */
+  limit?: number;
   q?: string;
   sort?: string;
   dir?: 'asc' | 'desc';
@@ -147,7 +149,7 @@ export const registersApi = {
 
   records: (registerId: string, q: RecordQuery) =>
     request<RecordPage>('GET', `/api/v1/registers/${registerId}/records${qs({
-      q: q.q, sort: q.sort, dir: q.dir, cursor: q.cursor, limit: '100', includeArchived: q.includeArchived ? 'true' : undefined,
+      q: q.q, sort: q.sort, dir: q.dir, cursor: q.cursor, limit: String(q.limit ?? 100), includeArchived: q.includeArchived ? 'true' : undefined,
       archived: q.archivedOnly ? 'only' : undefined,
       withTasks: q.withTasks ? 'true' : undefined, ...q.filter,
     })}`),
@@ -167,6 +169,8 @@ export const registersApi = {
   deleteRegister: (id: string, reason: string, confirmName: string) =>
     request<Res<'/api/v1/registers/{id}/delete', 'post'>>('POST', `/api/v1/registers/${id}/delete`, { reason, confirmName }),
   record: (id: string) => request<RegisterRecord>('GET', `/api/v1/register-records/${id}`),
+  registerHistory: (registerId: string, cursor?: string) =>
+    request<Res<'/api/v1/registers/{id}/history', 'get'>>('GET', `/api/v1/registers/${registerId}/history${qs({ cursor, limit: '50' })}`),
   history: (id: string) => request<Res<'/api/v1/register-records/{id}/history', 'get'>>('GET', `/api/v1/register-records/${id}/history`),
   createRecord: (registerId: string, values: RecordValues) => request<RegisterRecord>('POST', `/api/v1/registers/${registerId}/records`, { values }),
   /** reason — причина изменения поля «с причиной» при фиксирующем статусе (этап 8б). */

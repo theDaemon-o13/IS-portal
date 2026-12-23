@@ -135,6 +135,60 @@ export async function listAutomations(db: Db, actor: Actor, id: string) {
   return { items: rows.map((r) => dto(r, cal, today)), canManage: canManageControls(a, d) && !d.archivedAt };
 }
 
+export interface ControlsQuery { q?: string; due?: 'overdue' | 'soon' | 'none'; limit: number; cursor?: string }
+
+/**
+ * Механизмы контроля всех утверждённых документов (1.18.1): что проверяется, кто и когда следующая проверка. Документы
+ * в архиве не показываются: запусков по ним нет. «Просрочена» — у автоматизации механизма есть незакрытая задача с истёкшим сроком.
+ */
+export async function listAllControls(db: Db, actor: Actor, q: ControlsQuery) {
+  const a = await accessOf(db, actor.id);
+  if (!a.ibWork) throw forbiddenWith('FORBIDDEN', 'Механизмы контроля видят сотрудники ИБ');
+  const docs = await db.document.findMany({
+    where: { deletedAt: null, archivedAt: null, approvedVersionId: { not: null } },
+    select: { id: true, number: true, approvedVersion: { select: { title: true } }, owner: { select: { fullName: true } } },
+  });
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const [controls, autos, cal] = await Promise.all([
+    db.documentControl.findMany({ where: { documentId: { in: [...byId.keys()] }, active: true }, orderBy: [{ documentId: 'asc' }, { position: 'asc' }] }),
+    db.documentControlAutomation.findMany({ where: { documentId: { in: [...byId.keys()] }, active: true, controlId: { not: null } }, include: automationInclude }),
+    loadFullWorkCalendar(db),
+  ]);
+  const today = todayIso();
+  const openTasks = await db.task.findMany({
+    where: { id: { in: autos.flatMap((x) => x.runs.flatMap((r) => (r.task ? [r.task.id] : []))) }, completedAt: null, archivedAt: null, deletedAt: null },
+    select: { id: true, dueDate: true },
+  });
+  const dueOf = new Map(openTasks.map((t) => [t.id, t.dueDate ? isoDate(t.dueDate) : null]));
+  const all = controls.map((c) => {
+    const doc = byId.get(c.documentId);
+    const own = autos.filter((x) => x.controlId === c.id);
+    const checks = own.map((x) => dto(x, cal, today));
+    const next = checks.flatMap((x) => (x.next ? [x.next.planned] : [])).sort()[0] ?? null;
+    const open = checks.flatMap((x) => x.runs.flatMap((r) => (r.task && dueOf.has(r.task.id) ? [{ id: r.task.id, number: r.task.number, due: dueOf.get(r.task.id) ?? null }] : [])))
+      .sort((x, y) => (x.due ?? '9999').localeCompare(y.due ?? '9999'))[0] ?? null;
+    return {
+      id: c.id, position: c.position, clause: c.clause, requirement: c.requirement, mechanism: c.mechanism, executorUnit: c.executorUnit,
+      document: { id: c.documentId, number: doc?.number ?? 0, title: doc?.approvedVersion?.title ?? '', owner: doc?.owner.fullName ?? '' },
+      checks: checks.map((x) => ({ id: x.id, cadenceLabel: x.cadenceLabel, assignee: x.assignee.fullName, noAssignee: x.noAssignee })),
+      next, openTask: open, overdue: open?.due ? open.due < today : false,
+    };
+  });
+  const needle = q.q?.trim().toLowerCase();
+  const soonTo = addDaysIso(today, 30);
+  const matches = (x: (typeof all)[number], due: ControlsQuery['due']) =>
+    !due || (due === 'overdue' ? x.overdue : due === 'none' ? x.checks.length === 0 : x.next !== null && x.next <= soonTo);
+  const found = all.filter((x) => !needle || [x.requirement, x.mechanism, x.clause, x.executorUnit, x.document.title].some((t) => t.toLowerCase().includes(needle)));
+  const items = found.filter((x) => matches(x, q.due))
+    .sort((x, y) => Number(y.overdue) - Number(x.overdue) || (x.next ?? '9999').localeCompare(y.next ?? '9999') || x.document.title.localeCompare(y.document.title, 'ru') || x.position - y.position);
+  const offset = q.cursor && /^\d+$/.test(q.cursor) ? Number(q.cursor) : 0;
+  return {
+    items: items.slice(offset, offset + q.limit), total: items.length,
+    nextCursor: items.length > offset + q.limit ? String(offset + q.limit) : null,
+    counts: { all: found.length, overdue: found.filter((x) => matches(x, 'overdue')).length, soon: found.filter((x) => matches(x, 'soon')).length, none: found.filter((x) => matches(x, 'none')).length },
+  };
+}
+
 async function manageContext(db: Db, actor: Actor, id: string) {
   const a = await accessOf(db, actor.id);
   const d = await controlDoc(db, id, true);

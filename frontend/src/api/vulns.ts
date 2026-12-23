@@ -10,6 +10,7 @@ type Body<P extends keyof paths, M extends keyof paths[P]> =
 export type VulnGroup = Res<'/api/v1/vulns/groups', 'get'>['items'][number];
 export type VulnNode = VulnGroup['nodes'][number];
 export type VulnOverview = Res<'/api/v1/vulns/overview', 'get'>;
+export type VulnMetrics = Res<'/api/v1/vulns/metrics', 'get'>;
 export type NodeStats = VulnOverview['nodes'][number];
 export type NodeRecordsPage = Res<'/api/v1/vulns/nodes/{id}/records', 'get'>;
 export type NodeRecord = NodeRecordsPage['items'][number];
@@ -42,6 +43,7 @@ export const vkeys = {
   all: ['vulns'] as const,
   groups: ['vulns', 'groups'] as const,
   overview: ['vulns', 'overview'] as const,
+  metrics: ['vulns', 'metrics'] as const,
   records: (nodeId: string, q: unknown) => ['vulns', 'records', nodeId, q] as const,
   recordInfo: (id: string) => ['vulns', 'record', id] as const,
   nodeHistory: (id: string) => ['vulns', 'node-history', id] as const,
@@ -80,6 +82,7 @@ export const vulnsApi = {
   deletionStats: (scope: { nodeId?: string; groupId?: string }, from: string, to: string) =>
     request<DeletionStats>('GET', `/api/v1/vulns/deletions/stats${qs({ ...scope, from, to })}`),
   overview: () => request<VulnOverview>('GET', '/api/v1/vulns/overview'),
+  metrics: () => request<VulnMetrics>('GET', '/api/v1/vulns/metrics'),
   records: (nodeId: string, q: { search?: string; crit?: string; state?: string; cursor?: string }) =>
     request<NodeRecordsPage>('GET', `/api/v1/vulns/nodes/${nodeId}/records${qs({ ...q, limit: '100' })}`),
   recordInfo: (id: string) => request<RecordInfo>('GET', `/api/v1/vulns/records/${id}`),

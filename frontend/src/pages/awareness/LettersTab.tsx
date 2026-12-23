@@ -13,6 +13,7 @@ import { KIND_NAME, letterMarks, newLetterStep, ruDateTime, STATUS_NAME, STATUS_
 import { LetterPanel } from './LetterPanel';
 import { TemplatePicker } from './TemplatePicker';
 import { Select } from '../../components/Select';
+import { LoadError, SkeletonRows } from '../../components/TableState';
 
 const STATUSES: LetterStatus[] = ['draft', 'review', 'approved', 'sent'];
 
@@ -112,13 +113,14 @@ export function LettersTab() {
         <button className="btn primary" type="button" onClick={() => open('new')}>Новое письмо</button>
       </div>
 
-      {list.isError && <div className="form-error">{list.error.message}</div>}
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <section className="panel">
         <div className="tbl-wrap">
           <table className="docs-tbl aw-letters" data-testid="letters-table">
             <thead><tr><th scope="col">№</th><th scope="col">Письмо</th><th scope="col">Тип</th><th scope="col">Статус</th><th scope="col">Версия</th><th scope="col">Автор, изменено</th></tr></thead>
             <tbody>
               {items.map(row)}
+              {list.isPending && <SkeletonRows span={6} />}
               {list.isSuccess && items.length === 0 && (
                 <tr><td colSpan={6} className="hint">{search || status || kind || archived ? 'Ничего не найдено' : 'Писем пока нет. Создайте письмо или правило расписания'}</td></tr>
               )}

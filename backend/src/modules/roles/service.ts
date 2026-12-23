@@ -144,64 +144,96 @@ export async function deleteRole(db: Db, actor: Actor, id: string, version: numb
   });
 }
 
+export interface PermissionChange { code: string; granted: boolean }
+
+/** Запреты матрицы для одного изменения — до записи (инварианты по всем пользователям — после, в setRolePermissions). */
+function assertChangeAllowed(roleCode: string | null, perm: PermissionCode, granted: boolean) {
+  if (roleCode === 'super_admin' && !granted && SUPER_ADMIN_LOCKED.includes(perm)) {
+    throw conflict('LOCKED_PERMISSION', 'У роли «Супер-администратор» это право не снимается');
+  }
+  // Самооценка — личный раздел (ADR-0026): право только у системной роли «Самооценка» и с неё не снимается.
+  if (perm === ASSESSMENT_PERMISSION && granted && roleCode !== ASSESSMENT_ROLE) {
+    throw conflict('ASSESSMENT_EXCLUSIVE', 'Право «Самооценка» есть только у системной роли «Самооценка»: назначьте эту роль пользователю');
+  }
+  if (perm === ASSESSMENT_PERMISSION && !granted && roleCode === ASSESSMENT_ROLE) {
+    throw conflict('LOCKED_PERMISSION', 'У роли «Самооценка» это право не снимается');
+  }
+  if (roleCode === 'super_admin' && granted && APPROVAL_PERMISSIONS.includes(perm)) {
+    throw conflict('SEPARATION_OF_DUTIES', 'Права этапов согласования не выдаются роли «Супер-администратор»: он не согласует за других');
+  }
+}
+
 export async function setRolePermission(db: Db, actor: Actor, roleId: string, code: string, granted: boolean) {
-  if (!isPermissionCode(code)) throw notFound('Право');
-  const perm: PermissionCode = code;
+  return setRolePermissions(db, actor, roleId, [{ code, granted }]);
+}
+
+/**
+ * Изменить права роли одним сохранением (1.18.1): всё или ничего. Запреты проверяются для каждого права, инварианты —
+ * по итоговому составу; в журнале — строка на каждое право, сессии закрываются один раз, если что-то снято.
+ * expectedVersion — версия роли, которую видел администратор (разошлась — 409 VERSION_CONFLICT).
+ */
+export async function setRolePermissions(db: Db, actor: Actor, roleId: string, input: readonly PermissionChange[], expectedVersion?: number) {
+  const wanted = new Map<PermissionCode, boolean>();
+  for (const c of input) {
+    if (!isPermissionCode(c.code)) throw notFound('Право');
+    wanted.set(c.code, c.granted);
+  }
   return withTx(db, async (tx) => {
     await lockRbac(tx);
     const r = await getRole(tx, roleId);
-    const has = r.permissions.some((p) => p.permissionCode === perm);
-    if (has === granted) return { ...toDto(r), warnings: [] as string[] };
+    if (expectedVersion !== undefined && r.version !== expectedVersion) throw versionConflict();
+    const has = new Set(r.permissions.map((p) => p.permissionCode));
+    const changes = [...wanted].filter(([perm, granted]) => has.has(perm) !== granted);
+    if (!changes.length) return { ...toDto(r), changed: 0, warnings: [] as string[] };
     // Служебная роль (ADR-0036): состав прав фиксирован — иначе, например, ib.work открыл бы ей данные банка.
     if (r.code === SERVICE_ROLE_CODE) throw serviceRoleLocked();
-    if (r.code === 'super_admin' && !granted && SUPER_ADMIN_LOCKED.includes(perm)) {
-      throw conflict('LOCKED_PERMISSION', 'У роли «Супер-администратор» это право не снимается');
-    }
-    // Самооценка — личный раздел (ADR-0026): право только у системной роли «Самооценка» и с неё не снимается.
-    if (perm === ASSESSMENT_PERMISSION && granted && r.code !== ASSESSMENT_ROLE) {
-      throw conflict('ASSESSMENT_EXCLUSIVE', 'Право «Самооценка» есть только у системной роли «Самооценка»: назначьте эту роль пользователю');
-    }
-    if (perm === ASSESSMENT_PERMISSION && !granted && r.code === ASSESSMENT_ROLE) {
-      throw conflict('LOCKED_PERMISSION', 'У роли «Самооценка» это право не снимается');
-    }
-    if (r.code === 'super_admin' && granted && APPROVAL_PERMISSIONS.includes(perm)) {
-      throw conflict(
-        'SEPARATION_OF_DUTIES',
-        'Права этапов согласования не выдаются роли «Супер-администратор»: он не согласует за других',
-      );
-    }
-    if (granted) await tx.rolePermission.create({ data: { roleId, permissionCode: perm } });
-    else await tx.rolePermission.delete({ where: { roleId_permissionCode: { roleId, permissionCode: perm } } });
+    for (const [perm, granted] of changes) assertChangeAllowed(r.code, perm, granted);
+
+    const added = changes.filter(([, g]) => g).map(([p]) => p);
+    const removed = changes.filter(([, g]) => !g).map(([p]) => p);
+    if (added.length) await tx.rolePermission.createMany({ data: added.map((permissionCode) => ({ roleId, permissionCode })) });
+    if (removed.length) await tx.rolePermission.deleteMany({ where: { roleId, permissionCode: { in: removed } } });
     await tx.role.update({ where: { id: roleId }, data: { version: { increment: 1 } } });
-    if (!granted) await assertUsersManageKept(tx, actor.id);
-    if (granted) await assertKioskExclusive(tx);
+    if (removed.length) await assertUsersManageKept(tx, actor.id);
+    if (added.length) await assertKioskExclusive(tx);
     await assertServiceExclusive(tx);
     await assertIbHeadValid(tx);
     // Сняли право с роли — все сессии её пользователей закрываются (1.10.0; раньше — только «Настенный монитор»).
     let closed = 0;
-    if (!granted) {
+    if (removed.length) {
       const holders = await tx.userRole.findMany({ where: { roleId }, select: { userId: true } });
       closed = await revokeUserSessions(tx, holders.map((h) => h.userId), actor.sessionId ?? null);
     }
-    const permName = (await tx.permission.findUnique({ where: { code: perm } }))?.name ?? perm;
-    await auditSettings(tx, actor, {
-      action: granted ? 'role.permission.granted' : 'role.permission.revoked',
-      entity: 'role',
-      entityId: roleId,
-      summary: `Роль «${r.name}»: ${granted ? 'выдано' : 'снято'} право «${permName}»${closed ? `, закрыто сессий: ${closed}` : ''}`,
-      after: { permission: perm, granted, ...(closed ? { sessionsClosed: closed } : {}) },
-    });
-    // Служебный администратор изменил права роли — держателям «Журнала действий» (ADR-0036).
-    await notifyServiceAction(tx, actor.id, `роль «${r.name}»: ${granted ? 'выдано' : 'снято'} право «${permName}»`);
+    const names = new Map((await tx.permission.findMany({ where: { code: { in: changes.map(([p]) => p) } }, select: { code: true, name: true } })).map((p) => [p.code, p.name]));
+    const nameOf = (p: PermissionCode) => names.get(p) ?? p;
+    // Число закрытых сессий — у первого снятого права: закрытие одно на всё сохранение.
+    let toReport = closed;
+    for (const [perm, granted] of changes) {
+      const n = granted ? 0 : toReport;
+      if (!granted) toReport = 0;
+      await auditSettings(tx, actor, {
+        action: granted ? 'role.permission.granted' : 'role.permission.revoked',
+        entity: 'role',
+        entityId: roleId,
+        summary: `Роль «${r.name}»: ${granted ? 'выдано' : 'снято'} право «${nameOf(perm)}»${n ? `, закрыто сессий: ${n}` : ''}`,
+        after: { permission: perm, granted, ...(n ? { sessionsClosed: n } : {}) },
+      });
+    }
+    // Служебный администратор изменил права роли — держателям «Журнала действий» (ADR-0036), одним уведомлением.
+    const said = [added.length && `выдано ${added.map((p) => `«${nameOf(p)}»`).join(', ')}`, removed.length && `снято ${removed.map((p) => `«${nameOf(p)}»`).join(', ')}`];
+    const [only] = changes;
+    await notifyServiceAction(tx, actor.id, changes.length === 1 && only
+      ? `роль «${r.name}»: ${only[1] ? 'выдано' : 'снято'} право «${nameOf(only[0])}»`
+      : `роль «${r.name}»: ${said.filter(Boolean).join('; ')}`);
     // Сняли ib.work с роли-исполнителя активных правил рассылок (1.9.0): не запрещено, но задачи правил пойдут без
     // кандидатов с эскалацией начальнику ИБ — предупреждение со списком правил.
     const warnings: string[] = [];
-    if (!granted && perm === 'ib.work') {
+    if (removed.includes('ib.work')) {
       const rules = await tx.awarenessScheduleRule.findMany({ where: { roleId, active: true, archivedAt: null }, select: { title: true }, orderBy: { title: 'asc' } });
       if (rules.length) {
         warnings.push(`Роль — исполнитель правил расписания рассылок: ${rules.map((x) => `«${x.title}»`).join(', ')}. Их задачи будут создаваться без кандидатов, с эскалацией начальнику ИБ. Выберите в правилах другую роль`);
       }
     }
-    return { ...toDto(await getRole(tx, roleId)), warnings };
+    return { ...toDto(await getRole(tx, roleId)), changed: changes.length, warnings };
   });
 }

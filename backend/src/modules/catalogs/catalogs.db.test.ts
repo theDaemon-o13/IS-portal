@@ -32,7 +32,7 @@ describe('справочники после seed', () => {
       expect((await svc.listItems(tx, 'duty_absence_kinds', { includeArchived: false })).map((i) => i.value)).toEqual(['Отпуск', 'Командировка', 'Больничный', 'Другое']);
       const categories = await svc.listItems(tx, 'task_categories', { includeArchived: false });
       expect(categories.map((c) => [c.value, c.isSystem])).toEqual([
-        ['Почта', true], ['Реестр', true], ['Документы', true], ['Доказательства', true], ['Осведомлённость', true], ['Контроль по документу', true], ['Проект', false], ['Оперплан', false],
+        ['Почта', true], ['Реестр', true], ['Документы', true], ['Доказательства', true], ['Осведомлённость', true], ['Контроль по документу', true], ['Без категории', true], ['Проект', false], ['Оперплан', false],
       ]);
       expect(categories[0]?.systemReason).toBe('задачи из писем создаются с этой категорией');
       // Релиз 1.5.0: «Типы систем» — узлы раздела «Уязвимости».

@@ -12,6 +12,7 @@ import { useToast } from '../../components/Toast';
 import { dayMonth, ddmm, fmtHours, halves, plural, WEEKDAY_SHORT } from './logic';
 import { monthEnd, move, phaseForStep, sameSteps, stepOnStart } from './wizard-logic';
 import '../../styles/duty.css';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 type Step = string | null;
 interface MemberRow { userId: string; formName: string; formPosition: string; phase: number | null }
@@ -26,8 +27,8 @@ export function DutyNewPage() {
 function Wizardy() {
   const [start, setStart] = useState<string | undefined>(undefined);
   const q = useQuery({ queryKey: dkeys.wizard(start ?? ''), queryFn: () => dutyApi.wizard(start) });
-  if (q.isPending) return <p className="hint">Загрузка…</p>;
-  if (q.isError) return <p className="form-error">{q.error.message}</p>;
+  if (q.isPending) return <SkeletonBlock />;
+  if (q.isError) return <LoadError message={q.error.message} onRetry={() => void q.refetch()} />;
   return <WizardForm key={q.data.periodStart} w={q.data} onPeriodStart={setStart} />;
 }
 

@@ -8,6 +8,7 @@ import { useToast } from '../../components/Toast';
 import { fillSpans, gridOf, groupOf, moveEntry, patchEntry, timeOf, unitsOf, type LayoutGroup } from './logic';
 import { TilesDrawer } from './TilesDrawer';
 import { KpiCard, TilePanel, WidgetPanel } from './Widgets';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { Select } from '../../components/Select';
 
 // Кэш последней раскладки — только чтобы экран не «прыгал» при загрузке; источник — сервер (ADR-0018).
@@ -218,8 +219,8 @@ export function DashboardPage() {
       )}
 
       <div ref={measure} className="dash-area">
-        {kpis.isPending && <div className="hint">Загрузка…</div>}
-        {kpis.isError && !kpis.data && <div className="hint">Не удалось загрузить показатели</div>}
+        {kpis.isPending && <SkeletonBlock rows={3} />}
+        {kpis.isError && !kpis.data && <LoadError message="Не удалось загрузить показатели" onRetry={() => void kpis.refetch()} />}
         {kpiGrid.cells.length > 0 && (
           <div className={`kpis kpis-8${editing ? ' lay-edit' : ''}`} style={kpiGrid.style} aria-label="Ключевые показатели">{kpiGrid.cells}</div>
         )}

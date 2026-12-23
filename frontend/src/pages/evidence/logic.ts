@@ -51,3 +51,9 @@ export function validText(e: Pick<EvidenceItem, 'validUntil' | 'daysLeft' | 'sta
 export function resultText(e: Pick<EvidenceItem, 'result'>): string | null {
   return e.result ? `${e.result.passed} из ${e.result.total}` : null;
 }
+
+/** Какой файл показать в строке списка: найденный по запросу, иначе первый. */
+export function fileShown(e: Pick<EvidenceItem, 'files'>, q: string): string | undefined {
+  const s = q.trim().toLowerCase();
+  return (s && e.files.find((f) => f.name.toLowerCase().includes(s))?.name) || e.files[0]?.name;
+}

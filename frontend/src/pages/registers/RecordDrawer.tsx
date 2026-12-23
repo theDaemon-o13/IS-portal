@@ -9,7 +9,10 @@ import { ReasonPicker } from '../../components/ReasonPicker';
 import { settingsApi } from '../../api/settings';
 import { useToast } from '../../components/Toast';
 import { formatDateTime } from '../settings/logic';
-import { changedValues, deadlineChip, describeRule, draftOf, EVENT_TYPE_NAMES, formatCalc, formatDate, isBasisRule, reasonFields, type Draft } from './logic';
+import { changedValues, deadlineChip, describeRule, draftOf, EVENT_TYPE_NAMES, formatCalc, formatDate, isBasisRule, LONG_FIELD, reasonFields, toApiValue, viaText, type Draft } from './logic';
+import { Changes } from './HistoryTab';
+import { shortcutLabel, useHotkey } from '../../components/hotkeys';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { Backlinks, BasisField, FileField, LinkField } from './RecordLinks';
 import { EventTasks } from './AutomationTab';
 import { DecisionBlock } from './DecisionBlock';
@@ -20,21 +23,16 @@ import { MAILINGS_KEY } from '../awareness/logic';
 import { awarenessApi } from '../../api/awareness';
 import { Select } from '../../components/Select';
 
-const LONG = /описан|коммент|мер|примечан/i;
 // Лимиты — как на backend (lib/field-settings.ts).
 const TEXT_MAX = 4000;
 const TEXT_MAX_MULTILINE = 20_000;
 
-const VIA: Record<string, string> = {
-  import: ' · импорт Excel', type_change: ' · смена типа поля', scan_import: ' · скан', auto: ' · пересчёт', automation: ' · автоматизация',
-  files: ' · файлы', compare: ' · сравнение с файлом (статус по отчёту)',
-  handover: ' · передача ИКТ', extension: ' · продление по обоснованию ОИКТ', extension_cancel: ' · отмена продления', transfer: ' · перенос',
-};
-
 /** Критичность уязвимости: считается по Оценке, пока её не исправили вручную. */
 const isDerived = (reg: RegisterDetail, f: RegisterField) => reg.systemKey === VULN_REGISTER_KEY && f.systemKey === 'crit';
 
-function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, resetting, canDecide, onDecided }: {
+function FieldControl({ reg, f, rec, draft, setDraft, disabled, error, onResetAuto, resetting, canDecide, onDecided }: {
+  /** Ошибка этого поля: под самим полем (1.18.1). */
+  error?: string;
   reg: RegisterDetail; f: RegisterField; rec: RegisterRecord | null; draft: Draft; setDraft: (d: Draft) => void; disabled: boolean;
   onResetAuto: (fieldId: string) => void; resetting: boolean;
   /** Внести решение другого отдела (records.edit). */
@@ -45,6 +43,8 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
   const v = draft[f.id] ?? '';
   const set = (value: string) => setDraft({ ...draft, [f.id]: value });
   const id = `rf-${f.id}`;
+  const bad = error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-err` } : {};
+  const errNote = error ? <small className="field-err" id={`${id}-err`} role="alert">{error}</small> : null;
   // Фиксация статусом (этап 8б): заполненное зафиксированное поле — только чтение.
   const lockedNow = rec?.locked[f.id] === 'locked' && (rec.values[f.id] ?? '') !== '';
   // Служебное поле (релиз 1.5.0): значение ставит портал — передача ИКТ, перенос, продления.
@@ -63,7 +63,7 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
         break;
       }
       control = (
-        <div className="ro">
+        <div className="ro" title={`Считается: ${describeRule(reg, f)}`}>
           <b className="mono">{formatCalc(rec?.calc[f.id]) || '—'}</b>
           <small>Считается: {describeRule(reg, f)}. Только чтение.</small>
         </div>
@@ -83,7 +83,7 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
       // Значения — из справочника (правятся в настройках).
       const opts = f.options.filter((o) => !o.archived || o.id === v);
       control = (
-        <Select id={id} className="inp" value={v} disabled={disabled} onChange={(e) => set(e.target.value)}>
+        <Select id={id} {...bad} className="inp" value={v} disabled={disabled} onChange={(e) => set(e.target.value)}>
           <option value="">—</option>
           {opts.map((o) => <option key={o.id} value={o.id}>{o.label}{o.archived ? ' (архив)' : ''}</option>)}
         </Select>
@@ -93,7 +93,7 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
     case 'select': {
       const opts = f.options.filter((o) => !o.archived || o.id === v);
       const select = (
-        <Select id={id} className="inp" value={v} disabled={disabled} onChange={(e) => set(e.target.value)}>
+        <Select id={id} {...bad} className="inp" value={v} disabled={disabled} onChange={(e) => set(e.target.value)}>
           <option value="">{isDerived(reg, f) ? '— считать автоматически' : '—'}</option>
           {opts.map((o) => <option key={o.id} value={o.id}>{o.label}{o.archived ? ' (архив)' : ''}</option>)}
         </Select>
@@ -124,7 +124,7 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
       const list = users.data?.items ?? [];
       const current = v && !list.some((u) => u.id === v) ? [{ id: v, fullName: rec?.display[f.id] || 'Сотрудник', login: '' }] : [];
       control = (
-        <Select id={id} className="inp" value={v} disabled={disabled} onChange={(e) => set(e.target.value)}>
+        <Select id={id} {...bad} className="inp" value={v} disabled={disabled} onChange={(e) => set(e.target.value)}>
           <option value="">—</option>
           {[...list, ...current].map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
         </Select>
@@ -132,21 +132,21 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
       break;
     }
     case 'number':
-      control = <input id={id} className="inp" inputMode="decimal" value={v} disabled={disabled} onChange={(e) => set(e.target.value)} />;
+      control = <input id={id} {...bad} className="inp" inputMode="decimal" value={v} disabled={disabled} onChange={(e) => set(e.target.value)} />;
       break;
     case 'date':
-      control = <input id={id} className="inp" type="date" value={v} disabled={disabled} onChange={(e) => set(e.target.value)} />;
+      control = <input id={id} {...bad} className="inp" type="date" value={v} disabled={disabled} onChange={(e) => set(e.target.value)} />;
       break;
     default:
       control = f.settings.text?.multiline
         ? <AutoTextarea id={id} value={v} disabled={disabled} maxLength={TEXT_MAX_MULTILINE} onChange={(e) => set(e.target.value)} />
-        : LONG.test(f.label)
-          ? <textarea id={id} className="inp" value={v} disabled={disabled} maxLength={TEXT_MAX} onChange={(e) => set(e.target.value)} />
-          : <input id={id} className="inp" value={v} disabled={disabled} maxLength={TEXT_MAX} required={f.isTitle} onChange={(e) => set(e.target.value)}
+        : LONG_FIELD.test(f.label)
+          ? <textarea id={id} {...bad} className="inp" value={v} disabled={disabled} maxLength={TEXT_MAX} onChange={(e) => set(e.target.value)} />
+          : <input id={id} {...bad} className="inp" value={v} disabled={disabled} maxLength={TEXT_MAX} required={f.isTitle} onChange={(e) => set(e.target.value)}
             list={reg.systemKey === MAILINGS_KEY && f.systemKey === 'template' ? 'aw-template-titles' : undefined} />;
   }
   const wide = f.isTitle || f.type === 'decision' || f.type === 'calc' || f.type === 'file' || f.type === 'link'
-    || (f.type === 'text' && (!!f.settings.text?.multiline || LONG.test(f.label)));
+    || (f.type === 'text' && (!!f.settings.text?.multiline || LONG_FIELD.test(f.label)));
   const lockNote = lockedNow
     ? <small className="row nowrap"><span className="chip">зафиксировано</span> Статус «{rec ? rec.display[reg.fields.find((x) => x.isStatus)?.id ?? ''] : ''}» — изменить можно только новой записью</small>
     : rec?.locked[f.id] === 'reason' && f.type !== 'file' ? <small>При этом статусе меняется только с причиной — её спросят при сохранении.</small> : null;
@@ -156,6 +156,7 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
       <div className="wide field-block" role="group" aria-label={f.label}>
         <span className="field-label">{f.label}</span>
         {control}
+        {errNote}
         {f.type === 'link' && lockNote}
         {f.settings.hint && <small className="field-hint">{f.settings.hint}</small>}
       </div>
@@ -165,6 +166,7 @@ function FieldControl({ reg, f, rec, draft, setDraft, disabled, onResetAuto, res
     <label className={wide ? 'wide' : undefined} htmlFor={f.type === 'calc' ? undefined : id}>
       {f.label}
       {control}
+      {errNote}
       {lockNote}
       {f.settings.hint && <small className="field-hint">{f.settings.hint}</small>}
       {/* «Рассылки» (1.9.0): «№ N, версия V» существующего письма — ссылка на его карточку. */}
@@ -199,6 +201,9 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
   const [original, setOriginal] = useState<Draft>(() => draftOf(reg, null));
   const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
   const [conflict, setConflict] = useState(false);
+  // Ошибки — на месте (1.18.1): у поля, если сервер назвал его, и строкой над кнопками.
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [failure, setFailure] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteReason, setDeleteReason] = useState<ReasonDraft>(EMPTY_REASON);
   const [reason, setReason] = useState('');
@@ -219,6 +224,8 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
       qc.invalidateQueries({ queryKey: rkeys.records(reg.id) }),
       qc.invalidateQueries({ queryKey: rkeys.list }),
       recordId ? qc.invalidateQueries({ queryKey: rkeys.history(recordId) }) : Promise.resolve(),
+      qc.invalidateQueries({ queryKey: rkeys.registerHistory(reg.id) }),
+      qc.invalidateQueries({ queryKey: rkeys.analytics(reg.id) }),
       qc.invalidateQueries({ queryKey: rkeys.events(reg.id) }),
     ]);
   };
@@ -227,7 +234,8 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
       setConflict(true);
       return;
     }
-    toast(e instanceof Error ? e.message : 'Не удалось сохранить', 'error');
+    if (e instanceof ApiError && e.details?.fields) setErrors(e.details.fields as Record<string, string>);
+    setFailure(e instanceof Error ? e.message : 'Не удалось сохранить');
   };
 
   const save = useMutation({
@@ -309,14 +317,26 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
     await refresh();
   };
 
+  const fields = reg.fields.filter((f) => !f.archived);
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    setFailure(null);
+    const wrong: Record<string, string> = {};
+    for (const f of fields) if (f.type === 'number' && typeof toApiValue('number', draft[f.id] ?? '') === 'string') wrong[f.id] = 'Нужно число';
+    setErrors(wrong);
+    if (Object.keys(wrong).length) { setFailure('Проверьте отмеченные поля'); return; }
     save.mutate();
   };
   const readOnly = !canEdit || !!record?.archived;
   const needReason = reasonFields(reg, record, changedValues(reg, original, draft));
-  const fields = reg.fields.filter((f) => !f.archived);
   const titleField = reg.fields.find((f) => f.isTitle);
+  const changedCount = Object.keys(changedValues(reg, original, draft)).length;
+  const dirty = !readOnly && changedCount > 0;
+  // Ctrl S — та же кнопка «Сохранить», с её проверками.
+  useHotkey('ctrl+s', () => {
+    const btn = document.querySelector<HTMLButtonElement>(`button[type=submit][form="${CSS.escape(formId)}"]`);
+    if (btn && !btn.disabled) btn.click();
+  }, { inInputs: true, inModals: true });
   const title = isNew ? 'Новая запись' : (record?.display[titleField?.id ?? ''] || 'Без названия');
 
   return (
@@ -329,9 +349,14 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
         {record.archived && <span className="chip">В архиве</span>}
       </> : undefined}
       footer={isNew || !rec.isPending ? (
-        <div className="row">
-          {!readOnly && <button className="btn primary" form={formId} type="submit" disabled={save.isPending || conflict}>{isNew ? 'Создать запись' : 'Сохранить'}</button>}
-          <button className="btn" type="button" onClick={onClose}>{readOnly ? 'Закрыть' : 'Отмена'}</button>
+        <div className="rec-foot">
+          {failure
+            ? <div className="rec-foot-msg err" role="alert">{failure}</div>
+            : dirty && <div className="rec-foot-msg" role="status">Не сохранено полей: {changedCount}</div>}
+          <div className="row end">
+            <button className="btn" type="button" onClick={onClose}>{readOnly ? 'Закрыть' : 'Отменить'}</button>
+            {!readOnly && <button className="btn primary with-kbd" data-kbd={shortcutLabel('ctrl+s')} form={formId} type="submit" disabled={save.isPending || conflict}>{isNew ? 'Создать запись' : 'Сохранить'}</button>}
+          </div>
         </div>
       ) : undefined}>
           {conflict && (
@@ -343,10 +368,12 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
               </div>
             </div>
           )}
-          {!isNew && rec.isPending ? <div className="hint">Загрузка…</div> : (
+          {!isNew && rec.isError && <LoadError message={rec.error.message} onRetry={() => void rec.refetch()} />}
+          {!isNew && !record ? (rec.isPending && <SkeletonBlock rows={8} />) : (
             <form className="recform" id={formId} onSubmit={submit}>
               {fields.map((f) => (
-                <FieldControl key={f.id} reg={reg} f={f} rec={record} draft={draft} setDraft={setDraft} disabled={readOnly}
+                <FieldControl key={f.id} reg={reg} f={f} rec={record} draft={draft} setDraft={(d) => { setDraft(d); setFailure(null); if (errors[f.id]) setErrors(Object.fromEntries(Object.entries(errors).filter(([k]) => k !== f.id))); }}
+                  disabled={readOnly} error={errors[f.id]}
                   onResetAuto={(id) => resetAuto.mutate(id)} resetting={resetAuto.isPending}
                   canDecide={canEdit} onDecided={onDecided} />
               ))}
@@ -409,11 +436,8 @@ export function RecordDrawer({ reg, recordId, canEdit, canDelete, onClose, onCre
               <div className="hist">
                 {history.data?.items.map((h) => (
                   <div key={h.id} className="hist-item">
-                    <div className="hist-meta"><b>{h.actor?.fullName ?? 'Система'}{(h.via && VIA[h.via]) ?? ''}</b><time>{formatDateTime(h.at)}</time></div>
-                    {h.changes.length > 0 ? (
-                      <ul>{h.changes.map((c, i) => <li key={i}>«{c.label}»: {c.from || '—'} → {c.to || '—'}</li>)}</ul>
-                    ) : <div className="m">{h.summary}</div>}
-                    {h.reason && <div className="m">Причина: {h.reason}</div>}
+                    <div className="hist-meta"><b>{h.actor?.fullName ?? 'Система'}{viaText(h.via)}</b><time>{formatDateTime(h.at)}</time></div>
+                    <Changes h={h} />
                   </div>
                 ))}
               </div>

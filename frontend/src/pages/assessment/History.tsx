@@ -8,6 +8,7 @@ import { formatDateTime } from '../settings/logic';
 import { LevelPill } from './Charts';
 import { deltaTone, logText, shortTitle, signed, STATUS_TONE } from './logic';
 import { Select } from '../../components/Select';
+import { SkeletonBlock } from '../../components/TableState';
 
 function Compare({ items, current }: { items: readonly AssessmentSummary[]; current: Assessment }) {
   // По умолчанию: прошлая оценка → открытая.
@@ -26,7 +27,7 @@ function Compare({ items, current }: { items: readonly AssessmentSummary[]; curr
           <Select className="inp sm-inp" aria-label="Вторая оценка" value={bId} onChange={(e) => setB(e.target.value)}>{options}</Select>
         </div>
       </div>
-      {cmp.isPending ? <div className="panel-b hint">Загрузка…</div>
+      {cmp.isPending ? <SkeletonBlock />
         : cmp.isError ? <div className="panel-b hint">Не удалось сравнить: {cmp.error.message}</div> : (
           <div className="tbl-wrap sa-cmp">
             <table>
@@ -64,7 +65,7 @@ function Journal({ a }: { a: Assessment }) {
     <section className="panel sa-w4">
       <div className="panel-h"><h3>Журнал: {shortTitle(a.title)}</h3></div>
       <div className="panel-b sa-log" data-testid="sa-journal">
-        {log.isPending ? <div className="hint">Загрузка…</div>
+        {log.isPending ? <SkeletonBlock />
           : log.isError ? <div className="hint">Не удалось загрузить журнал: {log.error.message}</div>
             : log.data.items.map((e) => <div key={e.id}><span>{formatDateTime(e.at)}</span>{logText(e.summary, a.title)} · {e.actor}</div>)}
       </div>

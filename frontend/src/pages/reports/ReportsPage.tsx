@@ -58,7 +58,7 @@ function List({ me }: { me: Me }) {
   return (
     <>
       <div className="head">
-        <div><h1>Отчёты</h1><p>Отчёты смен SOC, квартальные, аудита, по рискам и регулятору: файлы, письма и версии в одном месте.</p></div>
+        <div><h1>Отчёты</h1><p>Отчёты смен SOC, квартальные, аудита, по рискам и регулятору: файлы и версии в одном месте.</p></div>
         {canCreate && <div className="row"><button className="btn primary" type="button" onClick={() => setCreating(true)}>+ Отчёт</button></div>}
       </div>
       <ReportTabs me={me} />
@@ -70,7 +70,7 @@ function List({ me }: { me: Me }) {
           ))}
           <button type="button" className="arch-btn" aria-pressed={!!f.archived} onClick={() => set({ archived: f.archived ? null : '1' })}>Архив</button>
         </ChipScroller>
-        <input className="inp docs-search" type="search" maxLength={200} placeholder="Поиск: номер, название, письмо" aria-label="Поиск отчётов" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="inp docs-search" type="search" maxLength={200} placeholder="Поиск: номер, название, содержание" aria-label="Поиск отчётов" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <div className="st-filters">
         <Select className="inp" aria-label="Статус" value={f.status ?? ''} onChange={(e) => set({ status: e.target.value })}>

@@ -128,7 +128,14 @@ export const docsApi = {
 export type DocControl = Res<'/api/v1/documents/{id}/controls', 'get'>['items'][number];
 export type DocControlFields = Body<'/api/v1/documents/{id}/controls', 'post'>;
 
+/** Механизмы контроля всех утверждённых документов (1.18.1). */
+export type AllControls = Res<'/api/v1/document-controls', 'get'>;
+export type ControlsDue = NonNullable<NonNullable<paths['/api/v1/document-controls']['get']['parameters']['query']>['due']>;
+export interface ControlsFilter { q?: string; due?: ControlsDue; cursor?: string }
+
 export const controlsApi = {
+  all: ({ q, due, cursor }: ControlsFilter) =>
+    request<AllControls>('GET', `/api/v1/document-controls?${new URLSearchParams({ ...(q ? { q } : {}), ...(due ? { due } : {}), ...(cursor ? { cursor } : {}) }).toString()}`),
   list: (id: string) => request<Res<'/api/v1/documents/{id}/controls', 'get'>>('GET', `/api/v1/documents/${id}/controls`),
   create: (id: string, body: DocControlFields) => request<{ item: DocControl }>('POST', `/api/v1/documents/${id}/controls`, body),
   update: (id: string, controlId: string, body: DocControlFields & { version: number; active?: boolean }) =>
@@ -153,6 +160,7 @@ export const dkeys = {
   list: (q: DocQuery) => ['documents', 'list', q] as const,
   detail: (id: string) => ['documents', 'detail', id] as const,
   partyDirectory: (id: string) => ['documents', 'party-directory', id] as const,
+  allControls: (q: ControlsFilter) => ['documents', 'all-controls', q] as const,
   controls: (id: string) => ['documents', 'controls', id] as const,
   automations: (id: string) => ['documents', 'automations', id] as const,
   summary: ['documents', 'summary'] as const,

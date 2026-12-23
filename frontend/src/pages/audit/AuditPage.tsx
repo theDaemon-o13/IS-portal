@@ -5,6 +5,7 @@ import { AUDIT_FILTERS, auditApi, type AuditEntry, type AuditFilter } from '../.
 import { useToast } from '../../components/Toast';
 import { formatDateTime } from '../settings/logic';
 import { Select } from '../../components/Select';
+import { ErrorRow, SkeletonRows } from '../../components/TableState';
 
 /** YYYY-MM-DD в часовом поясе браузера. */
 function isoDay(d: Date): string {
@@ -132,8 +133,8 @@ export function AuditPage() {
           <table className="cat-tbl audit-tbl">
             <thead><tr><th scope="col">Когда</th><th scope="col">Кто</th><th scope="col">Действие</th><th scope="col">Что сделано</th><th scope="col">IP</th></tr></thead>
             <tbody>
-              {list.isPending && <tr><td colSpan={5} className="hint">Загрузка…</td></tr>}
-              {list.isError && <tr><td colSpan={5} className="form-error">{list.error.message}</td></tr>}
+              {list.isPending && <SkeletonRows span={5} />}
+              {list.isError && <ErrorRow span={5} message={list.error.message} onRetry={() => void list.refetch()} />}
               {list.isSuccess && rows.length === 0 && <tr><td colSpan={5} className="hint">За выбранный период по фильтру записей нет</td></tr>}
               {rows.map((e) => (
                 <Fragment key={e.id}>

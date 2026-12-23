@@ -33,6 +33,7 @@ import { INCIDENT_DATE_KEY, INCIDENT_REGISTER_KEY } from './incidents.js';
 import { AWARENESS_DEPT_WIDGET, AWARENESS_RETAKE_WIDGET, deptAverages, retakeWidget } from './awareness-widgets.js';
 import { AWARENESS_RESULTS_KEY } from '../awareness/definition.js';
 import { AWARENESS_NEXT_WIDGET, awarenessKpis, nextMailingWidget } from '../awareness-letters/dashboard.js';
+import { keyRisks, RISKS_KEY_WIDGET, TASKS_STATUS_WIDGET, TASKS_WORKLOAD_WIDGET, tasksByStatus, tasksWorkload, VULNS_TREND_WIDGET, vulnsTrend, WORKLOAD_PEOPLE } from './overview-widgets.js';
 import { DUTY_NOW_WIDGET, dutyNowWidget } from '../duty/now.js';
 
 // ---------------------------------------------------------------- KPI
@@ -208,8 +209,43 @@ export async function listWidgets(db: Db): Promise<WidgetRef[]> {
   const letters: WidgetRef[] = [{ key: AWARENESS_NEXT_WIDGET, title: 'Ближайшая рассылка', kind: 'list', source: 'Осведомлённость', registerId: null }];
   // Дежурство SOC (1.15.0): кто на смене сейчас и кто следующий — всегда.
   const duty: WidgetRef[] = [{ key: DUTY_NOW_WIDGET, title: 'Дежурный SOC', kind: 'list', source: 'Дежурство SOC', registerId: null }];
-  return [...duty, ...basis, ...fromFields, ...awareness, ...letters, ...FIXED];
+  return [...duty, ...await overviewRefs(db), ...basis, ...fromFields, ...awareness, ...letters, ...FIXED];
 }
+
+/** Обзорные виджеты (1.18.1): уязвимости и риски — если их системные реестры есть и не в архиве. */
+async function overviewRefs(db: Db): Promise<WidgetRef[]> {
+  const regs = await db.register.findMany({ where: { systemKey: { in: [VULN_REGISTER_KEY, RISK_REGISTER_KEY] }, archivedAt: null, deletedAt: null }, select: { id: true, name: true, systemKey: true } });
+  const vulns = regs.find((r) => r.systemKey === VULN_REGISTER_KEY);
+  const risks = regs.find((r) => r.systemKey === RISK_REGISTER_KEY);
+  return [
+    ...(vulns ? [{ key: VULNS_TREND_WIDGET, title: 'Уязвимости за 12 недель', kind: 'timeline' as const, source: vulns.name, registerId: vulns.id }] : []),
+    ...(risks ? [{ key: RISKS_KEY_WIDGET, title: 'Ключевые риски', kind: 'list' as const, source: risks.name, registerId: risks.id }] : []),
+    { key: TASKS_STATUS_WIDGET, title: 'Задачи по статусам', kind: 'bars', source: 'Задачи', registerId: null },
+    { key: TASKS_WORKLOAD_WIDGET, title: 'Загрузка сотрудников', kind: 'bars', source: 'Задачи', registerId: null },
+  ];
+}
+
+async function overviewWidget(db: Db, key: string): Promise<WidgetData> {
+  const ref = (await overviewRefs(db)).find((w) => w.key === key);
+  if (!ref) throw notFound('Виджет');
+  const today = todayIso();
+  const base = { ...ref, link: null, total: null, rows: [], stats: [], items: [] };
+  if (key === VULNS_TREND_WIDGET) return { ...base, link: '/vulns', ...(await vulnsTrend(db, today)) };
+  if (key === TASKS_STATUS_WIDGET) {
+    const rows = await tasksByStatus(db);
+    return { ...base, link: '/tasks?scope=all', rows, total: rows.reduce((s, r) => s + r.count, 0) };
+  }
+  if (key === TASKS_WORKLOAD_WIDGET) {
+    const w = await tasksWorkload(db, today);
+    // Больше десяти человек — в подписи, сколько не показано.
+    const more = w.people - WORKLOAD_PEOPLE;
+    return { ...base, link: '/tasks?scope=all', rows: w.rows, total: w.total, stats: more > 0 ? [{ label: 'Ещё сотрудников', value: more, tone: null, link: '/tasks?scope=all' }] : [] };
+  }
+  const reg = await systemRegister(db, RISK_REGISTER_KEY);
+  if (!reg) throw notFound('Виджет');
+  return { ...base, ...(await keyRisks(db, reg, today)) };
+}
+const OVERVIEW_KEYS: readonly string[] = [VULNS_TREND_WIDGET, TASKS_STATUS_WIDGET, TASKS_WORKLOAD_WIDGET, RISKS_KEY_WIDGET];
 
 /** Нет действующего основания: канал открыт, а разрешения нет или оно истекло. */
 const NO_BASIS = ['none', 'expired'];
@@ -413,6 +449,7 @@ export async function widgetData(db: Db, key: string): Promise<WidgetData> {
   if (key === AWARENESS_RETAKE_WIDGET || key === AWARENESS_DEPT_WIDGET) return awarenessWidget(db, key);
   if (key === AWARENESS_NEXT_WIDGET) return nextMailingWidget(db, todayIso());
   if (key === DUTY_NOW_WIDGET) return dutyNowWidget(db);
+  if (OVERVIEW_KEYS.includes(key)) return overviewWidget(db, key);
   const fixed = FIXED.find((w) => w.key === key);
   if (!fixed) throw notFound('Виджет');
   const rows = key === 'tasks.categories' ? await tasksByCategory(db) : key === 'documents.status' ? await documentsByStatus(db) : await evidenceByState(db);

@@ -1,3 +1,4 @@
+import { FormError } from '../../components/FormError';
 import { Overlay } from '../../components/Overlay';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -36,7 +37,6 @@ export function ImportDialog({ reg, preview, file, onClose }: { reg: RegisterDet
       toast(`Импорт применён: добавлено ${r.added}, изменено ${r.updated}${r.skipped ? `, пропущено строк с ошибками ${r.skipped}` : ''}`);
       onClose();
     },
-    onError: (e) => toast(e instanceof Error ? e.message : 'Не удалось применить', 'error'),
   });
   const cancel = async () => {
     try {
@@ -159,6 +159,7 @@ export function ImportDialog({ reg, preview, file, onClose }: { reg: RegisterDet
               )}
           </div>
         )}
+        <FormError error={apply.error} text="Не удалось применить" />
         <div className="row end">
           <button className="btn" type="button" onClick={() => void cancel()} disabled={apply.isPending}>Отмена</button>
           {file && <button className="btn" type="button" onClick={() => setComparing(true)} disabled={apply.isPending}

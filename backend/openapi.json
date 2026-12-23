@@ -15846,6 +15846,470 @@
         }
       }
     },
+    "/api/v1/roles/{id}/permissions": {
+      "put": {
+        "summary": "Изменить права роли одним сохранением: всё или ничего; version — версия роли на экране (разошлась — 409)",
+        "tags": [
+          "roles"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "changes": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "ib.work",
+                            "records.edit",
+                            "records.delete",
+                            "registers.manage",
+                            "tasks.delete",
+                            "tasks.assign",
+                            "tasks.review",
+                            "tasks.status.override",
+                            "tasks.report",
+                            "vulns.deadlines",
+                            "data.delete",
+                            "evidence.review",
+                            "docs.manage",
+                            "docs.delete",
+                            "awareness.delete",
+                            "docs.approve.head",
+                            "settings.manage",
+                            "users.manage",
+                            "history.view",
+                            "audit.view",
+                            "assessment.manage",
+                            "duty.manage",
+                            "reports.view",
+                            "reports.soc",
+                            "reports.manage",
+                            "monitor.kiosk"
+                          ]
+                        },
+                        "granted": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "granted"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "version",
+                  "changes"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "isSystem": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ib.work",
+                          "records.edit",
+                          "records.delete",
+                          "registers.manage",
+                          "tasks.delete",
+                          "tasks.assign",
+                          "tasks.review",
+                          "tasks.status.override",
+                          "tasks.report",
+                          "vulns.deadlines",
+                          "data.delete",
+                          "evidence.review",
+                          "docs.manage",
+                          "docs.delete",
+                          "awareness.delete",
+                          "docs.approve.head",
+                          "settings.manage",
+                          "users.manage",
+                          "history.view",
+                          "audit.view",
+                          "assessment.manage",
+                          "duty.manage",
+                          "reports.view",
+                          "reports.soc",
+                          "reports.manage",
+                          "monitor.kiosk"
+                        ]
+                      }
+                    },
+                    "lockedPermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ib.work",
+                          "records.edit",
+                          "records.delete",
+                          "registers.manage",
+                          "tasks.delete",
+                          "tasks.assign",
+                          "tasks.review",
+                          "tasks.status.override",
+                          "tasks.report",
+                          "vulns.deadlines",
+                          "data.delete",
+                          "evidence.review",
+                          "docs.manage",
+                          "docs.delete",
+                          "awareness.delete",
+                          "docs.approve.head",
+                          "settings.manage",
+                          "users.manage",
+                          "history.view",
+                          "audit.view",
+                          "assessment.manage",
+                          "duty.manage",
+                          "reports.view",
+                          "reports.soc",
+                          "reports.manage",
+                          "monitor.kiosk"
+                        ]
+                      }
+                    },
+                    "forbiddenPermissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "ib.work",
+                          "records.edit",
+                          "records.delete",
+                          "registers.manage",
+                          "tasks.delete",
+                          "tasks.assign",
+                          "tasks.review",
+                          "tasks.status.override",
+                          "tasks.report",
+                          "vulns.deadlines",
+                          "data.delete",
+                          "evidence.review",
+                          "docs.manage",
+                          "docs.delete",
+                          "awareness.delete",
+                          "docs.approve.head",
+                          "settings.manage",
+                          "users.manage",
+                          "history.view",
+                          "audit.view",
+                          "assessment.manage",
+                          "duty.manage",
+                          "reports.view",
+                          "reports.soc",
+                          "reports.manage",
+                          "monitor.kiosk"
+                        ]
+                      }
+                    },
+                    "service": {
+                      "type": "boolean"
+                    },
+                    "activeUserCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "userCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "changed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "description",
+                    "isSystem",
+                    "version",
+                    "permissions",
+                    "lockedPermissions",
+                    "forbiddenPermissions",
+                    "service",
+                    "activeUserCount",
+                    "userCount",
+                    "changed",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roles/{id}/permissions/{code}": {
       "put": {
         "summary": "Выдать или снять право у роли",
@@ -24224,11 +24688,18 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "key": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
                                 "label",
-                                "count"
+                                "count",
+                                "key"
                               ],
                               "additionalProperties": false
                             }
@@ -41010,6 +41481,421 @@
                   },
                   "required": [
                     "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/registers/{id}/history": {
+      "get": {
+        "summary": "История изменений записей реестра, новые — сверху",
+        "tags": [
+          "register-records"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "actor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "fullName": {
+                                    "type": "string"
+                                  },
+                                  "login": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "fullName",
+                                  "login"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          },
+                          "via": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fieldId": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "from": {
+                                  "type": "string"
+                                },
+                                "to": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "fieldId",
+                                "label",
+                                "from",
+                                "to"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "record": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "actor",
+                          "action",
+                          "summary",
+                          "via",
+                          "changes",
+                          "reason",
+                          "record"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
                   ],
                   "additionalProperties": false
                 }
@@ -61948,6 +62834,44 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "byCrit": {
+                            "type": "object",
+                            "properties": {
+                              "critical": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "high": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "medium": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "low": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "nearestDue": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "lastScan": {
                             "anyOf": [
                               {
@@ -62027,6 +62951,8 @@
                           "notHandedOver",
                           "fixed",
                           "total",
+                          "byCrit",
+                          "nearestDue",
                           "lastScan",
                           "scans",
                           "scanAgeDays",
@@ -62121,6 +63047,523 @@
                     "scanMaxAgeDays",
                     "staleNodes",
                     "awaiting"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vulns/metrics": {
+      "get": {
+        "summary": "Показатели обзора: устранено за 30 дней, выполнение сроков за 90 дней, эскалации, 12 недель, последний импорт",
+        "tags": [
+          "vulns"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "today": {
+                      "type": "string"
+                    },
+                    "fixed": {
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "previous": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "undated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "count",
+                        "previous",
+                        "undated"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "onTime": {
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "levels": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "critical",
+                                  "high",
+                                  "medium",
+                                  "low"
+                                ]
+                              },
+                              "onTime": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "late": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "overdue": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "total": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "percent": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "level",
+                              "onTime",
+                              "late",
+                              "overdue",
+                              "total",
+                              "percent"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "levels"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "escalations": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "recordId": {
+                                "type": "string"
+                              },
+                              "nodeId": {
+                                "type": "string"
+                              },
+                              "nodeLabel": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "crit": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "critical",
+                                      "high",
+                                      "medium",
+                                      "low"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "due": {
+                                "type": "string"
+                              },
+                              "daysOverdue": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "escalatedOn": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "recordId",
+                              "nodeId",
+                              "nodeLabel",
+                              "number",
+                              "title",
+                              "crit",
+                              "due",
+                              "daysOverdue",
+                              "escalatedOn"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "open": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "overdue": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "fixed": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "open",
+                          "overdue",
+                          "fixed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "lastImport": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "scanId": {
+                              "type": "string"
+                            },
+                            "nodeId": {
+                              "type": "string"
+                            },
+                            "nodeLabel": {
+                              "type": "string"
+                            },
+                            "scanDate": {
+                              "type": "string"
+                            },
+                            "fileName": {
+                              "type": "string"
+                            },
+                            "createdAt": {
+                              "type": "string"
+                            },
+                            "createdBy": {
+                              "type": "string"
+                            },
+                            "handedOver": {
+                              "type": "boolean"
+                            },
+                            "findings": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "created": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reopened": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "gone": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "scanId",
+                            "nodeId",
+                            "nodeLabel",
+                            "scanDate",
+                            "fileName",
+                            "createdAt",
+                            "createdBy",
+                            "handedOver",
+                            "findings",
+                            "created",
+                            "reopened",
+                            "gone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "today",
+                    "fixed",
+                    "onTime",
+                    "escalations",
+                    "series",
+                    "lastImport"
                   ],
                   "additionalProperties": false
                 }
@@ -75392,7 +76835,7 @@
         }
       },
       "post": {
-        "summary": "Поставить задачу. С mail.raw — задача из письма (категория «Почта», письмо сохраняется)",
+        "summary": "Поставить задачу. Без categoryId — категория «Без категории», без priorityId — «Обычный». С mail.raw — задача из письма (категория «Почта», письмо сохраняется)",
         "tags": [
           "tasks"
         ],
@@ -105082,6 +106525,12 @@
                               "null"
                             ]
                           },
+                          "stageSince": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "waitingForMe": {
                             "type": "boolean"
                           },
@@ -105172,6 +106621,7 @@
                           "statusName",
                           "stage",
                           "stageName",
+                          "stageSince",
                           "waitingForMe",
                           "holders",
                           "partiesDue",
@@ -105658,6 +107108,12 @@
                               ]
                             },
                             "stageName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "stageSince": {
                               "type": [
                                 "string",
                                 "null"
@@ -107375,6 +108831,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -108093,6 +109550,12 @@
                       ]
                     },
                     "stageName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "stageSince": {
                       "type": [
                         "string",
                         "null"
@@ -109810,6 +111273,7 @@
                     "statusName",
                     "stage",
                     "stageName",
+                    "stageSince",
                     "waitingForMe",
                     "holders",
                     "partiesDue",
@@ -110249,6 +111713,12 @@
                               ]
                             },
                             "stageName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "stageSince": {
                               "type": [
                                 "string",
                                 "null"
@@ -111966,6 +113436,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -112428,6 +113899,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -114140,6 +115617,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -114592,6 +116070,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -116304,6 +117788,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -116764,6 +118249,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -118476,6 +119967,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -118907,6 +120399,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -120619,6 +122117,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -121062,6 +122561,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -122774,6 +124279,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -123216,6 +124722,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -124928,6 +126440,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -125353,6 +126866,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -127065,6 +128584,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -127519,6 +129039,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -129231,6 +130757,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -129697,6 +131224,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -131409,6 +132942,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -131876,6 +133410,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -133588,6 +135128,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -134030,6 +135571,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -135742,6 +137289,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -136201,6 +137749,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -137913,6 +139467,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -138364,6 +139919,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -140076,6 +141637,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -140529,6 +142091,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -142241,6 +143809,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -142683,6 +144252,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -144395,6 +145970,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -144849,6 +146425,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -146561,6 +148143,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -147027,6 +148610,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -148739,6 +150328,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -149181,6 +150771,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -150893,6 +152489,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -151346,6 +152943,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -153058,6 +154661,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -153510,6 +155114,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -155222,6 +156832,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -155254,6 +156865,453 @@
                   },
                   "required": [
                     "document"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/document-controls": {
+      "get": {
+        "summary": "Механизмы контроля всех утверждённых документов: ближайшая проверка и незакрытая задача (1.18.1)",
+        "tags": [
+          "documents"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "overdue",
+                "soon",
+                "none"
+              ]
+            },
+            "in": "query",
+            "name": "due",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "clause": {
+                            "type": "string"
+                          },
+                          "requirement": {
+                            "type": "string"
+                          },
+                          "mechanism": {
+                            "type": "string"
+                          },
+                          "executorUnit": {
+                            "type": "string"
+                          },
+                          "document": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "owner": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number",
+                              "title",
+                              "owner"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "checks": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "cadenceLabel": {
+                                  "type": "string"
+                                },
+                                "assignee": {
+                                  "type": "string"
+                                },
+                                "noAssignee": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "cadenceLabel",
+                                "assignee",
+                                "noAssignee"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "next": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "openTask": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "due": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "number",
+                                  "due"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "overdue": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "position",
+                          "clause",
+                          "requirement",
+                          "mechanism",
+                          "executorUnit",
+                          "document",
+                          "checks",
+                          "next",
+                          "openTask",
+                          "overdue"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "overdue": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "soon": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "none": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "all",
+                        "overdue",
+                        "soon",
+                        "none"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "nextCursor",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }
@@ -159055,6 +161113,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -160767,6 +162831,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -161214,6 +163279,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -162926,6 +164997,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -163356,6 +165428,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -165068,6 +167146,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -165510,6 +167589,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -167222,6 +169307,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -167648,6 +169734,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -169360,6 +171452,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -169786,6 +171879,12 @@
                                 "null"
                               ]
                             },
+                            "stageSince": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "waitingForMe": {
                               "type": "boolean"
                             },
@@ -171498,6 +173597,7 @@
                             "statusName",
                             "stage",
                             "stageName",
+                            "stageSince",
                             "waitingForMe",
                             "holders",
                             "partiesDue",
@@ -211537,6 +213637,420 @@
                     "versionNo",
                     "lang",
                     "parts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/awareness/plan": {
+      "get": {
+        "summary": "План года по месяцам (плановые и срочные рассылки, тесты INDIGO) и средний результат по подразделениям с порогом «Хорошо»",
+        "tags": [
+          "awareness-letters"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
+            },
+            "in": "query",
+            "name": "year",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "year": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "today": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "planned",
+                              "urgent",
+                              "test"
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "done",
+                              "late",
+                              "planned"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "letterId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "attempts": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "kind",
+                          "state",
+                          "title",
+                          "letterId",
+                          "attempts",
+                          "average"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "results": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "threshold": {
+                              "type": "number"
+                            },
+                            "average": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "attempts": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "link": {
+                              "type": "string"
+                            },
+                            "departments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "average": {
+                                    "type": "number"
+                                  },
+                                  "below": {
+                                    "type": "boolean"
+                                  },
+                                  "link": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "average",
+                                  "below",
+                                  "link"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "threshold",
+                            "average",
+                            "attempts",
+                            "link",
+                            "departments"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "year",
+                    "today",
+                    "items",
+                    "results"
                   ],
                   "additionalProperties": false
                 }

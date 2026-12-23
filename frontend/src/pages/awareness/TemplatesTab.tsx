@@ -8,11 +8,13 @@ import { ApiError } from '../../api/client';
 import { awarenessApi, awarenessKeys, type Template, type TemplateItem } from '../../api/awareness';
 import { DetailPanel } from '../../components/DetailPanel';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { ConfirmDialog, type ConfirmAsk } from '../settings/ConfirmDialog';
 import { BilingualFields, EMPTY_TEXTS, HEAD_KEYS, sameTexts, textsOf, type Texts } from './editor';
 import { FromTemplateDialog } from './FromTemplateDialog';
 import { MailPreview } from './MailPreview';
 import { ruDateTime, templateVariables } from './logic';
+import { EmptyRow, LoadError, SkeletonRows } from '../../components/TableState';
 
 const NEW = 'new';
 
@@ -60,7 +62,6 @@ function TemplatePanel({ id, onClose, onOpen }: { id: string; onClose: () => voi
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') setConflict(true);
-      else toast(err instanceof Error ? err.message : 'Не удалось сохранить шаблон', 'error');
     },
   });
   const archive = useMutation({
@@ -70,7 +71,6 @@ function TemplatePanel({ id, onClose, onOpen }: { id: string; onClose: () => voi
       await qc.invalidateQueries({ queryKey: awarenessKeys.templates });
       toast(x.archived ? 'Шаблон в архиве' : 'Шаблон возвращён из архива');
     },
-    onError: (err) => toast(err instanceof Error ? err.message : 'Не удалось', 'error'),
   });
   const close = () => {
     if (dirty) setAsk({ title: 'Закрыть без сохранения?', text: 'Изменения в шаблоне не сохранены.', confirm: 'Закрыть', run: onClose });
@@ -79,7 +79,8 @@ function TemplatePanel({ id, onClose, onOpen }: { id: string; onClose: () => voi
 
   const footer = (
     <>
-      {editable && <button className="btn primary" type="button" disabled={save.isPending || !dirty || !title.trim()} onClick={() => save.mutate()}>{isNew ? 'Создать шаблон' : 'Сохранить'}</button>}
+      {!save.isPending && !archive.isPending && <FormError error={save.error ?? archive.error} skip={['VERSION_CONFLICT']} />}
+      {editable && <button className="btn primary" type="button" disabled={save.isPending || !dirty || !title.trim()} onClick={() => { archive.reset(); save.mutate(); }}>{isNew ? 'Создать шаблон' : 'Сохранить'}</button>}
       {t && !t.archived && <button className="btn" type="button" disabled={dirty} title={dirty ? 'Сначала сохраните изменения' : undefined} onClick={() => setFromOpen(true)}>Письмо из шаблона</button>}
       <span className="grow" />
       {t && !t.archived && (
@@ -87,7 +88,7 @@ function TemplatePanel({ id, onClose, onOpen }: { id: string; onClose: () => voi
           onClick={() => setAsk({
             title: 'Отправить шаблон в архив?',
             text: t.rules ? `Шаблон выбран в правилах расписания: ${t.rules}. Они будут создавать задачи без черновика.` : 'Шаблон нельзя будет выбрать для новых писем и правил.',
-            confirm: 'В архив', run: () => { setAsk(null); archive.mutate(true); },
+            confirm: 'В архив', run: () => { setAsk(null); save.reset(); archive.mutate(true); },
           })}>В архив</button>
       )}
       {t?.archived && <button className="btn ghost" type="button" disabled={archive.isPending} onClick={() => archive.mutate(false)}>Из архива</button>}
@@ -104,7 +105,7 @@ function TemplatePanel({ id, onClose, onOpen }: { id: string; onClose: () => voi
         {t.rules > 0 && <span className="chip acc">в правилах: {t.rules}</span>}
       </>}
       footer={footer}>
-      {q.isError && <div className="form-error">{q.error.message}</div>}
+      {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
       {conflict && (
         <div className="note conflict" role="alert">
           Шаблон изменил другой пользователь — ваши изменения не сохранены.
@@ -197,14 +198,15 @@ export function TemplatesTab() {
         <button className="btn" type="button" onClick={() => setFromOpen(true)}>Письмо из шаблона</button>
         <button className="btn primary" type="button" onClick={() => select(NEW)}>Новый шаблон</button>
       </div>
-      {list.isError && <div className="form-error">{list.error.message}</div>}
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <section className="panel">
         <div className="tbl-wrap">
           <table className="docs-tbl aw-letters" data-testid="templates-table">
             <thead><tr><th scope="col">Шаблон</th><th scope="col">Переменные</th><th scope="col">Правил</th><th scope="col" /><th scope="col">Изменён</th></tr></thead>
             <tbody>
               {items.map(row)}
-              {list.isSuccess && items.length === 0 && <tr><td colSpan={5} className="hint">{search || archived ? 'Ничего не найдено' : 'Шаблонов пока нет'}</td></tr>}
+              {list.isPending && <SkeletonRows span={5} />}
+              {list.isSuccess && items.length === 0 && <EmptyRow span={5}>{search || archived ? 'Ничего не найдено' : 'Шаблонов пока нет'}</EmptyRow>}
             </tbody>
           </table>
         </div>

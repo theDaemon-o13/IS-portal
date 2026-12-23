@@ -108,8 +108,8 @@ describe('Цепочки задач (1.7.0)', () => {
     const chain = await makeChain(theme);
     await openBoard();
     await ui.click($.button('+ Задача'), '«+ Задача»');
-    await ui.waitFor(`!!document.querySelector('form.quick input[aria-label="Новая задача"]')`, 'окно новой задачи');
-    await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, `RE: ${theme}`);
+    await ui.waitFor(`!!${$.field('Тема задачи', `document.querySelector('form.quick')`)}`, 'окно новой задачи');
+    await ui.type($.field('Тема задачи', `document.querySelector('form.quick')`), `RE: ${theme}`);
     await ui.waitFor(`!!${suggestItem(theme)}`, 'подсказка «Похоже на цепочку»');
     assert.match(await ui.text(suggestItem(theme)), /1 задача, 0 выполнено/);
     await ui.click($.button('Добавить в цепочку', suggestItem(theme)));
@@ -178,8 +178,8 @@ describe('Цепочки задач (1.7.0)', () => {
     assert.equal(closed.status, 'closed');
     await openBoard();
     await ui.click($.button('+ Задача'), '«+ Задача»');
-    await ui.waitFor(`!!document.querySelector('form.quick input[aria-label="Новая задача"]')`, 'окно новой задачи');
-    await ui.type(`document.querySelector('input[aria-label="Новая задача"]')`, `Отв: ${theme}`);
+    await ui.waitFor(`!!${$.field('Тема задачи', `document.querySelector('form.quick')`)}`, 'окно новой задачи');
+    await ui.type($.field('Тема задачи', `document.querySelector('form.quick')`), `Отв: ${theme}`);
     await ui.waitFor(`!!${suggestItem(theme)}`, 'подсказка с закрытой цепочкой');
     assert.match(await ui.text(suggestItem(theme)), /закрыта, есть незавершённые задачи/);
     await ui.click($.button('Вернуть в работу и добавить', suggestItem(theme)));

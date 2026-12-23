@@ -295,7 +295,7 @@ describe('права раздела по HTTP', () => {
       };
       const [S, H, R] = [await login(staff.login), await login(head.login), await login(reader.login)];
       const one = await rec(tx, x, node.id, CRITICAL_CVE);
-      for (const url of ['/api/v1/vulns/overview', `/api/v1/vulns/nodes/${node.id}/records`, `/api/v1/vulns/nodes/${node.id}/scans`, `/api/v1/vulns/scans/${a.scanId}`, `/api/v1/vulns/records/${one.dto.id}`]) {
+      for (const url of ['/api/v1/vulns/overview', '/api/v1/vulns/metrics', `/api/v1/vulns/nodes/${node.id}/records`, `/api/v1/vulns/nodes/${node.id}/scans`, `/api/v1/vulns/scans/${a.scanId}`, `/api/v1/vulns/records/${one.dto.id}`]) {
         expect((await app.inject({ url, headers: R })).statusCode, url).toBe(403);
         const ok = await app.inject({ url, headers: S });
         expect(ok.statusCode, `${url}: ${ok.body.slice(0, 300)}`).toBe(200);

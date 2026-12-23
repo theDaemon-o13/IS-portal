@@ -10,6 +10,7 @@ import { TemporaryPasswordDialog } from './TemporaryPasswordDialog';
 import { UserSessionsDialog } from './UserSessionsDialog';
 import { keys, useAction } from './useAction';
 import { Select } from '../../components/Select';
+import { SkeletonRows } from '../../components/TableState';
 
 interface Draft {
   fullName: string;
@@ -169,7 +170,7 @@ export function UsersTable({ canEdit }: { canEdit: boolean }) {
         <table className="cat-tbl users-tbl">
           <thead><tr><th scope="col">Пользователь</th><th scope="col">Должность</th><th scope="col">Роли</th><th scope="col">Статус</th><th scope="col" /></tr></thead>
           <tbody>
-            {users.isPending && <tr><td colSpan={5} className="hint">Загрузка…</td></tr>}
+            {users.isPending && <SkeletonRows span={5} />}
             {rows.map((u) => {
               const self = u.id === me.id;
               if (canEdit && editId === u.id) {

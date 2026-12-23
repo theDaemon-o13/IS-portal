@@ -493,7 +493,7 @@ table.recs tr.archived td{color:var(--faint)}
 .arch-btn{margin-left:4px}
 .arch-note{margin-bottom:12px}
 .task-form{display:grid;gap:10px}
-.task-form label,.mail-draft label{display:grid;gap:5px;font-size:12px;color:var(--muted);font-weight:500}
+.task-form label,.mail-draft label,.new-task .quick>label{display:grid;gap:5px;font-size:12px;color:var(--muted);font-weight:500}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 textarea.inp{min-height:90px;resize:vertical;font:inherit;line-height:1.45}
 textarea.inp.auto-grow{min-height:calc(6 * 1.45em + 18px);max-height:70vh;overflow-y:auto}
@@ -577,6 +577,9 @@ table.checks th,table.checks td{padding:7px 10px}
 .file-b{border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
 .clip{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
 .ev-prev{margin-top:10px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--fill-2);padding:12px;max-height:62vh;overflow:auto;display:grid;gap:10px;align-content:start}
+/* Высота известна до загрузки файла: лист А4, но не выше 62 % окна. Загрузка, страницы и ошибка — внутри рамки,
+   поэтому содержимое под предпросмотром не сдвигается (1.18.1). */
+.ev-prev:not([data-preview="none"]){aspect-ratio:210/297}
 .ev-prev img,.ev-prev canvas{width:100%;height:auto;border-radius:6px;display:block;background:#FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 /* Просмотрщик на весь экран (1.4.0, шаг 8): панель сверху, страница по центру, прокрутка — внутри. */
 .viewer{position:fixed;inset:0;z-index:80;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--bg);outline:none}

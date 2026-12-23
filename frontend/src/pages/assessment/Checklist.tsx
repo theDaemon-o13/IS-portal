@@ -10,6 +10,7 @@ import { formatDateTime } from '../settings/logic';
 import { GapTaskDialog } from './GapTaskDialog';
 import { changedText, LEVELS, levelName, logText, n1, type Section, sectionsOf, taskState } from './logic';
 import { Select } from '../../components/Select';
+import { SkeletonBlock } from '../../components/TableState';
 
 /** Ответ сервера — в кэш оценки: ответ раздела, итог и версия оценки. */
 function applySaved(old: Assessment | undefined, code: string, res: SaveAnswerResult): Assessment | undefined {
@@ -50,7 +51,7 @@ function useSaveAnswer(a: Assessment) {
 
 function SectionHistory({ a, code }: { a: Assessment; code: string }) {
   const h = useQuery({ queryKey: akeys.history(a.id, code), queryFn: () => assessmentsApi.history(a.id, code) });
-  if (h.isPending) return <div className="hint">Загрузка…</div>;
+  if (h.isPending) return <SkeletonBlock />;
   if (h.isError) return <div className="hint">Не удалось загрузить историю: {h.error.message}</div>;
   if (!h.data.items.length) return <div className="hint">Изменений ещё не было.</div>;
   return (

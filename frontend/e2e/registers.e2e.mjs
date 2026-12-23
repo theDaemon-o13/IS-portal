@@ -402,7 +402,9 @@ describe('Записи', () => {
     assert.match((await ui.request(m, 'GET', 'sort=')).url, /dir=desc/);
     await ui.waitFor(`document.querySelector('table.recs tbody tr.rec-row')?.textContent.includes('Второй инцидент')`, 'больше баллов — выше');
 
+    await ui.click(`document.querySelector('button[aria-label="Столбцы таблицы"]')`);
     await ui.select(`document.querySelector('#rec-pin')`, '2');
+    await ui.click($.button('Готово'));
     // Столбец с галочками закреплён всегда (слева, 0px); закреплённые столбцы данных — правее него.
     await ui.waitFor(`document.querySelectorAll('table.recs thead th.pin:not(.pick-col)').length === 2`, 'закреплены 2 столбца');
     assert.equal(await ui.evaluate(`document.querySelector('table.recs thead th.pick-col').style.left`), '0px');
@@ -410,6 +412,80 @@ describe('Записи', () => {
     const lefts = await ui.evaluate(`[...document.querySelectorAll('table.recs thead th.pin:not(.pick-col)')].map((th) => Math.round(parseFloat(th.style.left)))`);
     assert.equal(lefts[0], pickW, 'первый закреплённый — сразу за галочками');
     assert.ok(lefts[1] > lefts[0]);
+  });
+
+  it('ячейка правится на месте: Enter, Tab, Esc, ошибка и чужая правка (409) — у самой ячейки (1.18.1)', async () => {
+    const reg = await makeRegister('ячейки', [{ label: 'Баллы', type: 'number' }, { label: 'Канал', type: 'text' }]);
+    const rec = await makeRecord(reg, { Наименование: 'Правка на месте', Баллы: 1, Канал: 'почта' });
+    await openReg(reg, 'records');
+    const cell = (label) => `(() => { const i = [...document.querySelectorAll('table.recs thead th')].findIndex((th) => th.textContent.trim().startsWith(${JSON.stringify(label)})); return ${recRow('Правка на месте')}?.children[i]; })()`;
+    const edit = `document.querySelector('[data-testid=cell-edit]')`;
+    const input = `${edit}?.querySelector('input')`;
+    await ui.waitFor(`!!${cell('Баллы')}`, 'строка');
+
+    await ui.dblclick(cell('Баллы'), 'двойной щелчок по «Баллы»');
+    await ui.waitFor(`document.activeElement === ${input}`, 'поле в ячейке');
+    assert.equal(await ui.evaluate(`!!${drawer}`), false, 'карточка не открылась');
+    // Первый PATCH с этой отметки — уже с верным числом: с ошибкой запрос не уходит.
+    const m = ui.mark();
+    await ui.type(input, 'много');
+    await ui.press('Enter');
+    await ui.waitFor(`${edit}?.textContent.includes('Нужно число')`, 'ошибка под ячейкой');
+    await ui.type(input, '7,5');
+    await ui.press('Tab');
+    const patch = await ui.request(m, 'PATCH', rec.id);
+    assert.equal(patch.status, 200);
+    assert.deepEqual(Object.values(patch.json.values), [7.5], 'уходит только это поле');
+    await ui.waitFor(`document.activeElement === ${input} && ${input}.value === 'почта'`, 'Tab — следующая ячейка');
+    assert.match(await ui.text(cell('Баллы')), /7,5/);
+
+    await ui.type(input, 'не сохранять');
+    await ui.press('Escape');
+    await ui.waitFor(`!${edit} && ${cell('Канал')}.textContent.trim() === 'почта'`, 'Esc — отмена');
+
+    // Запись тем временем изменил другой: версия на экране старая.
+    const now = await api('GET', `/api/v1/register-records/${rec.id}`);
+    await api('PATCH', `/api/v1/register-records/${rec.id}`, { version: now.version, values: { [reg.fields.find((f) => f.label === 'Канал').id]: 'телефон' } });
+    await ui.dblclick(cell('Баллы'), 'снова «Баллы»');
+    await ui.type(input, '9');
+    await ui.press('Enter');
+    await ui.waitFor(`${edit}?.textContent.includes('изменил другой пользователь')`, '409 — у ячейки');
+    await ui.click($.button('Перечитать', edit));
+    await ui.waitFor(`${cell('Канал')}.textContent.trim() === 'телефон' && ${input}.value === '7,5'`, 'свежие значения');
+    await ui.press('Escape');
+    await ui.waitFor(`!${edit}`, 'правка закрыта');
+    await ui.click(cell('Баллы'), 'одинарный щелчок');
+    await ui.waitFor(`!!${drawer}?.querySelector('form.recform')`, 'карточка');
+  });
+
+  it('меню столбца: скрыть и вернуть; «Аналитика» открывает записи с фильтром; «История» — все записи (1.18.1)', async () => {
+    const reg = await makeRegister('вкладки', [{ label: 'Уровень', type: 'select', options: ['Высокий', 'Низкий'], analyticsRole: 'dimension' }]);
+    await makeRecord(reg, { Наименование: 'Важная', Уровень: 'Высокий' });
+    await makeRecord(reg, { Наименование: 'Без уровня' });
+    await openReg(reg, 'records');
+    const th = `[...document.querySelectorAll('table.recs thead th')].find((t) => t.textContent.trim().startsWith('Уровень'))`;
+    await ui.waitFor(`!!${th}`, 'столбец');
+    await ui.click(`${th}.querySelector('.th-menu')`, 'меню столбца');
+    await ui.click($.button('Скрыть столбец'));
+    await ui.waitFor(`!${th}`, 'столбец скрыт');
+    await ui.reload('скрытый столбец запоминается');
+    await ui.waitFor(`!!${recRow('Важная')} && !${th}`, 'и после обновления');
+    await ui.click(`document.querySelector('button[aria-label="Столбцы таблицы"]')`);
+    await ui.click($.button('Показать все'));
+    await ui.waitFor(`!!${th}`, 'столбец вернулся');
+    await ui.click($.button('Готово'));
+
+    await ui.click(tab('Аналитика'));
+    const bar = `[...document.querySelectorAll('[data-testid=register-analytics] a')].find((a) => a.textContent.startsWith('Высокий'))`;
+    await ui.waitFor(`${bar}?.querySelector('.bar-n').textContent === '1'`, 'распределение');
+    await ui.click(bar, '«Высокий»');
+    await ui.waitFor(`!!document.querySelector('[data-testid=record-filter]') && !!${recRow('Важная')} && !${recRow('Без уровня')}`, 'записи с фильтром');
+
+    await ui.click(tab('История'));
+    const hist = `document.querySelector('[data-testid=register-history]')`;
+    await ui.waitFor(`${hist}?.querySelectorAll('.hist-item').length === 2 && ${hist}.querySelector('.hist-item').textContent.includes('Без уровня')`, 'новые сверху');
+    await ui.click(`${hist}.querySelector('.hist-item button')`);
+    await ui.waitFor(`${drawer}?.textContent.includes('Без уровня')`, 'из истории — в карточку');
   });
 
   it('архив, возврат и удаление записи', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScanSummary } from '../../api/vulns';
-import { applyLabel, defaultSelection, dueHint, lastScanOf, parseView, scanAgeText, selectionBody, sumStats, toggleAll, toggleOne, viewPath } from './logic';
+import { applyLabel, defaultSelection, dueHint, groupOutlook, lastScanOf, parseView, scanAgeText, selectionBody, sumStats, toggleAll, toggleOne, trendText, viewPath } from './logic';
 
 const item = (key: string) => ({ key }) as ScanSummary['groups']['new'][number];
 const summary = {
@@ -42,9 +42,9 @@ describe('раздел «Уязвимости»: логика', () => {
 
   it('счётчики группы и последний скан', () => {
     const n = (o: number, last: string | null) => ({
-      open: o, overdue: 1, critical: 2, notHandedOver: 3, lastScan: last ? { id: last, scanDate: last, handedOver: false } : null,
+      open: o, overdue: 1, critical: 2, notHandedOver: 3, soon: 1, lastScan: last ? { id: last, scanDate: last, handedOver: false } : null,
     });
-    expect(sumStats([n(1, null), n(2, null)])).toEqual({ open: 3, overdue: 2, critical: 4, notHandedOver: 6 });
+    expect(sumStats([n(1, null), n(2, null)])).toEqual({ open: 3, overdue: 2, critical: 4, notHandedOver: 6, soon: 2 });
     const list = [n(1, '2026-10-01'), n(1, null), n(1, '2026-10-15')] as never[];
     expect(lastScanOf(list)?.scanDate).toBe('2026-10-15');
     expect(lastScanOf([])).toBeNull();
@@ -77,5 +77,16 @@ describe('импорт скана: «Были удалены» (1.6.1)', () => {
     s = toggleOne(s, 'deleted', 'x');
     expect(selectionBody(s).deleted).toEqual(['x']);
     expect(applyLabel(s)).toBe('Загрузить: заново 1');
+  });
+
+  it('группа: открытые по Критичности и ближайший срок; подпись тренда', () => {
+    const st = (critical: number, low: number, nearestDue: string | null) => ({ byCrit: { critical, high: 0, medium: 0, low }, nearestDue });
+    const look = groupOutlook([st(2, 1, '2026-12-31'), st(1, 0, null), st(0, 4, '2026-12-25')]);
+    expect(look.nearestDue).toBe('2026-12-25');
+    expect(look.parts.map((p) => [p.key, p.count])).toEqual([['critical', 3], ['high', 0], ['medium', 0], ['low', 5]]);
+    expect(groupOutlook([]).nearestDue).toBeNull();
+    expect([trendText(5, 2, 30), trendText(1, 4, 30), trendText(0, 0, 30)]).toEqual([
+      'на 3 больше, чем за предыдущие 30 дн.', 'на 3 меньше, чем за предыдущие 30 дн.', 'столько же, сколько за предыдущие 30 дн.',
+    ]);
   });
 });

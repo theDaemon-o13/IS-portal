@@ -4,6 +4,7 @@ import { sessionsApi } from '../../api/client';
 import { useMe } from '../../auth/useMe';
 import { SessionsList } from '../../components/SessionsList';
 import { useToast } from '../../components/Toast';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 const KEY = ['my-sessions'];
 
@@ -51,8 +52,8 @@ export function ProfilePage() {
               ? `У администраторов портала сессия длится до ${data.adminMaxHours} ч от входа, «Запомнить меня» не действует.`
               : 'Сессия не завершается сама по бездействию. Не узнаёте устройство — завершите сессию и смените пароль.'}
           </p>
-          {sessions.isPending && <p className="hint">Загрузка…</p>}
-          {sessions.isError && <p className="form-error">{sessions.error.message}</p>}
+          {sessions.isPending && <SkeletonBlock />}
+          {sessions.isError && <LoadError message={sessions.error.message} onRetry={() => void sessions.refetch()} />}
           {data && <SessionsList items={data.items} busy={revoke.isPending} onRevoke={(s) => revoke.mutate(s.id)} />}
         </div>
       </section>

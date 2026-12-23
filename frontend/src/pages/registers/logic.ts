@@ -237,3 +237,69 @@ export function describeFilter(reg: RegisterDetail, f: RecordFilterParams): stri
   }
   return parts;
 }
+
+const VIA: Record<string, string> = {
+  import: ' · импорт Excel', type_change: ' · смена типа поля', scan_import: ' · скан', auto: ' · пересчёт', automation: ' · автоматизация',
+  files: ' · файлы', compare: ' · сравнение с файлом (статус по отчёту)',
+  handover: ' · передача ИКТ', extension: ' · продление по обоснованию ОИКТ', extension_cancel: ' · отмена продления', transfer: ' · перенос',
+};
+/** Откуда пришло изменение: приписка к имени в истории. */
+export const viaText = (via: string | null) => (via ? VIA[via] ?? '' : '');
+
+// ------------------------------------------------------------ правка ячейки на месте (1.18.1)
+
+/** Поля с длинным текстом — textarea в карточке. */
+export const LONG_FIELD = /описан|коммент|мер|примечан/i;
+
+/**
+ * Ячейку можно править на месте. Остальное — в карточке: длинный текст, связь, файл, решение ОУР, служебные и вычисляемые
+ * поля, а также поле, которое при текущем статусе зафиксировано или меняется только с причиной.
+ */
+export function inlineEditable(f: RegisterField, rec: RegisterRecord): boolean {
+  if (rec.archived || f.archived || f.managed || f.settings.text?.multiline) return false;
+  if (!['text', 'number', 'date', 'select', 'catalog', 'user'].includes(f.type)) return false;
+  const v = rec.values[f.id];
+  if (rec.locked[f.id] && (v ?? '') !== '') return false;
+  return !(f.type === 'text' && (LONG_FIELD.test(f.label) || /\n/.test(String(v ?? ''))));
+}
+
+export function cellDraft(f: RegisterField, rec: RegisterRecord): string {
+  const v = rec.values[f.id];
+  if (v === undefined || v === null) return '';
+  return f.type === 'number' ? String(v).replace('.', ',') : String(v);
+}
+
+/** Ошибка, видная без сервера; остальное проверяет backend. */
+export function cellError(f: RegisterField, draft: string): string | null {
+  if (f.isTitle && !draft.trim()) return 'Заполните поле';
+  if (f.type === 'number' && typeof toApiValue('number', draft) === 'string') return 'Нужно число';
+  return null;
+}
+
+/** Следующая ячейка для Tab (dir 1) и Shift+Tab (dir −1): по строке, затем по соседней; дальше края — null. */
+export function nextCell(rows: RegisterRecord[], fields: RegisterField[], at: { id: string; fieldId: string }, dir: 1 | -1): { id: string; fieldId: string } | null {
+  const w = fields.length;
+  const r = rows.findIndex((x) => x.id === at.id);
+  const c = fields.findIndex((x) => x.id === at.fieldId);
+  if (r < 0 || c < 0) return null;
+  for (let i = r * w + c + dir; i >= 0 && i < rows.length * w; i += dir) {
+    const rec = rows[Math.floor(i / w)] as RegisterRecord;
+    const f = fields[i % w] as RegisterField;
+    if (inlineEditable(f, rec)) return { id: rec.id, fieldId: f.id };
+  }
+  return null;
+}
+
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+/** «2026-03» → «мар» или «мар 2026». */
+export const monthLabel = (ym: string, year = false) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym}${year ? ` ${ym.slice(0, 4)}` : ''}`;
+
+/** Скрытые столбцы реестра (localStorage). «№» и заголовок скрыть нельзя — в списке их нет. */
+export function parseHidden(raw: string | null): string[] {
+  try {
+    const v: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}

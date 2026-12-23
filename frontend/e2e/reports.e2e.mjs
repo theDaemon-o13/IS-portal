@@ -89,17 +89,18 @@ describe('«Отчёты» (1.18.0)', () => {
     await ui.click($.button('+ Отчёт'));
     await ui.waitFor(`!!${$.field('Название', dialog)}`, 'форма отчёта');
     await ui.type($.field('Название', dialog), title);
-    await ui.type($.field('Тема', dialog), 'О результатах проверки');
+    assert.equal(await ui.evaluate(`${dialog}.textContent.includes('Письмо') || !!${$.field('Тема', dialog)}`), false, '«Письма» в форме нет');
     await ui.click($.button('Создать черновик', dialog));
     await ui.waitFor(`${card}?.textContent.includes(${JSON.stringify(title)})`, 'карточка черновика');
     auditId = await idInUrl();
+    assert.equal(await ui.evaluate(`!!${card}.querySelector('[data-testid=report-letter]')`), false, 'пустого «Письма» в карточке нет');
     // Без файла и ссылки готовым не отметить.
     await ui.click($.button('Отчёт готов', card));
     await ui.click(`${card}.querySelector('form.note button[type=submit]')`);
-    await ui.waitFor(`document.querySelector('.toast.on')?.textContent.includes('Приложите файл')`, 'отказ без файла');
+    await ui.waitFor(`(document.querySelector('[data-testid="report-card"] .form-error[role="alert"]')?.textContent ?? '').includes('Приложите файл')`, 'отказ без файла');
     await ui.setFiles('[data-testid=report-files] input[type=file]', [tempFile('Акт.pdf', tinyPdf('Akt')), tempFile('письмо.eml', 'Subject: x')]);
     await ui.waitFor(`!!${card}.querySelector('[data-file="Акт.pdf"]')`, 'файл приложен');
-    assert.match(await ui.text(`${card}.querySelector('[data-upload="письмо.eml"] [role=alert]')`), /Вставьте текст письма в поле/);
+    assert.match(await ui.text(`${card}.querySelector('[data-upload="письмо.eml"] [role=alert]')`), /Сохраните письмо в PDF/);
     await ui.waitFor(`!!${card}.querySelector('canvas')`, 'просмотр PDF');
     await ui.click($.button('Отчёт готов', card));
     await ui.click(`${card}.querySelector('form.note button[type=submit]')`);
@@ -132,7 +133,7 @@ describe('«Отчёты» (1.18.0)', () => {
     await ui.waitFor(`!!${row}`, 'доступ открыт');
     await loginAs(reader.login, reader.password);
     assert.deepEqual(await seen(), { card: 200, file: 200, count: 1 });
-    await go(`/reports?report=${auditId}`, `${card}?.textContent.includes('О результатах проверки')`, 'назначенный читает');
+    await go(`/reports?report=${auditId}`, `${card}?.textContent.includes(${JSON.stringify(title)})`, 'назначенный читает');
     assert.equal(await ui.evaluate(`!!${card}.querySelector('[data-testid=report-viewers]') || !!${$.button('Исправить', card)}`), false, 'только чтение');
     await loginAs(LOGIN, PASSWORD);
     await go(`/reports?report=${auditId}`, `!!${row}`, 'карточка у ведущего');
@@ -141,6 +142,30 @@ describe('«Отчёты» (1.18.0)', () => {
     await loginAs(reader.login, reader.password);
     assert.deepEqual(await seen(), { card: 404, file: 404, count: 0 });
     await loginAs(LOGIN, PASSWORD);
+  });
+
+  it('PDF загружается, а кнопки под предпросмотром не сдвигаются: 1440 и 375 px (1.18.1)', async () => {
+    // Положение внутри карточки, а не на экране: прокрутка не мешает сравнению.
+    const place = () => ui.evaluate(`(() => { const p = ${card}.querySelector('.ev-prev'); const v = ${card}.querySelector('[data-testid=report-viewers]');
+      return { gap: Math.round(v.getBoundingClientRect().top - p.getBoundingClientRect().top), height: Math.round(p.getBoundingClientRect().height) }; })()`);
+    try {
+      for (const [w, h] of [[1440, 1000], [375, 812]]) {
+        await ui.viewport(w, h);
+        ui.holdResponses('/content');
+        let before;
+        try {
+          await go(`/reports?report=${auditId}`, `!!${card}?.querySelector('[data-testid=report-viewers]') && ${card}.querySelector('.ev-prev')?.textContent.includes('Загрузка')`, `карточка до загрузки PDF, ${w}`);
+          before = await place();
+        } finally {
+          await ui.releaseResponses();
+        }
+        await ui.waitFor(`${card}.querySelector('.ev-prev')?.getAttribute('aria-busy') === 'false' && !!${card}.querySelector('canvas')`, `PDF показан, ${w}`);
+        assert.ok(before.height > 200, `место отведено заранее: ${before.height}`);
+        assert.deepEqual(await place(), before, `кнопки на месте, ${w} px`);
+      }
+    } finally {
+      await ui.viewport(1440, 1000);
+    }
   });
 
   it('исправление — новая версия с комментарием; удалили черновик — открылась готовая; архив', async () => {
@@ -158,6 +183,21 @@ describe('«Отчёты» (1.18.0)', () => {
     await ui.click(`${card}.querySelector('form.note button[type=submit]')`);
     await ui.waitFor(`[...${card}.querySelectorAll('.chip')].some((c) => c.textContent === 'в архиве')`, 'в архиве');
     await go('/reports?archived=1', `!!${$.row(title)}`, 'в списке архива');
+  });
+
+  it('отчёт с уже заполненным письмом: блок в карточке виден, правка формой письмо не стирает', async () => {
+    const day = '2026-01-15';
+    const r = await api('POST', '/api/v1/reports', { type: 'risk', title: `${RUN} С письмом`, periodStart: day, periodEnd: day, letter: { subject: 'Прежняя тема', body: 'Прежний текст' } });
+    await go(`/reports?report=${r.id}`, `${card}?.querySelector('[data-testid=report-letter]')?.textContent.includes('Прежняя тема')`, 'письмо в карточке');
+    await ui.click($.button('Изменить', card));
+    await ui.waitFor(`!!${$.field('Название', dialog)}`, 'форма правки');
+    assert.equal(await ui.evaluate(`${dialog}.textContent.includes('Письмо')`), false, '«Письма» в правке нет');
+    await ui.type($.field('Название', dialog), `${RUN} Новое название`);
+    await ui.click($.button('Сохранить', dialog));
+    await ui.waitFor(`!${dialog} && ${card}?.textContent.includes(${JSON.stringify(`${RUN} Новое название`)})`, 'правка сохранена');
+    const saved = await api('GET', `/api/v1/reports/${r.id}`);
+    assert.deepEqual([saved.letter.subject, saved.letter.body], ['Прежняя тема', 'Прежний текст']);
+    await api('DELETE', `/api/v1/reports/${r.id}?version=${saved.version}`);
   });
 
   it('«По задачам» — в «Отчётах»; прежний адрес ведёт туда с фильтрами', async () => {

@@ -5,6 +5,7 @@ import { authApi, type Me } from '../../api/client';
 import { dashboardApi, dashkeys, type MonitorData } from '../../api/dashboard';
 import { applyThemeMode, loadThemeMode } from '../../theme/theme';
 import { MONITOR_FLIP_MS, MONITOR_IDLE_MS, MONITOR_REFRESH_MS, rowsPerPage, timeOf } from '../dashboard/logic';
+import { ConfirmDialog } from '../settings/ConfirmDialog';
 import { stepsOf } from './slides';
 import { SlideView } from './SlideView';
 
@@ -153,14 +154,15 @@ export function MonitorPage({ me }: { me: Me }) {
     mutationFn: authApi.logout,
     onSettled: () => { qc.clear(); navigate('/login', { replace: true }); },
   });
+  const [askOut, setAskOut] = useState(false);
   const close = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     if (me.kiosk) {
-      if (window.confirm('Выйти из учётной записи настенного монитора?')) logout.mutate();
+      setAskOut(true);
       return;
     }
     navigate('/dashboard');
-  }, [me.kiosk, logout, navigate]);
+  }, [me.kiosk, navigate]);
   const togglePause = useCallback(() => {
     setPaused((p) => !p);
     lastFlip.current = Date.now();
@@ -194,7 +196,7 @@ export function MonitorPage({ me }: { me: Me }) {
       <div className="mon-top">
         <div><div className="eyebrow">Отдел информационной безопасности</div><h1>Мониторинг ИБ</h1></div>
         <div className="mon-time">
-          <span className="mon-date">{WEEKDAYS[now.getDay()]}, {p2(now.getDate())}.{p2(now.getMonth() + 1)}.{now.getFullYear()}</span>
+          <span className="mon-date">{WEEKDAYS[now.getDay()]}<b>{p2(now.getDate())}.{p2(now.getMonth() + 1)}.{now.getFullYear()}</b></span>
           <span className="mon-clock">{p2(now.getHours())}:{p2(now.getMinutes())}</span>
         </div>
       </div>
@@ -219,6 +221,14 @@ export function MonitorPage({ me }: { me: Me }) {
         <span>{data ? `Обновлено в ${timeOf(data.computedAt, true)}` : ''}</span>
         <span>{paused ? 'на паузе' : `листается само каждые ${Math.round(slideMs / 1000)} с`} · ← → листать · пробел — пауза{me.kiosk ? '' : ' · Esc — выход'}</span>
       </div>
+
+      {steps.length > 1 && steps.length <= 24 && (
+        <div className="mon-dots" aria-hidden="true">{steps.map((s, i) => <i key={`${s.slide}:${s.page}`} className={i === at ? 'on' : undefined} />)}</div>
+      )}
+      {askOut && (
+        <ConfirmDialog busy={logout.isPending} onClose={() => setAskOut(false)}
+          ask={{ title: 'Выйти из учётной записи монитора?', text: 'Показ остановится. Чтобы вернуть его, нужно снова войти под учётной записью монитора.', confirm: 'Выйти', run: () => logout.mutate() }} />
+      )}
 
       <div className="mon-ctl" role="toolbar" aria-label="Управление мониторингом">
         <button type="button" aria-label="Предыдущая страница" onClick={() => flip(-1)}>{icons.prev}</button>

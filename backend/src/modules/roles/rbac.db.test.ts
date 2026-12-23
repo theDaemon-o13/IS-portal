@@ -122,6 +122,33 @@ describe('супер-администратор и разделение полн
       expect(r.permissions).toEqual([]);
     }));
 
+  it('матрица одним сохранением (1.18.1): всё или ничего, строка журнала на право, сессии — один раз, чужая версия — 409', () =>
+    inTx(async (tx) => {
+      const actor = await actorFor(tx, (await makeUser(tx, ['super_admin'])).id);
+      const r = await roles.createRole(tx, actor, { name: 'Контроль', description: '' });
+      const holder = await makeUser(tx, []);
+      await tx.userRole.create({ data: { userId: holder.id, roleId: r.id } });
+      const audit = () => tx.auditLog.findMany({ where: { entityId: r.id, action: { startsWith: 'role.permission.' } }, orderBy: { id: 'asc' } });
+
+      const given = await roles.setRolePermissions(tx, actor, r.id, [{ code: 'ib.work', granted: true }, { code: 'records.edit', granted: true }, { code: 'tasks.report', granted: false }], r.version);
+      expect([given.changed, given.version, [...given.permissions].sort()]).toEqual([2, r.version + 1, ['ib.work', 'records.edit']]);
+      expect((await audit()).map((a) => a.action)).toEqual(['role.permission.granted', 'role.permission.granted']);
+
+      // Один запрет — не применяется ничего.
+      await expectCode(roles.setRolePermissions(tx, actor, r.id, [{ code: 'history.view', granted: true }, { code: 'assessment.manage', granted: true }], given.version), 'ASSESSMENT_EXCLUSIVE');
+      await expectCode(roles.setRolePermissions(tx, actor, r.id, [{ code: 'history.view', granted: true }, { code: 'monitor.kiosk', granted: true }], given.version), 'KIOSK_EXCLUSIVE');
+      expect([...await permissionsOf(tx, holder.id)].sort()).toEqual(['ib.work', 'records.edit']);
+      await expectCode(roles.setRolePermissions(tx, actor, r.id, [{ code: 'history.view', granted: true }], r.version), 'VERSION_CONFLICT');
+
+      await tx.session.create({ data: { userId: holder.id, id: `t-${holder.id}`, expiresAt: new Date(Date.now() + 3_600_000) } });
+      const taken = await roles.setRolePermissions(tx, actor, r.id, [{ code: 'ib.work', granted: false }, { code: 'records.edit', granted: false }, { code: 'docs.manage', granted: true }], given.version);
+      expect([taken.changed, taken.permissions]).toEqual([3, ['docs.manage']]);
+      expect(await tx.session.count({ where: { userId: holder.id, revokedAt: null } })).toBe(0);
+      expect((await audit()).slice(2).map((a) => (a.diff as { summary: string }).summary).filter((x) => x.includes('закрыто сессий: 1'))).toHaveLength(1);
+      // Повтор того же — без записи.
+      expect((await roles.setRolePermissions(tx, actor, r.id, [{ code: 'docs.manage', granted: true }], taken.version)).changed).toBe(0);
+    }));
+
   it('роль: уникальное имя без учёта регистра, защита от одновременной правки', () =>
     inTx(async (tx) => {
       const me = await makeUser(tx, ['super_admin']);

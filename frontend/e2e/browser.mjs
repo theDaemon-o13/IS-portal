@@ -174,7 +174,7 @@ export async function launchBrowser({ baseUrl, port = 9400 + Math.floor(Math.ran
      * (положение не меняется между двумя опросами — прокрутка и перерисовка закончились) и в точке щелчка именно он
      * или его потомок (не перекрыт окном, закрывающимся слоем, другой карточкой). Иначе щелчок ушёл бы мимо.
      */
-    async click(expr, what = expr) {
+    async click(expr, what = expr, times = 1) {
       await ui.waitFor(`!!(${expr})`, what);
       await evaluate(`(() => { const el = ${expr}; const r = el.getBoundingClientRect();
         if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) el.scrollIntoView({ block: 'center' });
@@ -196,10 +196,17 @@ export async function launchBrowser({ baseUrl, port = 9400 + Math.floor(Math.ran
         // Флажок в подписи: в точке может быть сама подпись — щелчок по ней тоже переключает флажок.
         const ok = hit && (hit === el || el.contains(hit) || (hit.closest('label')?.contains(el) ?? false));
         return ok ? { x, y } : null; })()`, `${what}: элемент на месте и не перекрыт`);
-      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
-        await send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
+      for (let n = 1; n <= times; n++) {
+        for (const type of n === 1 ? ['mouseMoved', 'mousePressed', 'mouseReleased'] : ['mousePressed', 'mouseReleased']) {
+          await send('Input.dispatchMouseEvent', { type, x: box.x, y: box.y, button: 'left', clickCount: n });
+        }
       }
       await sleep(120);
+    },
+
+    /** Двойной щелчок: правка ячейки на месте (1.18.1). */
+    async dblclick(expr, what = expr) {
+      await ui.click(expr, what, 2);
     },
 
     /** Перетащить мышью: нажать на from, провести через несколько точек к to, отпустить. */

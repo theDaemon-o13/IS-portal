@@ -6,8 +6,10 @@ import { Suspense, useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { awarenessApi, awarenessKeys, type Signature } from '../../api/awareness';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { EditorFallback, LetterEditor } from './editor';
 import { ruDateTime } from './logic';
+import { LoadError } from '../../components/TableState';
 
 export function SignatureSettings() {
   const qc = useQueryClient();
@@ -37,7 +39,6 @@ export function SignatureSettings() {
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') setConflict(true);
-      else toast(err instanceof Error ? err.message : 'Не удалось сохранить подпись', 'error');
     },
   });
 
@@ -52,7 +53,7 @@ export function SignatureSettings() {
         </div>
       </div>
       <div className="panel-b aw-letter">
-        {q.isError && <div className="form-error">{q.error.message}</div>}
+        {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
         {conflict && (
           <div className="note conflict" role="alert">
             Подпись изменил другой пользователь — ваши изменения не сохранены.
@@ -78,6 +79,7 @@ export function SignatureSettings() {
                 </Suspense>
               </div>
             ))}
+            <FormError error={save.error} skip={['VERSION_CONFLICT']} text="Не удалось сохранить подпись" />
             <div className="row">
               <button className="btn primary" type="button" disabled={!dirty || save.isPending || conflict} onClick={() => save.mutate()}>Сохранить подпись</button>
               {dirty && <button className="btn" type="button" onClick={() => reset(s)}>Отменить изменения</button>}

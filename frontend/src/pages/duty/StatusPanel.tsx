@@ -10,6 +10,7 @@ import { FileUpload } from '../../components/files/FileUpload';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../vulns/Dialogs';
 import { ddmm, ddmmyyyy, plural } from './logic';
+import { LoadError } from '../../components/TableState';
 
 const SCAN_EXT = ['pdf', 'png', 'jpg', 'jpeg'];
 const when = (iso: string) => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -217,7 +218,7 @@ function ScanDialog({ s, onClose, onDone, onError }: { s: Schedule; onClose: () 
 function DiffView({ id }: { id: string }) {
   const q = useQuery({ queryKey: dkeys.diff(id), queryFn: () => dutyApi.diff(id) });
   if (q.isPending) return <p className="hint">Сравниваем…</p>;
-  if (q.isError) return <p className="form-error">{q.error.message}</p>;
+  if (q.isError) return <LoadError message={q.error.message} onRetry={() => void q.refetch()} />;
   const d = q.data;
   const nothing = !d.cells.length && !d.members.added.length && !d.members.removed.length;
   return (
