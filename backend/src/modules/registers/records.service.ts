@@ -1,7 +1,7 @@
 // Записи реестров (права records.edit и records.delete).
 import { Prisma } from '../../generated/prisma/client.js';
 import { withTx, type Db } from '../../lib/db.js';
-import { badRequest, conflict, notFound, unprocessable, versionConflict } from '../../lib/errors.js';
+import { AppError, badRequest, conflict, notFound, unprocessable, versionConflict } from '../../lib/errors.js';
 import { isBasisRule } from '../../lib/link-basis.js';
 import { AWARENESS_RESULTS_KEY } from '../awareness/definition.js';
 import { titleFromParts } from '../awareness/derive.js';
@@ -16,6 +16,7 @@ import {
   type Values,
 } from '../../lib/register-values.js';
 import { todayIso } from '../../lib/today.js';
+import { toPage, type PageQuery } from '../../lib/pagination.js';
 import { auditSettings, ensureVersioned, type Actor } from '../settings/common.js';
 import { requiredTitleField } from '../assets/derive.js';
 import { applyDerived, autoCritOption } from '../vulns/derive.js';
@@ -228,6 +229,8 @@ function applyInput(
   let values: Values = { ...current };
   const changed: FieldMeta[] = [];
   const errors: string[] = [];
+  // Ошибки по полям (1.18.1) — в details.fields: форма показывает их у самих полей; общий текст прежний.
+  const byField: Record<string, string> = {};
   for (const [fieldId, raw] of Object.entries(input)) {
     const f = reg.fields.find((x) => x.id === fieldId);
     if (!f) {
@@ -241,6 +244,7 @@ function applyInput(
     const r = normalizeInput(f, raw, { assignableUsers: assignable, current: current[fieldId] });
     if (!r.ok) {
       errors.push(`${f.label}: ${r.error}`);
+      byField[f.id] = r.error;
       continue;
     }
     if (sameValue(current[fieldId], r.value)) continue;
@@ -254,7 +258,7 @@ function applyInput(
       : { ...values, [fieldId]: r.value };
     changed.push(f);
   }
-  if (errors.length) throw badRequest('INVALID_VALUES', errors.join('. '));
+  if (errors.length) throw new AppError(400, 'INVALID_VALUES', errors.join('. '), { fields: byField });
   // Служебные поля ставит только портал (передача ИКТ, перенос, продления — ADR-0030).
   const managed = changed.filter((f) => f.managed);
   if (managed.length) {
@@ -265,7 +269,7 @@ function applyInput(
   }
   const title = requiredTitleField(reg);
   if (title && (values[title.id] === undefined || values[title.id] === '') && !titleFromParts(reg, values)) {
-    throw badRequest('TITLE_REQUIRED', `Заполните «${title.label}»`);
+    throw new AppError(400, 'TITLE_REQUIRED', `Заполните «${title.label}»`, { fields: { [title.id]: 'Заполните поле' } });
   }
   return { values, changed };
 }
@@ -544,22 +548,58 @@ export async function recordHistory(db: Db, id: string) {
     orderBy: { id: 'desc' },
     take: 200,
   });
-  return rows.map((r) => {
-    const diff = (r.diff ?? {}) as { summary?: string; after?: { changes?: Partial<Change>[]; via?: string; reason?: string } };
+  return rows.map(historyEntry);
+}
+
+type HistoryRow = Prisma.AuditLogGetPayload<{ include: { user: { select: { fullName: true; login: true } } } }>;
+
+function historyEntry(r: HistoryRow) {
+  const diff = (r.diff ?? {}) as { summary?: string; after?: { changes?: Partial<Change>[]; via?: string; reason?: string } };
+  return {
+    id: r.id.toString(),
+    at: r.at.toISOString(),
+    actor: r.user,
+    action: r.action,
+    summary: diff.summary ?? r.action,
+    via: diff.after?.via ?? null,
+    // Журнал не переписывается (раздел 3.5): в записях решений ОУР до 1.0.0 у изменений нет fieldId.
+    changes: (diff.after?.changes ?? []).map((c) => ({
+      fieldId: c.fieldId ?? '', label: c.label ?? '', from: String(c.from ?? ''), to: String(c.to ?? ''),
+    })),
+    reason: diff.after?.reason ?? null,
+  };
+}
+
+/**
+ * История реестра целиком (1.18.1): изменения всех его записей, новые — сверху. Только чтение журнала.
+ * Записи в корзине не показываем: их карточки не открыть, а удаление видно в «Корзине» и «Журнале».
+ */
+export async function registerHistory(db: Db, registerId: string, page: PageQuery) {
+  const reg = await loadRegister(db, registerId);
+  const before = page.cursor && /^\d{1,18}$/.test(page.cursor) ? BigInt(page.cursor) : null;
+  const ids = await db.$queryRaw<{ id: bigint }[]>`
+    SELECT a.id FROM register_records r
+    JOIN audit_log a ON a.entity = 'register_record' AND a.entity_id = r.id::text
+    WHERE r.register_id = ${registerId}::uuid AND r.deleted_at IS NULL AND (${before}::bigint IS NULL OR a.id < ${before}::bigint)
+    ORDER BY a.id DESC LIMIT ${page.limit + 1}`;
+  const rows = await db.auditLog.findMany({
+    where: { id: { in: ids.map((x) => x.id) } },
+    include: { user: { select: { fullName: true, login: true } } },
+    orderBy: { id: 'desc' },
+  });
+  const recs = await db.registerRecord.findMany({
+    where: { id: { in: [...new Set(rows.map((r) => r.entityId ?? ''))] } }, select: { id: true, number: true, values: true },
+  });
+  const byId = new Map(recs.map((r) => [r.id, r]));
+  const title = reg.fields.find((f) => f.isTitle)?.id ?? '';
+  const items = rows.map((r) => {
+    const rec = byId.get(r.entityId ?? '');
     return {
-      id: r.id.toString(),
-      at: r.at.toISOString(),
-      actor: r.user,
-      action: r.action,
-      summary: diff.summary ?? r.action,
-      via: diff.after?.via ?? null,
-      // Журнал не переписывается (раздел 3.5): в записях решений ОУР до 1.0.0 у изменений нет fieldId.
-      changes: (diff.after?.changes ?? []).map((c) => ({
-        fieldId: c.fieldId ?? '', label: c.label ?? '', from: String(c.from ?? ''), to: String(c.to ?? ''),
-      })),
-      reason: diff.after?.reason ?? null,
+      ...historyEntry(r),
+      record: { id: r.entityId ?? '', number: rec?.number ?? 0, title: String((rec?.values as Values | undefined)?.[title] ?? '') },
     };
   });
+  return toPage(items, page.limit, (x) => x.id);
 }
 
 export type { StoredValue };

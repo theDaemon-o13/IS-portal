@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { assetsApi, type AssetFact, type AssetSection } from '../../api/assets';
 import type { Me } from '../../api/client';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { formatDateTime } from '../settings/logic';
 import { assessmentHref, factScore, groupBySection, sectionAnchor, STATUS_CHIP } from './logic';
 
@@ -24,7 +25,7 @@ function FactRow({ f }: { f: AssetFact }) {
   const chip = STATUS_CHIP[f.status];
   const shown = all ? f.records : f.records.slice(0, SHOWN);
   return (
-    <div className="hist-item" data-fact={f.code}>
+    <div className="hist-item fact" data-fact={f.code}>
       <div className="row">
         <span className={chip.cls}>{chip.label}</span>
         <b>{f.title}</b>
@@ -97,18 +98,32 @@ export function AssetsPage() {
   const me = useOutletContext<Me>();
   const checks = useQuery({ queryKey: ['assets', 'checks'], queryFn: assetsApi.checks });
 
-  if (checks.isPending) return <div className="hint">Загрузка…</div>;
-  if (checks.isError) return <div className="hint" role="alert">{checks.error.message}</div>;
-  const { items, sections, registers } = checks.data;
+  const { items = [], sections = [], registers } = checks.data ?? {};
   const at = items[0]?.calculatedAt;
   return (
     <div className="stack">
-      <div className="row">
-        {registers.services && <Link className="btn sm" to={`/registers/${registers.services}/records`}>Сервисы</Link>}
-        {registers.components && <Link className="btn sm" to={`/registers/${registers.components}/records`}>Компоненты</Link>}
-        {registers.hosts && <Link className="btn sm" to={`/registers/${registers.hosts}/records`}>Хосты</Link>}
-        {at && <span className="hint">Рассчитано {formatDateTime(at)}</span>}
+      <div className="head">
+        <div>
+          <h1>Активы</h1>
+          <p>Сверка продуктов, компонентов и хостов по разделам методики: чего не хватает и что не сходится.</p>
+        </div>
+        <div className="row">
+          {registers?.services && <Link className="btn" to={`/registers/${registers.services}/records`}>Сервисы</Link>}
+          {registers?.components && <Link className="btn" to={`/registers/${registers.components}/records`}>Компоненты</Link>}
+          {registers?.hosts && <Link className="btn" to={`/registers/${registers.hosts}/records`}>Хосты</Link>}
+        </div>
       </div>
+      {checks.isPending && <div className="panel panel-b"><SkeletonBlock rows={8} /></div>}
+      {checks.isError && <LoadError message={checks.error.message} onRetry={() => void checks.refetch()} />}
+      {items.length > 0 && (
+        <div className="row" data-testid="assets-summary">
+          {(Object.keys(STATUS_CHIP) as AssetFact['status'][]).map((st) => {
+            const n = items.filter((f) => f.status === st).length;
+            return n ? <span key={st} className={STATUS_CHIP[st].cls}>{STATUS_CHIP[st].label}: {n}</span> : null;
+          })}
+          {at && <span className="hint">Рассчитано {formatDateTime(at)}</span>}
+        </div>
+      )}
       {groupBySection(items).map((g) => (
         <SectionPanel key={g.section} code={g.section} info={sections.find((s) => s.code === g.section)} facts={g.facts} related={g.related} canAssess={me.permissions.includes('assessment.manage')} />
       ))}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RegisterDetail, RegisterRecord } from '../../api/registers';
+import { cellDraft, cellError, inlineEditable, monthLabel, nextCell, parseHidden } from './logic';
 import { changedValues, deadlineChip, deadlineFieldOf, describeFilter, describeRule, filterFromParams, draftOf, formatCalc, optionTone, pinOffsets, toApiValue, typeTargets, visibleColumns } from './logic';
 
 const field = (id: string, label: string, type: RegisterDetail['fields'][number]['type'], extra: Partial<RegisterDetail['fields'][number]> = {}) => ({
@@ -114,5 +115,46 @@ describe('фильтр из ссылки дашборда', () => {
     // 1.8.0: lopen= и текстовое измерение — значение целиком, с запятыми.
     expect(filterFromParams(new URLSearchParams('lopen=lvl&q=x'))).toEqual({ lopen: 'lvl' });
     expect(describeFilter(reg, { lopen: 'lvl' })).toEqual(['Уровень: без закрытых записей']);
+  });
+});
+
+describe('правка ячейки на месте (1.18.1)', () => {
+  const rec = (id: string, values: Record<string, unknown> = {}, extra: Partial<RegisterRecord> = {}) => ({ id, values, locked: {}, archived: false, ...extra }) as unknown as RegisterRecord;
+  const f = (id: string) => reg.fields.find((x) => x.id === id) as RegisterDetail['fields'][number];
+
+  it('на месте правятся простые поля; вычисляемое, архивное, служебное, длинное и зафиксированное — нет', () => {
+    const r = rec('1', { t: 'А', n: 7.5 });
+    expect(['t', 'n', 'd', 'lvl'].every((id) => inlineEditable(f(id), r))).toBe(true);
+    expect(inlineEditable(f('due'), r)).toBe(false);
+    expect(inlineEditable(f('old'), r)).toBe(false);
+    expect(inlineEditable({ ...f('t'), managed: true } as never, r)).toBe(false);
+    expect(inlineEditable(field('c', 'Комментарий', 'text') as never, r)).toBe(false);
+    expect(inlineEditable(field('m', 'Текст', 'text', { settings: { text: { multiline: true } } }) as never, r)).toBe(false);
+    expect(inlineEditable(field('l', 'Связь', 'link') as never, r)).toBe(false);
+    expect(inlineEditable(f('n'), rec('1', { n: 1 }, { locked: { n: 'reason' } } as never))).toBe(false);
+    expect(inlineEditable(f('n'), rec('1', {}, { locked: { n: 'locked' } } as never))).toBe(true);
+    expect(inlineEditable(f('n'), rec('1', {}, { archived: true }))).toBe(false);
+  });
+
+  it('число — с запятой; ошибка до запроса', () => {
+    expect(cellDraft(f('n'), rec('1', { n: 7.5 }))).toBe('7,5');
+    expect(cellError(f('n'), 'много')).toBe('Нужно число');
+    expect(cellError(f('n'), '8,1')).toBeNull();
+    expect(cellError(f('t'), ' ')).toBe('Заполните поле');
+  });
+
+  it('Tab: следующая правимая ячейка строки, затем следующая запись; за краем — конец', () => {
+    const rows = [rec('1'), rec('2')];
+    const cols = [f('t'), f('due'), f('n')];
+    expect(nextCell(rows, cols, { id: '1', fieldId: 't' }, 1)).toEqual({ id: '1', fieldId: 'n' });
+    expect(nextCell(rows, cols, { id: '1', fieldId: 'n' }, 1)).toEqual({ id: '2', fieldId: 't' });
+    expect(nextCell(rows, cols, { id: '2', fieldId: 't' }, -1)).toEqual({ id: '1', fieldId: 'n' });
+    expect(nextCell(rows, cols, { id: '2', fieldId: 'n' }, 1)).toBeNull();
+  });
+
+  it('скрытые столбцы: испорченное значение хранилища — ничего не скрыто; подпись месяца', () => {
+    expect(parseHidden('["a",1]')).toEqual(['a']);
+    expect(parseHidden('{')).toEqual([]);
+    expect(monthLabel('2026-03', true)).toBe('мар 2026');
   });
 });

@@ -321,3 +321,35 @@ describe('предпросмотр «Попадёт на дашборд»', () =
     });
   });
 });
+
+describe('история реестра целиком (1.18.1)', () => {
+  it('новые сверху, страницами по курсору, без чужих реестров и без записей в корзине', () =>
+    inTx(async (tx) => {
+      const x = await makeRegister(tx);
+      const other = await makeRegister(tx, 'Соседний реестр');
+      const a = await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А' } });
+      const b = await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'Б' } });
+      await records.createRecord(tx, other.actor, other.reg.id, { values: { [other.f.title]: 'Чужая' } });
+      const a2 = await records.updateRecord(tx, x.actor, a.id, { version: a.version, values: { [x.f.score]: 7 } });
+
+      const first = await records.registerHistory(tx, x.reg.id, { limit: 2 });
+      expect(first.items.map((h) => [h.record.title, h.action])).toEqual([['А', 'register_record.updated'], ['Б', 'register_record.created']]);
+      expect(first.items[0]?.changes).toEqual([{ fieldId: x.f.score, label: 'Баллы', from: '', to: '7' }]);
+      expect(first.items[0]?.record).toEqual({ id: a.id, number: a.number, title: 'А' });
+      const second = await records.registerHistory(tx, x.reg.id, { limit: 2, cursor: must(first.nextCursor) });
+      expect(second.items.map((h) => h.record.title)).toEqual(['А']);
+      expect(second.nextCursor).toBeNull();
+
+      await records.deleteRecord(tx, x.actor, a.id, a2.version, { reasonCode: 'other', reason: 'Создана по ошибке' });
+      expect((await records.registerHistory(tx, x.reg.id, { limit: 50 })).items.map((h) => h.record.id)).toEqual([b.id]);
+    }));
+
+  it('ошибка значения называет поле: details.fields', () =>
+    inTx(async (tx) => {
+      const x = await makeRegister(tx);
+      await expect(records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А', [x.f.score]: 'много' } }))
+        .rejects.toMatchObject({ code: 'INVALID_VALUES', message: 'Баллы: Ожидается число', details: { fields: { [x.f.score]: 'Ожидается число' } } });
+      await expect(records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.score]: 1 } }))
+        .rejects.toMatchObject({ code: 'TITLE_REQUIRED', details: { fields: { [x.f.title]: 'Заполните поле' } } });
+    }));
+});

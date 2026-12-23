@@ -2,6 +2,7 @@
 // Считается в БД по неудалённым и неархивным записям.
 import type { Db } from '../../lib/db.js';
 import { textDimensionRows } from '../../lib/text-dimension.js';
+import { todayIso } from '../../lib/today.js';
 import { loadRegister } from './definition.js';
 
 export interface Widget {
@@ -9,11 +10,19 @@ export interface Widget {
   label: string;
   role: string;
   kind: 'distribution' | 'metric' | 'timeline' | 'deadline';
-  rows: { label: string; count: number }[];
+  /** key — значение для фильтра записей (?f=поле:значение, 1.18.1); у сотрудника, «Остальных» и месяцев его нет. */
+  rows: { label: string; count: number; key: string | null }[];
   empty: number;
   avg: number | null;
   max: number | null;
   filled: number;
+}
+
+/** «ГГГГ-ММ» последних n месяцев, текущий — последним. */
+export function lastMonths(today: string, n: number): string[] {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - (n - 1 - i), 1)).toISOString().slice(0, 7));
 }
 
 export async function registerAnalytics(db: Db, registerId: string): Promise<Widget[]> {
@@ -48,17 +57,17 @@ export async function registerAnalytics(db: Db, registerId: string): Promise<Wid
         // Текстовое измерение (1.8.0): по нормализованному значению, 12 частых и «Остальные» — как на дашборде.
         const filled = counts.filter((c): c is { key: string; n: bigint } => c.key !== null).map((c) => ({ value: c.key, count: Number(c.n) }));
         const t = textDimensionRows(filled);
-        w.rows = t.rows.map((r) => ({ label: r.label, count: r.count }));
-        if (t.others) w.rows.push({ label: `Остальные: ${t.othersValues}`, count: t.others });
+        w.rows = t.rows.map((r) => ({ label: r.label, count: r.count, key: r.key }));
+        if (t.others) w.rows.push({ label: `Остальные: ${t.othersValues}`, count: t.others, key: null });
         w.empty += filled.reduce((s, c) => s + c.count, 0) - t.rows.reduce((s, r) => s + r.count, 0) - t.others;
       } else if (f.type === 'user') {
         const users = await db.user.findMany({
           where: { id: { in: counts.map((c) => c.key).filter((k): k is string => !!k) } },
           select: { id: true, fullName: true },
         });
-        w.rows = users.map((u) => ({ label: u.fullName, count: byKey.get(u.id) ?? 0 })).sort((a, b) => b.count - a.count);
+        w.rows = users.map((u) => ({ label: u.fullName, count: byKey.get(u.id) ?? 0, key: null })).sort((a, b) => b.count - a.count);
       } else {
-        w.rows = f.options.filter((o) => !o.archived || byKey.has(o.id)).map((o) => ({ label: o.label, count: byKey.get(o.id) ?? 0 }));
+        w.rows = f.options.filter((o) => !o.archived || byKey.has(o.id)).map((o) => ({ label: o.label, count: byKey.get(o.id) ?? 0, key: o.id }));
       }
     } else if (f.analyticsRole === 'metric') {
       w.kind = 'metric';
@@ -77,6 +86,16 @@ export async function registerAnalytics(db: Db, registerId: string): Promise<Wid
           SELECT count(*) AS n FROM register_records
           WHERE register_id = ${registerId}::uuid AND deleted_at IS NULL AND archived_at IS NULL AND "values" ? ${f.id}`;
         w.filled = Number(r?.n ?? 0);
+        // Динамика (1.18.1): записи по месяцам за последние 12, включая пустые месяцы.
+        if (w.kind === 'timeline') {
+          const months = lastMonths(todayIso(), 12);
+          const counts = await db.$queryRaw<{ m: string; n: bigint }[]>`
+            SELECT left("values" ->> ${f.id}, 7) AS m, count(*) AS n FROM register_records
+            WHERE register_id = ${registerId}::uuid AND deleted_at IS NULL AND archived_at IS NULL AND left("values" ->> ${f.id}, 7) = ANY(${months})
+            GROUP BY 1`;
+          const byMonth = new Map(counts.map((c) => [c.m, Number(c.n)]));
+          w.rows = months.map((m) => ({ label: m, count: byMonth.get(m) ?? 0, key: null }));
+        }
       }
     }
     out.push(w);

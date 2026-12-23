@@ -22,6 +22,7 @@ const SCREENS = [
   ['vulns-tasks', '/vulns/tasks'],
   ['vulns-automations', '/vulns/automations'],
   ['incidents', '/incidents'],
+  ['incidents-card', '/incidents?record=RECORD'],
   ['risks', '/risks'],
   ['risks-tasks', '/risks/tasks'],
   ['reports', '/reports'],
@@ -102,9 +103,37 @@ it('скриншоты экранов в обеих темах и на 375 px', 
     await call('POST', '/api/v1/reports', { type: 'risk', title: 'Отчёт по рискам за октябрь', periodStart: '2026-10-01', periodEnd: '2026-10-31' });
     report = (await call('POST', '/api/v1/reports', { type: 'audit', title: 'Проверка парольной защиты', periodStart: '2026-09-01', periodEnd: '2026-09-30', summary: 'Проверены учётные записи тестовых систем.\nЗамечаний нет.', letter })).id;
   }
+  // Вымышленные записи реестров (1.18.1): список, значения по типу поля; сроки — вокруг сегодняшнего дня.
+  let record = null;
+  if (SCREENS.some(([n]) => /^(incidents|risks|registers|dashboard|monitor)/.test(n))) {
+    record = await ui.evaluate(`(async () => {
+      const api = (m, p, b) => fetch('/api/v1' + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) }).then((r) => r.json());
+      const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      const names = ['Фишинговое письмо «Счёт на оплату»', 'Вход в тестовый стенд с чужой учётной записи', 'Потеря носителя с пропуском', 'Сканирование портов внешнего адреса', 'Вредоносное вложение у подрядчика', 'Отключённая защита на рабочей станции WS-014', 'Публикация пароля в общем чате', 'Подбор пароля к почте'];
+      let first = null;
+      for (const r of (await api('GET', '/registers')).items.filter((x) => ['incidents', 'risks'].includes(x.systemKey))) {
+        const reg = await api('GET', '/registers/' + r.id);
+        for (let i = 0; i < names.length * 5; i++) {
+          const values = {};
+          for (const f of reg.fields.filter((x) => !x.archived && !x.managed)) {
+            const o = (f.options ?? []).filter((x) => !x.archived);
+            if (f.isTitle) values[f.id] = names[i % names.length];
+            else if (['select', 'catalog'].includes(f.type) && o.length) values[f.id] = o[(i * 3 + f.label.length) % o.length].id;
+            else if (f.type === 'date') values[f.id] = day(f.analyticsRole === 'deadline' ? (i * 5) % 40 - 8 : -((i * 9) % 80));
+            else if (f.type === 'number') values[f.id] = (i * 7) % 5 + 1;
+            else if (f.type === 'text') values[f.id] = 'Пример для проверки вида, ' + (i + 1);
+          }
+          const made = await api('POST', '/registers/' + r.id + '/records', { values });
+          if (!made.id) throw new Error(JSON.stringify(made));
+          if (r.systemKey === 'incidents') first ??= made.id;
+        }
+      }
+      return first;
+    })()`);
+  }
   for (const [name, path] of SCREENS) {
     await ui.viewport(1440, 1000);
-    await ui.goto(path.replace('FIRST', firstTask ?? '').replace('REPORT', report ?? ''));
+    await ui.goto(path.replace('FIRST', firstTask ?? '').replace('REPORT', report ?? '').replace('RECORD', record ?? ''));
     await sleep(1500);
     for (const t of ['light', 'dark']) await shot(name, t, 1440);
     for (const t of ['light', 'dark']) await shot(name, t, 375);

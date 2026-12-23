@@ -15,6 +15,8 @@ import { isSectionKey, type RegTab } from './sections';
 
 export const REG_TABS: { key: RegTab; title: string; disabled?: string }[] = [
   { key: 'records', title: 'Записи' },
+  { key: 'analytics', title: 'Аналитика' },
+  { key: 'history', title: 'История' },
   { key: 'fields', title: 'Поля' },
   { key: 'automation', title: 'Автоматизация' },
   { key: 'tasks', title: 'Задачи' },
@@ -182,7 +184,9 @@ function RegisterMenu({ reg, canManage, canDeleteRecords, canDeleteData, onDelet
  * Шапка конструктора: одна строка фиксированной высоты. Переключатель вкладок стоит на одном месте
  * на всех вкладках: колонки шапки фиксированы, имя реестра и владелец сжимаются с многоточием.
  */
-export function RegisterBar({ reg, owner, tab, canManage, canDeleteRecords, canDeleteData, onPick, onTab, onDeleted }: {
+export function RegisterBar({ reg, owner, tab, canManage, canHistory, canDeleteRecords, canDeleteData, onPick, onTab, onDeleted }: {
+  /** Вкладка «История» — по праву «История в карточках». */
+  canHistory: boolean;
   reg: RegisterDetail | undefined; owner: string | null; tab: RegTab; canManage: boolean; canDeleteRecords: boolean; canDeleteData: boolean;
   onPick: (id: string, tab?: RegTab) => void; onTab: (t: RegTab) => void; onDeleted: () => void;
 }) {
@@ -192,7 +196,7 @@ export function RegisterBar({ reg, owner, tab, canManage, canDeleteRecords, canD
       <span className="reg-owner" title={owner ?? undefined}>Владелец: {owner ?? 'не назначен'}</span>
       {reg && <SourceTasksLink type="register" id={reg.id} className="btn ghost sm" />}
       <div className="tabs reg-tabs" role="tablist" aria-label="Разделы реестра">
-        {REG_TABS.map((t) => (
+        {REG_TABS.filter((t) => t.key !== 'history' || canHistory).map((t) => (
           // Неактивная вкладка — aria-disabled, а не disabled: у disabled браузер не показывает подсказку.
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} aria-disabled={t.disabled ? true : undefined}
             disabled={!reg} title={t.disabled} onClick={() => { if (!t.disabled) onTab(t.key); }}>

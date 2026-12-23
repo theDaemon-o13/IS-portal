@@ -1,23 +1,28 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  registersApi, VULN_REGISTER_KEY, type BulkSelection, type ImportPreview, type RegisterDetail, type RegisterField, type RegisterRecord, 
+  registersApi, VULN_REGISTER_KEY, type BulkSelection, type ImportPreview, type RegisterDetail, type RegisterField, type RegisterRecord, type RecordPage,
   FILTER_PARAMS,
 } from '../../api/registers';
 import { useToast } from '../../components/Toast';
 import { BulkDialog, type BulkMode } from './BulkDialog';
 import { isPicked, NOTHING, pickedCount, pickPage, selectionBody, togglePicked, type Picked } from './bulk';
+import { CellEditor } from './CellEditor';
 import { ImportDialog } from './ImportDialog';
 import { KscGuide, kscGuideHidden } from './KscGuide';
 import { RefreshDialog } from './RefreshDialog';
-import { BASIS_TONES, deadlineChip, deadlineFieldOf, describeFilter, filterFromParams, formatDate, optionTone, pinOffsets, visibleColumns } from './logic';
+import {
+  BASIS_TONES, deadlineChip, deadlineFieldOf, describeFilter, filterFromParams, formatDate, inlineEditable, isScoreRule, nextCell, optionTone, parseHidden, pinOffsets, visibleColumns,
+} from './logic';
 import { ExportZipDialog } from './ExportZipDialog';
 import { rkeys } from './keys';
 import { RecordDrawer } from './RecordDrawer';
 import { LetterRefText, useLetterRefs, type LetterRefs } from '../awareness/LetterRef';
 import { MAILINGS_KEY } from '../awareness/logic';
 import { Select } from '../../components/Select';
+import { FloatingMenu } from '../../components/FloatingMenu';
+import { EmptyRow, ErrorRow, SkeletonRows } from '../../components/TableState';
 
 interface Col {
   key: string;
@@ -50,6 +55,21 @@ function savePin(id: string, n: number) {
     // хранилище недоступно — выбор просто не запомнится
   }
 }
+
+const hiddenKey = (id: string) => `ibportal.registers.hidden.${id}`;
+function loadHidden(id: string): string[] {
+  try {
+    return parseHidden(window.localStorage.getItem(hiddenKey(id)));
+  } catch {
+    return [];
+  }
+}
+
+/** Числа — по правому краю, чтобы сравнивать разряды. */
+const isNumeric = (c: Col) => c.field?.type === 'number' || (c.field?.type === 'calc' && isScoreRule(c.field.calcRule));
+
+/** Двойной щелчок правит ячейку, одинарный открывает карточку: карточка ждёт, не будет ли второго щелчка. */
+const DOUBLE_CLICK_MS = 230;
 
 function Cell({ rec, col, refs }: { rec: RegisterRecord; col: Col; refs?: LetterRefs }) {
   if (col.key === 'number') {
@@ -108,6 +128,16 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
   const [picked, setPicked] = useState<Picked>(NOTHING);
   const [bulk, setBulk] = useState<{ mode: BulkMode; selection: BulkSelection } | null>(null);
   const [pin, setPin] = useState(() => loadPin(reg.id));
+  const changePin = (n: number) => { setPin(n); savePin(reg.id, n); };
+  const [hidden, setHiddenState] = useState(() => loadHidden(reg.id));
+  const setHidden = (ids: string[]) => {
+    setHiddenState(ids);
+    try { window.localStorage.setItem(hiddenKey(reg.id), JSON.stringify(ids)); } catch { /* хранилище недоступно — выбор просто не запомнится */ }
+  };
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState<{ id: string; fieldId: string } | null>(null);
+  const clickTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(clickTimer.current), []);
   // ?record=<id> — открыть карточку записи по ссылке (из доказательства, задачи).
   // Адрес реестра — в хеше (#id/records): убираем только ?record, не трогая хеш.
   const [params] = useSearchParams();
@@ -158,8 +188,9 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
     return () => clearTimeout(t);
   }, [qInput]);
 
+  const listKey = [...rkeys.records(reg.id), q, sort.key, sort.dir, archived, archiveView, withTasks, filter];
   const query = useInfiniteQuery({
-    queryKey: [...rkeys.records(reg.id), q, sort.key, sort.dir, archived, archiveView, withTasks, filter],
+    queryKey: listKey,
     queryFn: ({ pageParam }) => registersApi.records(reg.id, {
       q, sort: sort.key, dir: sort.dir, includeArchived: archived, archivedOnly: archiveView, withTasks, filter, cursor: pageParam,
     }),
@@ -181,7 +212,9 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
   const startBulk = (mode: BulkMode) => setBulk({
     mode, selection: selectionBody(picked, { q, includeArchived: archived, archivedOnly: archiveView, withTasks, filter }),
   });
-  const fieldCols = visibleColumns(reg).map((f): Col => ({ key: f.id, label: f.label, field: f }));
+  const allCols = visibleColumns(reg).map((f): Col => ({ key: f.id, label: f.label, field: f }));
+  // Заголовок записи (первый) не скрывается: без него строку не узнать.
+  const fieldCols = allCols.filter((c, i) => i === 0 || !hidden.includes(c.key));
   // «Дней до срока» — сразу после заголовка записи.
   const cols: Col[] = [
     { key: 'number', label: '№' },
@@ -197,7 +230,7 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
     const widths = headRefs.current.map((th) => th?.getBoundingClientRect().width ?? 0);
     const box = boxRef.current?.getBoundingClientRect().width ?? 0;
     setLefts(pinOffsets(widths, pin).map((x) => x + box));
-  }, [pin, rows.length, reg.version, q, selectable]);
+  }, [pin, rows.length, reg.version, q, selectable, hidden, edit]);
 
   // Вычисляемые поля и сроки сортируются на сервере; решение другого отдела — нет.
   const sortable = (c: Col) => !c.field || c.field.type !== 'decision';
@@ -206,6 +239,35 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
     const first = c.key === DEADLINE_KEY ? 'asc' : 'desc';
     setSort((s) => ({ key: c.key, dir: s.key === c.key ? (s.dir === 'asc' ? 'desc' : 'asc') : first }));
   };
+
+  // Ячейка сохранена: запись заменяется на месте — список не перечитывается и не прыгает под курсором.
+  const onCellSaved = (r: RegisterRecord) => {
+    qc.setQueryData<InfiniteData<RecordPage, string | undefined>>(listKey, (d) => d && ({
+      ...d, pages: d.pages.map((p) => ({ ...p, items: p.items.map((x) => (x.id === r.id ? r : x)) })),
+    }));
+    qc.setQueryData(rkeys.record(r.id), r);
+    for (const key of [rkeys.list, rkeys.history(r.id), rkeys.registerHistory(reg.id), rkeys.analytics(reg.id), rkeys.events(reg.id)]) void qc.invalidateQueries({ queryKey: key });
+  };
+  const editFields = fieldCols.map((c) => c.field as RegisterField);
+  const canEditCell = (rec: RegisterRecord, c: Col) => canEdit && !!c.field && inlineEditable(c.field, rec);
+  const startEdit = (id: string, fieldId: string) => { window.clearTimeout(clickTimer.current); setEdit({ id, fieldId }); };
+  const endEdit = (rec: RegisterRecord, fieldId: string, move: -1 | 0 | 1) => {
+    setEdit(move === 0 ? null : nextCell(rows, editFields, { id: rec.id, fieldId }, move));
+    if (move === 0) requestAnimationFrame(() => document.querySelector<HTMLElement>(`tr[data-record="${rec.id}"]`)?.focus({ preventScroll: true }));
+  };
+
+  // Догрузка: последняя строка показалась в окне таблицы — берём следующую порцию. После ошибки — только кнопкой.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const tailRef = useRef<HTMLTableRowElement>(null);
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  useEffect(() => {
+    const tail = tailRef.current;
+    if (!tail || !hasNextPage || isFetchingNextPage || isFetchNextPageError || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) void fetchNextPage(); }, { root: wrapRef.current, rootMargin: '300px' });
+    io.observe(tail);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, rows.length]);
+  const span = cols.length + (selectable ? 1 : 0);
 
   const exportFile = async () => {
     setBusy(true);
@@ -276,7 +338,7 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
 
   return (
     <>
-      <div className="io panel-b">
+      <div className="io panel-b rec-io">
         <div className="row">
           {canEdit && (
             <>
@@ -306,16 +368,35 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
             {isVulns ? 'Сканы и новые записи — в разделе «Уязвимости». ' : ''}
             Выгруженный файл после заполнения в ДИКТ обновляет записи по колонке ID. Перед применением — предпросмотр.
           </span>
+          {canEdit && !archiveView && !isVulns && <button className="btn primary" type="button" onClick={() => setOpen('new')}>Новая запись</button>}
         </div>
       </div>
       <div className="rec-tools">
         <input className="inp" type="search" placeholder="Поиск по реестру" value={qInput} onChange={(e) => setQInput(e.target.value)} aria-label="Поиск по реестру" />
-        <label className="hint" htmlFor="rec-pin">Закрепить столбцов</label>
-        <Select id="rec-pin" className="inp" value={pin} onChange={(e) => { const n = Number(e.target.value); setPin(n); savePin(reg.id, n); }}>
-          {[0, 1, 2, 3, 4].map((n) => (
-            <option key={n} value={n}>{n === 0 ? 'нет' : `${n}: ${cols.slice(0, n).map((c) => c.label).join(', ')}`}</option>
-          ))}
-        </Select>
+        <FloatingMenu label="Столбцы таблицы" title="Какие столбцы показывать" className="btn sm" role="group" button={<>Столбцы{hidden.length > 0 && ` · скрыто ${allCols.length - fieldCols.length}`}</>}>
+          {(close) => (
+            <>
+              <div className="field-pin">
+                <label className="hint" htmlFor="rec-pin">Закрепить столбцов</label>
+                <Select id="rec-pin" className="inp" value={pin} onChange={(e) => changePin(Number(e.target.value))}>
+                  {[0, 1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>{n === 0 ? 'нет' : `${n}: ${cols.slice(0, n).map((c) => c.label).join(', ')}`}</option>
+                  ))}
+                </Select>
+              </div>
+              <div className="float-scroll">
+                {allCols.slice(1).map((c) => (
+                  <label key={c.key} className="opt"><input type="checkbox" checked={!hidden.includes(c.key)}
+                    onChange={() => setHidden(hidden.includes(c.key) ? hidden.filter((x) => x !== c.key) : [...hidden, c.key])} />{c.label}</label>
+                ))}
+              </div>
+              <div className="row end">
+                {hidden.length > 0 && <button type="button" className="btn ghost sm" onClick={() => setHidden([])}>Показать все</button>}
+                <button type="button" className="btn sm" onClick={() => close()}>Готово</button>
+              </div>
+            </>
+          )}
+        </FloatingMenu>
         <button className={`btn sm${archiveView ? ' acc' : ''}`} type="button" aria-pressed={archiveView}
           title={archiveView ? 'Вернуться к действующим записям' : 'Записи в архиве: посмотреть и вернуть'} onClick={() => setArchiveView(!archiveView)}>
           {archiveView ? '← К записям' : 'Архив'}
@@ -343,7 +424,6 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
           </span>
         )}
         <span className="hint mono">{rows.length} из {total}</span>
-        {canEdit && !archiveView && !isVulns && <button className="btn primary sm" type="button" onClick={() => setOpen('new')}>Новая запись</button>}
       </div>
       {archiveView && <div className="panel-b hint archive-note">Архив реестра: записи не участвуют в сроках, автоматизациях и на дашборде. Отметьте нужные и нажмите «Вернуть выбранные».</div>}
       {nPicked > 0 && (
@@ -359,7 +439,7 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
           <button className="btn ghost sm" type="button" onClick={() => setPicked(NOTHING)}>Снять выбор</button>
         </div>
       )}
-      <div className="tbl-wrap recs-wrap">
+      <div className="tbl-wrap recs-wrap" ref={wrapRef}>
         <table className="recs">
           <thead>
             <tr>
@@ -373,28 +453,63 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
                 const canSort = sortable(c);
                 const active = sort.key === c.key;
                 return (
-                  <th scope="col" key={c.key} ref={(el) => { headRefs.current[i] = el; }} className={pinClass(i)} style={pinStyle(i)}
+                  <th scope="col" key={c.key} ref={(el) => { headRefs.current[i] = el; }} className={[pinClass(i), isNumeric(c) ? 'num' : ''].filter(Boolean).join(' ') || undefined} style={pinStyle(i)}
                     aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-                    {canSort ? (
-                      <button type="button" className="th-sort" onClick={() => sortBy(c)}>
-                        {c.label}{active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}
-                      </button>
-                    ) : c.label}
+                    <span className="th-in">
+                      {canSort ? (
+                        <button type="button" className={`th-sort${active ? ' on' : ''}`} onClick={() => sortBy(c)}>
+                          {c.label}{active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}
+                        </button>
+                      ) : <span className="th-sort">{c.label}</span>}
+                      <FloatingMenu label={`Столбец «${c.label}»`} className="th-menu" button={<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.5" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="8" cy="12.5" r="1.3" /></svg>}>
+                        {(close) => {
+                          const item = (label: string, act: () => void, off = false) => (
+                            <button type="button" role="menuitem" className="opt" disabled={off} onClick={() => { close(); act(); }}>{label}</button>
+                          );
+                          return (
+                            <>
+                              {canSort && item('Сначала меньшие, А → Я', () => setSort({ key: c.key, dir: 'asc' }))}
+                              {canSort && item('Сначала большие, Я → А', () => setSort({ key: c.key, dir: 'desc' }))}
+                              {i < 4 && pin !== i + 1 && item('Закрепить до этого столбца', () => changePin(i + 1))}
+                              {i < pin && item('Открепить столбцы', () => changePin(0))}
+                              {c.field && !c.field.isTitle && c.key !== allCols[0]?.key && item('Скрыть столбец', () => setHidden([...hidden, c.key]))}
+                            </>
+                          );
+                        }}
+                      </FloatingMenu>
+                    </span>
                   </th>
                 );
               })}
             </tr>
           </thead>
           <tbody>
-            {query.isPending && <tr><td colSpan={cols.length + 1} className="hint">Загрузка…</td></tr>}
-            {query.isError && <tr><td colSpan={cols.length + 1} className="form-error">{query.error.message}</td></tr>}
+            {query.isPending && <SkeletonRows span={span} rows={8} />}
+            {query.isError && rows.length === 0 && <ErrorRow span={span} message={query.error.message} onRetry={() => void query.refetch()} />}
             {query.isSuccess && rows.length === 0 && (
-              <tr><td colSpan={cols.length + 1} className="hint">{archiveView ? 'В архиве записей нет' : q || withTasks || filterParts.length ? 'Ничего не найдено' : 'Записей пока нет'}</td></tr>
+              <EmptyRow span={span}>
+                {archiveView ? 'В архиве записей нет' : q || withTasks || filterParts.length ? 'Ничего не найдено' : 'Записей пока нет'}
+                {!archiveView && (q || withTasks || filterParts.length > 0) && (
+                  <button type="button" className="btn sm" onClick={() => { setQInput(''); setWithTasks(false); clearFilter(); }}>Сбросить условия</button>
+                )}
+              </EmptyRow>
             )}
             {rows.map((rec) => (
-              <tr key={rec.id} className={`rec-row${rec.closed ? ' closed' : ''}${rec.archived ? ' archived' : ''}${open === rec.id ? ' sel' : ''}`} tabIndex={0} aria-current={open === rec.id || undefined}
-                title="Открыть карточку записи" onClick={() => setOpen(rec.id)}
-                onKeyDown={(e) => { if (e.key === 'Enter') setOpen(rec.id); }}>
+              <tr key={rec.id} data-record={rec.id} className={`rec-row${rec.closed ? ' closed' : ''}${rec.archived ? ' archived' : ''}${open === rec.id ? ' sel' : ''}`} tabIndex={0} aria-current={open === rec.id || undefined}
+                title="Открыть карточку записи"
+                onClick={(e) => {
+                  window.clearTimeout(clickTimer.current);
+                  if (e.detail > 1) return;
+                  // Ячейку можно править двойным щелчком — ждём второй; остальные открывают карточку сразу.
+                  if ((e.target as HTMLElement).closest('td')?.hasAttribute('data-edit')) clickTimer.current = window.setTimeout(() => setOpen(rec.id), DOUBLE_CLICK_MS);
+                  else setOpen(rec.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter') setOpen(rec.id);
+                  const first = e.key === 'F2' && canEdit ? editFields.find((f) => inlineEditable(f, rec)) : undefined;
+                  if (first) { e.preventDefault(); startEdit(rec.id, first.id); }
+                }}>
                 {selectable && (
                   // Щелчок по галочке не открывает карточку.
                   <td className="pin pick-col" style={{ left: 0 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
@@ -402,14 +517,30 @@ export function RecordsTab({ reg, canEdit, canDelete }: { reg: RegisterDetail; c
                       onChange={() => setPicked(togglePicked(picked, rec.id))} />
                   </td>
                 )}
-                {cols.map((c, i) => <td key={c.key} className={pinClass(i)} style={pinStyle(i)}><Cell rec={rec} col={c} refs={letterField ? letterRefs : undefined} /></td>)}
+                {cols.map((c, i) => {
+                  const editable = canEditCell(rec, c);
+                  const editing = editable && edit?.id === rec.id && edit.fieldId === c.key;
+                  return (
+                    <td key={c.key} style={pinStyle(i)} data-edit={editable ? '' : undefined}
+                      className={[pinClass(i), isNumeric(c) ? 'num' : '', editing ? 'editing' : ''].filter(Boolean).join(' ') || undefined}
+                      title={editable && !editing ? 'Щелчок — карточка, двойной щелчок — правка' : undefined}
+                      onDoubleClick={editable && !editing ? () => startEdit(rec.id, c.key) : undefined}>
+                      {editing
+                        ? <CellEditor key={`${rec.id}:${c.key}`} reg={reg} rec={rec} field={c.field as RegisterField} onSaved={onCellSaved} onClose={(move) => endEdit(rec, c.key, move)} />
+                        : <Cell rec={rec} col={c} refs={letterField ? letterRefs : undefined} />}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
+            {isFetchingNextPage && <SkeletonRows span={span} rows={3} />}
+            {isFetchNextPageError && <ErrorRow span={span} message={query.error?.message ?? 'Не удалось загрузить записи'} onRetry={() => void fetchNextPage()} />}
+            {hasNextPage && !isFetchingNextPage && !isFetchNextPageError && <tr ref={tailRef} className="tail-row" aria-hidden="true"><td colSpan={span} /></tr>}
           </tbody>
         </table>
       </div>
-      {query.hasNextPage && (
-        <div className="panel-b"><button className="btn sm" type="button" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>Показать ещё</button></div>
+      {hasNextPage && (
+        <div className="panel-b rec-more"><button className="btn sm" type="button" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>Показать ещё</button></div>
       )}
       {open && <RecordDrawer key={open} reg={reg} recordId={open === 'new' ? null : open} canEdit={canEdit} canDelete={canDelete} onClose={() => setOpen(null)} onCreated={(id) => setOpen(id, true)} />}
       {kscGuide && <KscGuide onPick={() => adapterRef.current?.click()} onClose={() => setKscGuide(false)} />}
