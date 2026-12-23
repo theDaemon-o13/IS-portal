@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { awarenessApi, awarenessKeys } from '../../api/awareness';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { FromTemplateDialog } from './FromTemplateDialog';
 import { ru } from './logic';
 
@@ -23,12 +24,12 @@ export function TaskLetterActions({ taskId, ruleTitle, plannedDate }: { taskId: 
       toast(`Создано письмо № ${r.letter.number}`);
       open(r.letter.id);
     },
-    onError: (err) => toast(err instanceof Error ? err.message : 'Не удалось создать письмо', 'error'),
   });
   return (
     <div className="row gap6" data-testid="task-letter-actions">
       <button className="btn sm primary" type="button" disabled={create.isPending} onClick={() => create.mutate()}>Создать письмо</button>
       <button className="btn sm" type="button" onClick={() => setFromTpl(true)}>Письмо из шаблона</button>
+      <FormError error={create.error} text="Не удалось создать письмо" />
       {fromTpl && <FromTemplateDialog taskId={taskId} defaultTitle={title} onClose={() => setFromTpl(false)} onCreated={(r) => { setFromTpl(false); open(r.letter.id); }} />}
     </div>
   );

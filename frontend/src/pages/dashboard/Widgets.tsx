@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { dashboardApi, dashkeys, type Kpi, type WidgetData, type WidgetRef } from '../../api/dashboard';
-import { barWidth, daysBox, num } from './logic';
+import { LineChart } from '../../components/Charts';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
+import { barWidth, dateRu, daysBox, num } from './logic';
 
 const REFRESH_MS = 60_000;
 
@@ -181,6 +183,15 @@ function NextMailingWidget({ w }: { w: WidgetData }) {
 
 const SIZE: Record<WidgetRef['kind'], string> = { deadline: 'w6', timeline: 'w6', distribution: 'w4', metric: 'w4', bars: 'w4', tile: 'w3', basis: 'w6', list: 'w6' };
 
+/** «Уязвимости за 12 недель» (1.18.1): открытые и просроченные на конец недели; просроченные приходят в stats. */
+function TrendWidget({ w }: { w: WidgetData }) {
+  if (!w.rows.length) return <div className="hint">Данных ещё нет</div>;
+  return (
+    <LineChart title={w.title} labels={w.rows.map((r) => dateRu(r.label).slice(0, 5))} height={190}
+      series={[{ name: 'Открыто', tone: 'accent', values: w.rows.map((r) => r.count) }, { name: 'Просрочено', tone: 'danger', values: w.stats.map((s) => s.value ?? 0) }]} />
+  );
+}
+
 /** Виджет: свой запрос к серверу (кэш там же, 1 минута), обновление раз в минуту. */
 export function WidgetPanel({ w, bare = false }: { w: WidgetRef; bare?: boolean }) {
   const q = useQuery({ queryKey: dashkeys.widget(w.key), queryFn: () => dashboardApi.widget(w.key), refetchInterval: REFRESH_MS });
@@ -193,11 +204,11 @@ export function WidgetPanel({ w, bare = false }: { w: WidgetRef; bare?: boolean 
         {d?.link ? <Link className="sub" to={d.link}>{w.source}</Link> : <span className="sub">{w.source}</span>}
       </div>
       <div className="panel-b">
-        {q.isPending && <div className="hint">Загрузка…</div>}
-        {q.isError && !d && <div className="hint">Не удалось загрузить</div>}
+        {q.isPending && <SkeletonBlock rows={4} />}
+        {q.isError && !d && <LoadError message="Не удалось загрузить" onRetry={() => void q.refetch()} />}
         {d && (d.kind === 'distribution' || d.kind === 'bars') && <Bars rows={d.rows} />}
         {d && d.kind === 'metric' && <Stats w={d} />}
-        {d && d.kind === 'timeline' && <Timeline rows={d.rows} />}
+        {d && d.kind === 'timeline' && (d.key === 'vulns.trend' ? <TrendWidget w={d} /> : <Timeline rows={d.rows} />)}
         {d && d.kind === 'deadline' && <Deadline w={d} />}
         {d && d.kind === 'basis' && <Basis w={d} />}
         {d && d.kind === 'list' && (d.key === 'awareness.next' ? <NextMailingWidget w={d} /> : d.key === 'duty.now' ? <DutyNowWidget w={d} /> : <ListWidget w={d} />)}

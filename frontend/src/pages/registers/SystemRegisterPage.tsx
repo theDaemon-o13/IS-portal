@@ -14,6 +14,7 @@ import { RecordsTab } from './RecordsTab';
 import { RegisterTasks } from './RegisterTasks';
 import { rkeys } from './keys';
 import { SECTION_REGISTERS, type RegTab, type SectionKey } from './sections';
+import { SkeletonBlock } from '../../components/TableState';
 
 const TABS: { key: RegTab; title: string }[] = [{ key: 'records', title: 'Записи' }, { key: 'analytics', title: 'Аналитика' }, { key: 'history', title: 'История' }, { key: 'automation', title: 'Автоматизация' }, { key: 'tasks', title: 'Задачи' }];
 
@@ -45,7 +46,7 @@ export function SystemRegisterPage({ section }: { section: SectionKey }) {
         )}
       </div>
       {failed && <div className="form-error" role="alert">{failed.message}</div>}
-      {list.isPending && <div className="panel panel-b hint">Загрузка…</div>}
+      {list.isPending && <div className="panel panel-b"><SkeletonBlock /></div>}
       {list.isSuccess && !id && (
         <div className="panel panel-b" role="status" data-testid="section-missing">
           <h3>Раздел не настроен</h3>

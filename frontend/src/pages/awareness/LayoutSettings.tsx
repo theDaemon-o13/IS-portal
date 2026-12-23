@@ -7,7 +7,9 @@ import { ApiError } from '../../api/client';
 import { awarenessApi, awarenessKeys, type Layout } from '../../api/awareness';
 import { filesApi } from '../../api/files';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { ruDateTime } from './logic';
+import { LoadError } from '../../components/TableState';
 
 type Fields = Pick<Layout, 'deptRu' | 'deptTj' | 'email' | 'closingRu' | 'closingTj' | 'footerRu' | 'footerTj'
   | 'labelUrgentRu' | 'labelUrgentTj' | 'labelPlannedRu' | 'labelPlannedTj' | 'tjHint'>;
@@ -23,6 +25,7 @@ export function LayoutSettings() {
   const [logo, setLogo] = useState<{ id: string; name: string } | null>(null);
   const [conflict, setConflict] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const reset = (l: Layout) => {
     setF(pick(l));
@@ -43,19 +46,19 @@ export function LayoutSettings() {
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') setConflict(true);
-      else toast(err instanceof Error ? err.message : 'Не удалось сохранить оформление', 'error');
     },
   });
 
   const upload = async (file: File) => {
-    if (!/\.png$/i.test(file.name) || file.type !== 'image/png') return toast('Логотип — только PNG', 'error');
-    if (file.size > LOGO_MAX) return toast(`Логотип ${Math.ceil(file.size / 1024)} КБ — больше 100 КБ. Уменьшите его`, 'error');
+    if (!/\.png$/i.test(file.name) || file.type !== 'image/png') return setLogoError('Логотип — только PNG');
+    if (file.size > LOGO_MAX) return setLogoError(`Логотип ${Math.ceil(file.size / 1024)} КБ — больше 100 КБ. Уменьшите его`);
+    setLogoError(null);
     setUploading(true);
     try {
       const r = await filesApi.upload(file);
       setLogo({ id: r.id, name: r.name });
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Не удалось загрузить логотип', 'error');
+      setLogoError(err instanceof Error ? err.message : 'Не удалось загрузить логотип');
     } finally {
       setUploading(false);
     }
@@ -84,7 +87,7 @@ export function LayoutSettings() {
         </div>
       </div>
       <div className="panel-b aw-letter">
-        {q.isError && <div className="form-error">{q.error.message}</div>}
+        {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
         {conflict && (
           <div className="note conflict" role="alert">
             Оформление изменил другой пользователь — ваши изменения не сохранены.
@@ -106,6 +109,7 @@ export function LayoutSettings() {
                 </>
               )}
             </div>
+            <FormError error={logoError} />
             <p className="hint">PNG до 100 КБ, в шапке — 238 пикселей по ширине на тёмно-синем фоне. Подпись «alt» — название отдела.</p>
             <div className="fgrid">
               {field('deptRu', 'Название отдела (RU)')}
@@ -127,6 +131,7 @@ export function LayoutSettings() {
               {field('labelPlannedTj', 'Метка планового (TJ)')}
             </div>
             {field('tjHint', 'Подсказка о таджикском тексте', { hint: 'Ссылка над русской частью письма RU+TJ' })}
+            <FormError error={save.error} skip={['VERSION_CONFLICT']} text="Не удалось сохранить оформление" />
             <div className="row">
               {l.canEdit && <button className="btn primary" type="button" disabled={!dirty || save.isPending || conflict} onClick={() => save.mutate()}>Сохранить оформление</button>}
               {dirty && <button className="btn" type="button" onClick={() => reset(l)}>Отменить изменения</button>}

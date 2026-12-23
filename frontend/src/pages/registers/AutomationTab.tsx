@@ -10,6 +10,7 @@ import { rkeys } from './keys';
 import { EVENT_TYPE_NAMES, formatDate, isBasisRule, isScoreRule } from './logic';
 import { RuleTasksDialog } from './RuleTasksDialog';
 import { Select } from '../../components/Select';
+import { SkeletonRows } from '../../components/TableState';
 
 type CondKind = RuleCondition['kind'];
 type Recipient = Extract<RuleAction, { eventType: 'remind' | 'notify' | 'escalate' }>['recipients'][number];
@@ -408,7 +409,7 @@ export function AutomationTab({ reg, canManage }: { reg: RegisterDetail; canMana
       <div className="tbl-wrap">
         <table className="cat-tbl rules-tbl">
           <tbody>
-            {rules.isPending && <tr><td className="hint">Загрузка…</td></tr>}
+            {rules.isPending && <SkeletonRows span={1} />}
             {rules.isSuccess && items.length === 0 && <tr><td className="hint">Правил пока нет</td></tr>}
             {items.map((r) => <RuleRow key={r.id} reg={reg} rule={r} canManage={canManage} canDeleteTasks={canDeleteTasks} />)}
           </tbody>

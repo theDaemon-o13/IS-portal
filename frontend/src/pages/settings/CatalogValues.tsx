@@ -6,6 +6,7 @@ import { parseKeywords, type ToneKey } from './logic';
 import { ToneDot, ToneSelect } from './ToneSelect';
 import { keys, useAction } from './useAction';
 import { Select } from '../../components/Select';
+import { SkeletonRows } from '../../components/TableState';
 
 interface Draft {
   value: string;
@@ -222,7 +223,7 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
             </tr>
           </thead>
           <tbody>
-            {items.isPending && <tr><td colSpan={colCount + 1} className="hint">Загрузка…</td></tr>}
+            {items.isPending && <SkeletonRows span={colCount + 1} />}
             {items.isError && <tr><td colSpan={colCount + 1} className="form-error">{items.error.message}</td></tr>}
             {rows.map((i) =>
               canEdit && editId === i.id ? (

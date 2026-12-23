@@ -6,7 +6,9 @@ import { useEffect, useState } from 'react';
 import { registersApi, type RegisterDetail } from '../../api/registers';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { rkeys } from './keys';
+import { SkeletonBlock } from '../../components/TableState';
 
 const ruDate = (iso: string | null) => (iso ? iso.split('-').reverse().join('.') : '—');
 
@@ -24,8 +26,7 @@ export function RefreshDialog({ reg, onClose }: { reg: RegisterDetail; onClose: 
       toast(`Сопоставлено: ${r.updated}${r.skipped ? `, оставлено без изменений: ${r.skipped}` : ''}`);
       onClose();
     },
-    onError: async (e) => {
-      toast(e instanceof Error ? e.message : 'Не удалось применить', 'error');
+    onError: async () => {
       setOff([]);
       await preview.refetch();
     },
@@ -44,7 +45,7 @@ export function RefreshDialog({ reg, onClose }: { reg: RegisterDetail; onClose: 
             Результаты «Не сопоставлен», для которых теперь нашёлся ровно один работающий сотрудник с тем же полным ФИО.
             Отмеченные получат связь, «Точно» и подразделение сотрудника. «Точно» и «Вручную» не меняются.
           </p>
-          {preview.isPending && <div className="hint">Ищем…</div>}
+          {preview.isPending && <SkeletonBlock />}
           {preview.isError && <div className="hint">Не удалось загрузить: {preview.error instanceof Error ? preview.error.message : ''}</div>}
           {preview.isSuccess && items.length === 0 && <div className="hint">Сопоставлять нечего: новых совпадений нет</div>}
           {items.length > 0 && (
@@ -69,6 +70,7 @@ export function RefreshDialog({ reg, onClose }: { reg: RegisterDetail; onClose: 
               </table>
             </div>
           )}
+          <FormError error={apply.error} text="Не удалось применить" />
           <div className="row end">
             <button className="btn" type="button" onClick={onClose} disabled={apply.isPending}>Отмена</button>
             <button className="btn primary" type="button" onClick={() => apply.mutate()} disabled={!picked.length || apply.isPending || !preview.isSuccess}>

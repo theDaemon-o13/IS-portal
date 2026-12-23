@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast';
 import { formatCalendarDay, toggleWeekend, WEEKDAYS } from './logic';
 import { keys, useAction } from './useAction';
 import { Select } from '../../components/Select';
+import { SkeletonRows } from '../../components/TableState';
 
 type Kind = CalendarDay['kind'];
 const KIND_LABEL: Record<Kind, string> = { holiday: 'Праздник (нерабочий)', workday: 'Рабочий день (перенос)' };
@@ -101,7 +102,7 @@ export function CalendarEditor({ canEdit }: { canEdit: boolean }) {
             <tr><th scope="col">Дата</th><th scope="col">Вид</th><th scope="col">Название</th><th scope="col" /></tr>
           </thead>
           <tbody>
-            {days.isPending && <tr><td colSpan={4} className="hint">Загрузка…</td></tr>}
+            {days.isPending && <SkeletonRows span={4} />}
             {days.data?.items.length === 0 && <tr><td colSpan={4} className="hint">За {year} год записей нет</td></tr>}
             {days.data?.items.map((d) =>
               canEdit && editId === d.id ? (

@@ -14,6 +14,8 @@ import {
   CADENCE_KINDS, cadenceOf, DEFAULT_CADENCE, formOfCadence, LEAD_DAYS, leadDaysProblem, MONTHS, ru, STATUS_NAME, WEEKDAYS, type CadenceForm,
 } from './logic';
 import { Select } from '../../components/Select';
+import { FormError } from '../../components/FormError';
+import { EmptyRow, LoadError, SkeletonRows } from '../../components/TableState';
 
 const NEW = 'new';
 const days = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -128,11 +130,13 @@ function RulePanel({ id, onClose, onOpen }: { id: string; onClose: () => void; o
   const done = async (next: Rule, text: string) => {
     qc.setQueryData(awarenessKeys.rule(next.id), next);
     await qc.invalidateQueries({ queryKey: awarenessKeys.rules });
+    setFailure(null);
     toast(text);
   };
+  const [failure, setFailure] = useState<unknown>(null);
   const fail = (err: unknown) => {
     if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') setConflict(true);
-    else toast(err instanceof Error ? err.message : 'Не удалось', 'error');
+    else setFailure(err);
   };
   const save = useMutation({
     mutationFn: () => (isNew ? awarenessApi.createRule(bodyOf(f)) : awarenessApi.saveRule(id, { ...bodyOf(f), version: r?.version ?? 0 })),
@@ -158,6 +162,7 @@ function RulePanel({ id, onClose, onOpen }: { id: string; onClose: () => void; o
       await qc.invalidateQueries({ queryKey: awarenessKeys.rule(id) });
       await qc.invalidateQueries({ queryKey: ['tasks'] });
       const parts = [res.created ? `создано задач: ${res.created}` : 'новых задач нет', res.letters ? `черновиков: ${res.letters}` : '', res.escalated ? `эскалаций: ${res.escalated}` : ''].filter(Boolean);
+      setFailure(null);
       toast(`Проверено: ${parts.join(', ')}`);
     },
     onError: fail,
@@ -173,6 +178,7 @@ function RulePanel({ id, onClose, onOpen }: { id: string; onClose: () => void; o
 
   const footer = (
     <>
+      {!busy && <FormError error={failure} />}
       {editable && <button className="btn primary" type="button" disabled={busy || !dirty || !f.title.trim() || !f.roleId || !!leadProblem} onClick={() => save.mutate()}>{isNew ? 'Создать правило' : 'Сохранить'}</button>}
       {r && !r.archived && r.active && <button className="btn" type="button" disabled={busy || dirty} title={dirty ? 'Сначала сохраните изменения' : undefined} onClick={() => run.mutate()}>Проверить сейчас</button>}
       {r && !r.archived && <button className="btn" type="button" disabled={busy || dirty} onClick={() => toggle.mutate()}>{r.active ? 'Отключить' : 'Включить'}</button>}
@@ -192,7 +198,7 @@ function RulePanel({ id, onClose, onOpen }: { id: string; onClose: () => void; o
         {r.template?.archived && <span className="chip high">шаблон в архиве</span>}
       </>}
       footer={footer}>
-      {q.isError && <div className="form-error">{q.error.message}</div>}
+      {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
       {conflict && (
         <div className="note conflict" role="alert">
           Правило изменил другой пользователь — ваши изменения не сохранены.
@@ -304,14 +310,15 @@ export function ScheduleTab() {
         <button className="btn primary" type="button" onClick={() => select(NEW)}>Новое правило</button>
       </div>
       <p className="hint">Задачи «Рассылка: …» создаются раз в час на плановые даты в пределах опережения. Если задачу никто не взял за 3 рабочих дня до срока — начальнику ИБ приходит уведомление.</p>
-      {list.isError && <div className="form-error">{list.error.message}</div>}
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <section className="panel">
         <div className="tbl-wrap">
           <table className="docs-tbl aw-letters" data-testid="rules-table">
             <thead><tr><th scope="col">Правило</th><th scope="col">Роль</th><th scope="col">Шаблон</th><th scope="col">Ближайшая</th><th scope="col">Состояние</th></tr></thead>
             <tbody>
               {items.map(row)}
-              {list.isSuccess && items.length === 0 && <tr><td colSpan={5} className="hint">{archived ? 'В архиве правил нет' : 'Правил пока нет'}</td></tr>}
+              {list.isPending && <SkeletonRows span={5} />}
+              {list.isSuccess && items.length === 0 && <EmptyRow span={5}>{archived ? 'В архиве правил нет' : 'Правил пока нет'}</EmptyRow>}
             </tbody>
           </table>
         </div>

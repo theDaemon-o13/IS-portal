@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NavLink, Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import type { Me } from '../../api/client';
 import { settingsApi } from '../../api/settings';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { CalendarEditor } from './CalendarEditor';
 import { CatalogValues } from './CatalogValues';
 import { FormTemplatesEditor } from './FormTemplatesEditor';
@@ -83,7 +84,8 @@ function CatalogsTab({ canEdit, canParties }: { canEdit: boolean; canParties: bo
       {sel === TEMPLATES && <FormTemplatesEditor canEdit={canEdit} />}
       {sel === PARTIES && canParties && <PartyDirectory />}
       {catalog && <CatalogValues key={catalog.code} catalog={catalog} canEdit={canEdit} />}
-      {catalogs.isError && <div className="panel panel-b form-error">{catalogs.error.message}</div>}
+      {catalogs.isPending && <SkeletonBlock rows={8} />}
+      {catalogs.isError && <LoadError message={catalogs.error.message} onRetry={() => void catalogs.refetch()} />}
     </div>
   );
 }
@@ -111,13 +113,15 @@ export function SettingsPage() {
           </p>
         </div>
       </div>
-      <div className="tabs page-tabs" role="tablist">
+      <div className="set-page">
+      <nav className="set-menu" role="tablist" aria-orientation="vertical" aria-label="Разделы настроек">
         {tabs.map((t) => (
           <NavLink key={t.key} to={`/settings/${t.key}`} role="tab" aria-selected={t.key === tab}>
             {t.title}
           </NavLink>
         ))}
-      </div>
+      </nav>
+      <div className="set-body">
       {tab === 'catalogs' && <CatalogsTab canEdit={canCatalogs} canParties={canCatalogs && me.permissions.includes('ib.work')} />}
       {tab === 'users' && (
         <div className="stack">
@@ -130,6 +134,8 @@ export function SettingsPage() {
       {tab === 'signature' && <><LayoutSettings /><SignatureSettings /></>}
       {tab === 'params' && <PortalParams />}
       {tab === 'trash' && <TrashTab canRestore={me.roles.includes('Супер-администратор')} />}
+      </div>
+      </div>
     </>
   );
 }

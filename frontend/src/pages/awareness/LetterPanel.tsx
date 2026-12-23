@@ -18,6 +18,8 @@ import { LetterVersions } from './LetterVersions';
 import { LetterExport } from './LetterExport';
 import { MailPreview } from './MailPreview';
 import { Select } from '../../components/Select';
+import { FormError } from '../../components/FormError';
+import { LoadError } from '../../components/TableState';
 
 interface Draft {
   title: string;
@@ -74,12 +76,14 @@ export function LetterPanel({ id, onClose, onOpen }: { id: string; onClose: () =
   const warn = (text: string) => toast(text, 'warn');
 
   const afterChange = async (next: Letter, text: string | null, warnings: readonly string[] = []) => {
+    setFailure(null);
     qc.setQueryData(awarenessKeys.letter(id), next);
     await qc.invalidateQueries({ queryKey: awarenessKeys.letters });
     await qc.invalidateQueries({ queryKey: ['tasks'] });
     if (warnings.length) warnings.forEach((w) => toast(w, 'warn'));
     else if (text) toast(text);
   };
+  const [failure, setFailure] = useState<unknown>(null);
   const onError = (err: unknown, retryWithConfirm?: () => void) => {
     if (err instanceof ApiError && err.code === 'VERSION_CONFLICT') {
       setConflict(true);
@@ -89,7 +93,7 @@ export function LetterPanel({ id, onClose, onOpen }: { id: string; onClose: () =
       setAsk({ title: 'Снять утверждение?', text: 'Письмо утверждено. Если изменить его, утверждение будет снято и письмо вернётся в черновик — его нужно будет снова отправить на согласование.', confirm: 'Изменить и снять утверждение', run: retryWithConfirm });
       return;
     }
-    toast(err instanceof Error ? err.message : 'Не удалось выполнить действие', 'error');
+    setFailure(err);
   };
 
   const save = useMutation({
@@ -210,6 +214,7 @@ export function LetterPanel({ id, onClose, onOpen }: { id: string; onClose: () =
 
   const footer = l && (
     <>
+      {!busy && <FormError error={failure} />}
       {editable && dirty && <button className="btn primary" type="button" disabled={busy} onClick={() => save.mutate(false)}>Сохранить</button>}
       {has('submit') && (
         <button className="btn" type="button" disabled={busy || dirty} title={needSave}
@@ -261,7 +266,7 @@ export function LetterPanel({ id, onClose, onOpen }: { id: string; onClose: () =
         {l.archived && <span className="chip">В архиве</span>}
       </>}
       footer={footer}>
-      {q.isError && <div className="form-error">{q.error.message}</div>}
+      {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
       {conflict && (
         <div className="note conflict" role="alert">
           Письмо изменил другой пользователь — ваши изменения не сохранены.

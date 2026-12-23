@@ -64,9 +64,19 @@ export function LoginPage() {
 
   return (
     <div className="auth-wrap">
-      <div>
+      <div className="auth-box">
+      <section className="auth-about" aria-label="О портале">
+        <Brand />
+        <p className="auth-lead">Рабочее место отдела информационной безопасности.</p>
+        <ul>
+          <li>Уязвимости, инциденты и риски — со сроками и ответственными</li>
+          <li>Документы на согласовании и доказательства выполнения требований</li>
+          <li>Задачи отдела и дежурства SOC</li>
+        </ul>
+        <p className="hint">Работает только во внутренней сети. Вход и действия записываются в журнал.</p>
+      </section>
+      <div className="auth-side">
         <form className="panel auth-card form" method="post" onSubmit={submit} noValidate>
-          <Brand />
           <h1>Вход</h1>
           {expired && (
             <div className="note" role="status">
@@ -91,7 +101,7 @@ export function LoginPage() {
           <p className="hint">У администраторов портала сессия ограничена по времени: «Запомнить меня» для них не действует.</p>
           {mutation.isError && <p className="form-error" role="alert">{errorText(mutation.error)}</p>}
           <button className="btn primary" type="submit" disabled={mutation.isPending || !login || !password}>
-            {mutation.isPending ? 'Входим…' : 'Войти'}
+            {mutation.isPending && <span className="spin" aria-hidden="true" />}{mutation.isPending ? 'Входим…' : 'Войти'}
           </button>
           <p className="hint">Забыли пароль? Обратитесь к администратору портала.</p>
         </form>
@@ -99,6 +109,7 @@ export function LoginPage() {
           <ThemeSwitch />
         </div>
         <PortalCredit variant="full" />
+      </div>
       </div>
     </div>
   );

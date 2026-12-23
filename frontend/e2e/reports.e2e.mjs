@@ -97,7 +97,7 @@ describe('«Отчёты» (1.18.0)', () => {
     // Без файла и ссылки готовым не отметить.
     await ui.click($.button('Отчёт готов', card));
     await ui.click(`${card}.querySelector('form.note button[type=submit]')`);
-    await ui.waitFor(`document.querySelector('.toast.on')?.textContent.includes('Приложите файл')`, 'отказ без файла');
+    await ui.waitFor(`(document.querySelector('[data-testid="report-card"] .form-error[role="alert"]')?.textContent ?? '').includes('Приложите файл')`, 'отказ без файла');
     await ui.setFiles('[data-testid=report-files] input[type=file]', [tempFile('Акт.pdf', tinyPdf('Akt')), tempFile('письмо.eml', 'Subject: x')]);
     await ui.waitFor(`!!${card}.querySelector('[data-file="Акт.pdf"]')`, 'файл приложен');
     assert.match(await ui.text(`${card}.querySelector('[data-upload="письмо.eml"] [role=alert]')`), /Сохраните письмо в PDF/);

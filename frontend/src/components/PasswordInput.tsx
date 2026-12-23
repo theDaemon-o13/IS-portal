@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 
 /**
  * Поле пароля с кнопкой «показать / скрыть». Перед отправкой формы пароль снова
@@ -8,6 +8,8 @@ import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 're
 export function PasswordInput({ label, ...props }: { label: string } & Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'id'>) {
   const id = useId();
   const [shown, setShown] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const readCaps = (e: KeyboardEvent<HTMLInputElement>) => { if (typeof e.getModifierState === 'function') setCaps(e.getModifierState('CapsLock')); };
   const ref = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -23,13 +25,16 @@ export function PasswordInput({ label, ...props }: { label: string } & Omit<Inpu
       <label htmlFor={id}>{label}</label>
       <span className="pass-field">
         <input {...props} id={id} ref={ref} className={props.className ?? 'inp'} type={shown ? 'text' : 'password'}
-          autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+          autoCapitalize="off" autoCorrect="off" spellCheck={false}
+          onKeyDown={(e) => { readCaps(e); props.onKeyDown?.(e); }} onKeyUp={(e) => { readCaps(e); props.onKeyUp?.(e); }}
+          onBlur={(e) => { setCaps(false); props.onBlur?.(e); }} aria-describedby={caps ? `${id}-caps` : props['aria-describedby']} />
         <button className="pass-toggle" type="button" aria-pressed={shown}
           aria-label={shown ? 'Скрыть пароль' : 'Показать пароль'} title={shown ? 'Скрыть пароль' : 'Показать пароль'}
           onClick={() => setShown((v) => !v)}>
           <EyeIcon crossed={shown} />
         </button>
       </span>
+      {caps && <span id={`${id}-caps`} className="caps-note" role="status">Включён Caps Lock</span>}
     </div>
   );
 }

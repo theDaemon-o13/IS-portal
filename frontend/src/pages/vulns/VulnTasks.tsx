@@ -7,10 +7,12 @@ import { settingsApi } from '../../api/settings';
 import { BULK_MAX, tasksApi, tkeys, type BoardFilter, type Task, type VulnTaskGroups } from '../../api/tasks';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { formatDate } from '../registers/logic';
 import { AutoChainsDialog, canTidyAuto } from '../tasks/AutoChainsDialog';
 import { actionNeedsComment, plural } from '../tasks/logic';
 import { TasksView } from '../tasks/TasksPage';
+import { SkeletonBlock } from '../../components/TableState';
 
 type Group = VulnTaskGroups['groups'][number];
 type Sub = Group['items'][number];
@@ -40,20 +42,20 @@ function Groups({ pick, picked }: { pick: (nodeId: string, automationId: string)
       if (!first) toast('Свободных задач для вас здесь нет', 'warn');
       else setAsk({ ...r, comment: '', needComment: actionNeedsComment(statuses.data?.items ?? [], first, 'take') });
     },
-    onError: (e) => toast(e instanceof Error ? e.message : 'Не удалось загрузить задачи', 'error'),
   });
   const take = useMutation({
     mutationFn: () => tasksApi.takeMany((ask?.list ?? []).map((t) => ({ id: t.id, version: t.version })), ask?.comment.trim() || undefined),
     onSuccess: async (r) => { setAsk(null); await qc.invalidateQueries({ queryKey: tkeys.all }); toast(`Взято задач: ${r.taken}`); },
     // Задачу успели взять или изменить — не берётся ни одна; окно закрывается, числа обновляются.
-    onError: async (e) => { setAsk(null); await qc.invalidateQueries({ queryKey: tkeys.all }); toast(e instanceof Error ? e.message : 'Не удалось взять задачи', 'error'); },
+    onError: async () => { setAsk(null); await qc.invalidateQueries({ queryKey: tkeys.all }); },
   });
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
-  if (q.isPending) return <div className="panel panel-b hint">Загрузка…</div>;
+  if (q.isPending) return <div className="panel panel-b"><SkeletonBlock /></div>;
   if (q.isError) return <div className="form-error" role="alert">{q.error.message}</div>;
   if (!q.data.groups.length) return <div className="panel panel-b hint vt" data-testid="vt-empty">Активных автозадач нет.</div>;
   return (
     <section className="panel vt" aria-label="Группы" data-testid="vuln-task-groups">
+      {!ask && !load.isPending && <FormError error={load.error ?? take.error} text="Не удалось взять задачи" />}
       {q.data.groups.map((g) => {
         const id = g.groupId ?? 'none';
         const isOpen = open.has(id) || g.items.some((s) => s.automationId === picked.automationId && s.nodeId === picked.nodeId);
@@ -81,7 +83,7 @@ function Groups({ pick, picked }: { pick: (nodeId: string, automationId: string)
                         </div>
                       </div>
                       <div className="row">
-                        {s.unassigned > 0 && <button type="button" className="btn sm" disabled={load.isPending || !statuses.isSuccess} onClick={() => load.mutate({ sub: s, group: g.name })}>Взять себе все</button>}
+                        {s.unassigned > 0 && <button type="button" className="btn sm" disabled={load.isPending || !statuses.isSuccess} onClick={() => { take.reset(); load.mutate({ sub: s, group: g.name }); }}>Взять себе все</button>}
                         <button type="button" className="btn ghost sm" aria-pressed={on} onClick={() => (on ? pick('', '') : pick(s.nodeId ?? '', s.automationId))}>{on ? 'Показать все' : 'Показать'}</button>
                       </div>
                     </li>

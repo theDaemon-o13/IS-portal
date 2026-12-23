@@ -1,0 +1,91 @@
+/* Страницы 1.18.1 («Дизайн v2»): план года, меню настроек, матрица прав, вход, монитор. */
+
+/* План и результаты */
+.plan-h{gap:8px 16px;flex-wrap:wrap}
+.plan-h h3{flex:1 1 auto}
+.plan-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--text-2)}
+.plan-legend span{display:inline-flex;align-items:center;gap:6px}
+.plan-legend i{width:10px;height:10px;border-radius:3px;background:var(--accent)}
+.plan-legend i.urgent{background:var(--amber)}.plan-legend i.test{background:var(--green)}.plan-legend i.late{background:var(--red)}
+.plan-months{list-style:none;margin:0;padding:12px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.plan-months li{min-width:0;min-height:96px;padding:8px;border:1px solid var(--border);border-radius:var(--r);display:grid;gap:6px;align-content:start}
+.plan-months li.now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.plan-months h4{margin:0;font-size:12.5px;font-weight:600;color:var(--text-2);text-transform:capitalize}
+.plan-i{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;padding:5px 7px;border-radius:6px;border-left:3px solid var(--accent);background:var(--surface-2);font-size:12.5px;line-height:1.3;color:var(--text);text-decoration:none;overflow-wrap:anywhere}
+.plan-i small{display:block;color:var(--text-2);font-size:12px}
+.plan-i.urgent{border-left-color:var(--amber)}.plan-i.test{border-left-color:var(--green)}
+.plan-i.late{border-left-color:var(--red);background:var(--red-bg)}
+.plan-i.ahead{background:none;border:1px dashed var(--border);border-left:3px solid var(--accent)}
+a.plan-i:hover{background:var(--hover)}
+.plan-none{padding:0 14px 14px;margin:0}
+.plan-res{display:grid;gap:2px;margin-top:10px}
+.plan-res > *{display:grid;grid-template-columns:minmax(0,28ch) minmax(0,1fr) 6ch 12ch;gap:12px;align-items:center;padding:6px 4px;border-radius:6px;color:inherit;text-decoration:none;font-size:13px}
+.plan-res > a:hover{background:var(--hover)}
+.plan-res .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-res .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.plan-res .track{position:relative;height:10px;border-radius:4px;background:var(--surface-2)}
+.plan-res .track i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.plan-res .track i.below{background:var(--red)}
+.plan-res .track u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text)}
+@media (max-width:1180px){.plan-months{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){
+  .plan-months{grid-template-columns:minmax(0,1fr)}.plan-months li{min-height:0}
+  .plan-res > *{grid-template-columns:minmax(0,1fr) 6ch;gap:4px 10px}.plan-res .track{grid-column:1/-1;grid-row:2}.plan-res .hint:empty{display:none}
+}
+
+/* Настройки: разделы — вертикальным меню */
+.set-page{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.set-body{min-width:0}
+.set-menu{display:grid;gap:2px;position:sticky;top:72px}
+.set-menu a{padding:8px 12px;border-radius:var(--r);color:var(--text-2);text-decoration:none;font-size:13.5px}
+.set-menu a:hover{background:var(--hover);color:var(--text)}
+.set-menu a[aria-selected=true]{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+@media (max-width:1180px){
+  .set-page{grid-template-columns:minmax(0,1fr);gap:12px}
+  .set-menu{position:static;display:flex;overflow-x:auto;scrollbar-width:none}
+  .set-menu a{white-space:nowrap;min-height:44px;display:flex;align-items:center}
+}
+.rbac thead th{position:sticky;top:0;z-index:1;background:var(--surface)}
+.rbac td:first-child,.rbac th:first-child{position:sticky;left:0;background:var(--surface);z-index:1;min-width:220px;max-width:360px}
+.rbac thead th:first-child{z-index:2}
+.rbac td.perm-new{background:var(--accent-soft)}
+.perm-no{color:var(--text-2);cursor:help}
+.perm-save{position:sticky;bottom:0;z-index:3;display:grid;gap:8px;padding:12px 72px 12px 16px;border-top:1px solid var(--border);background:var(--surface)}
+.perm-save-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.perm-save-r > .min0{flex:1 1 240px;font-weight:600;font-size:13.5px}
+
+/* Вход */
+.auth-box{display:grid;grid-template-columns:minmax(0,380px) minmax(0,400px);gap:64px;align-items:center}
+.auth-about{display:grid;gap:18px}
+.auth-about .brand{padding:0}
+.auth-lead{margin:0;font-size:22px;line-height:1.35;font-weight:600;letter-spacing:-.01em}
+.auth-about ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;color:var(--text-2);font-size:14px;line-height:1.45}
+.auth-about li{padding-left:16px;position:relative}
+.auth-about li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:2px;background:var(--accent)}
+.auth-side .auth-card{width:100%}
+.caps-note{display:block;margin-top:6px;font-size:12.5px;color:var(--amber-text)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;margin-right:8px;vertical-align:-2px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:900px){.auth-box{grid-template-columns:minmax(0,400px);gap:20px}.auth-about ul,.auth-about .hint{display:none}.auth-lead{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+
+/* Монитор: крупные часы, числа 88 px на 1920×1080, дни до срока, точки слайдов */
+.mon-clock{font-size:3.6em;font-weight:700}
+.mon-date{display:grid;text-align:right;text-transform:none;line-height:1.25}
+.mon-date b{color:var(--text);font-size:1.25em;font-weight:600;font-variant-numeric:tabular-nums}
+.mon-kpis-big .mk .v{font-size:clamp(40px,min(4.6vw,8.2vh),132px);font-weight:700}
+.mon .days b{font-size:2em;font-weight:700}
+.mon .mrow{grid-template-columns:6.2em minmax(0,1fr) auto}
+.mon .mrow.mrow-2{grid-template-columns:6.2em minmax(0,1fr)}
+.mon-dots{display:flex;justify-content:center;gap:8px;height:8px}
+.mon-dots i{width:8px;height:8px;border-radius:4px;background:var(--border)}
+.mon-dots i.on{width:22px;background:var(--accent)}
+.mon.mon-preview .mk .v{font-size:4em}
+.mon.mon-preview .days b{font-size:1.55em}
+
+/* Панели фильтров и таблица доказательств */
+.docs-bar > .ui-sel > .sel-btn{flex:0 0 auto;width:auto;max-width:240px}
+.ev-tbl td:first-child{min-width:20ch}
+.ev-tbl .clip{max-width:14ch}
+.dp-f > .form-error{flex:1 0 100%}
+.modal .form-error{margin:8px 0}

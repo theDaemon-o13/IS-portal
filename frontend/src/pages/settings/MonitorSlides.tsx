@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { dashboardApi, dashkeys, type MonitorSlide, type SlideConfig, type SlideInput, type SlideOptions } from '../../api/dashboard';
 import { Overlay } from '../../components/Overlay';
+import { EmptyRow, ErrorRow, SkeletonRows } from '../../components/TableState';
+import { ConfirmDialog, type ConfirmAsk } from './ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { rowsPerPage } from '../dashboard/logic';
 import { SlideView } from '../monitor/SlideView';
@@ -114,6 +116,7 @@ export function MonitorSlides() {
   const [edit, setEdit] = useState<{ id: string | null; version: number; input: SlideInput } | null>(null);
   const [preview, setPreview] = useState<MonitorSlide | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<ConfirmAsk | null>(null);
 
   const run = async <T,>(fn: () => Promise<T>, ok: string, done?: (v: T) => void) => {
     setBusy(true);
@@ -155,7 +158,9 @@ export function MonitorSlides() {
           <table className="cat-tbl slides-tbl">
             <thead><tr><th scope="col">№</th><th scope="col">Слайд</th><th scope="col">Вид</th><th scope="col">Время</th><th scope="col">Пустой</th><th scope="col" /></tr></thead>
             <tbody>
-              {list.isSuccess && items.length === 0 && <tr><td colSpan={6} className="hint">Слайдов нет — монитор покажет подсказку</td></tr>}
+              {list.isPending && <SkeletonRows span={6} rows={3} />}
+              {list.isError && <ErrorRow span={6} message={list.error.message} onRetry={() => void list.refetch()} />}
+              {list.isSuccess && items.length === 0 && <EmptyRow span={6}>Слайдов нет — монитор покажет подсказку</EmptyRow>}
               {items.map((s, i) => (
                 <tr key={s.id} className={s.enabled ? undefined : 'archived'} data-slide-id={s.id}>
                   <td className="mono">{i + 1}</td>
@@ -170,7 +175,10 @@ export function MonitorSlides() {
                       <button className="btn ghost sm" type="button" onClick={() => showPreview({ kind: s.kind, title: s.title, seconds: s.seconds, filter: s.filter, enabled: s.enabled, skipEmpty: s.skipEmpty })}>Предпросмотр</button>
                       <button className="btn ghost sm" type="button" disabled={busy} onClick={() => toggle(s)}>{s.enabled ? 'Выключить' : 'Включить'}</button>
                       <button className="btn ghost sm" type="button" onClick={() => open(s)}>Изменить</button>
-                      <button className="btn ghost sm danger-t" type="button" disabled={busy} onClick={() => { if (window.confirm(`Удалить слайд «${s.title}»?`)) void run(() => dashboardApi.deleteSlide(s.id, s.version), 'Слайд удалён'); }}>Удалить</button>
+                      <button className="btn ghost sm danger-t" type="button" disabled={busy} onClick={() => setAsk({
+                        title: `Удалить слайд «${s.title}»?`, text: 'Мониторы перестанут его показывать со следующего обновления. Данные, которые он показывал, останутся.', confirm: 'Удалить',
+                        run: () => void run(() => dashboardApi.deleteSlide(s.id, s.version), 'Слайд удалён').finally(() => setAsk(null)),
+                      })}>Удалить</button>
                     </span>
                   </td>
                 </tr>
@@ -212,6 +220,7 @@ export function MonitorSlides() {
           </div>
         </div>
       )}
+      {ask && <ConfirmDialog ask={ask} busy={busy} onClose={() => setAsk(null)} />}
       {preview && <Preview slide={preview} onClose={() => setPreview(null)} />}
     </div>
   );

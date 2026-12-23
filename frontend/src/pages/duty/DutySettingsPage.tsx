@@ -9,6 +9,7 @@ import { dkeys, dutyApi, type DutySettings, type ShiftTypes } from '../../api/du
 import { useToast } from '../../components/Toast';
 import { fmtHours } from './logic';
 import '../../styles/duty.css';
+import { LoadError } from '../../components/TableState';
 
 type Form = DutySettings['form'];
 type Rules = DutySettings['rules'];
@@ -45,7 +46,7 @@ export function DutySettingsPage() {
         </div>
         <div className="row"><Link className="btn" to="/duty">К графику</Link></div>
       </div>
-      {q.isError && <p className="form-error">{q.error.message}</p>}
+      {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
       {q.data && <RulesSection s={q.data} edit={manage} />}
       {q.data && <FormSection s={q.data} edit={manage} />}
       <TemplatesSection edit={manage} />

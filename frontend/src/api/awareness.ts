@@ -58,7 +58,13 @@ const qs = (o: Record<string, string | number | undefined>) => {
   return p.length ? `?${p.join('&')}` : '';
 };
 
+export type YearPlan = Res<'/api/v1/awareness/plan', 'get'>;
+export type PlanItem = YearPlan['items'][number];
+
 export const awarenessApi = {
+  // ——— план года и результаты INDIGO (1.18.1)
+  plan: (year?: number) => request<YearPlan>('GET', `/api/v1/awareness/plan${qs({ year })}`),
+
   // ——— письма
   letters: (q: { scope?: Scope; status?: LetterStatus; kind?: LetterKind; q?: string; limit?: number }) =>
     request<LetterPage>('GET', `/api/v1/awareness/letters${qs({ ...q, limit: q.limit ?? 200 })}`),
@@ -133,6 +139,7 @@ export const awarenessApi = {
 };
 
 export const awarenessKeys = {
+  plan: (year?: number) => ['awareness', 'plan', year ?? 'now'] as const,
   letters: ['awareness', 'letters'] as const,
   letter: (id: string) => ['awareness', 'letter', id] as const,
   version: (id: string, no: number) => ['awareness', 'letter', id, 'version', no] as const,

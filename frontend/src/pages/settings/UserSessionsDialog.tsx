@@ -3,6 +3,7 @@ import { sessionsApi } from '../../api/client';
 import { Overlay } from '../../components/Overlay';
 import { SessionsList } from '../../components/SessionsList';
 import { useToast } from '../../components/Toast';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 /** «Сессии» пользователя в «Пользователях и ролях» (1.10.0, users.manage): открытые сессии, «Завершить», «Завершить все». */
 export function UserSessionsDialog({ user, onClose }: { user: { id: string; fullName: string }; onClose: () => void }) {
@@ -24,8 +25,8 @@ export function UserSessionsDialog({ user, onClose }: { user: { id: string; full
       <div className="backdrop" role="presentation" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
         <div className="modal panel wide" role="dialog" aria-modal="true" aria-labelledby="us-title">
           <h2 id="us-title">Сессии: {user.fullName}</h2>
-          {sessions.isPending && <p className="hint">Загрузка…</p>}
-          {sessions.isError && <p className="form-error">{sessions.error.message}</p>}
+          {sessions.isPending && <SkeletonBlock />}
+          {sessions.isError && <LoadError message={sessions.error.message} onRetry={() => void sessions.refetch()} />}
           {sessions.data && <SessionsList items={sessions.data.items} busy={busy} onRevoke={(s) => one.mutate(s.id)} />}
           <div className="row end">
             <button className="btn" type="button" onClick={onClose} disabled={busy}>Закрыть</button>

@@ -8,6 +8,7 @@ import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
 import { defaultTaskTitle, type Section } from './logic';
 import { Select } from '../../components/Select';
+import { FormError } from '../../components/FormError';
 
 export function GapTaskDialog({ a, s, onClose }: { a: Assessment; s: Section; onClose: () => void }) {
   const qc = useQueryClient();
@@ -25,7 +26,6 @@ export function GapTaskDialog({ a, s, onClose }: { a: Assessment; s: Section; on
       toast(`Задача #${t.number} поставлена на доску`);
       onClose();
     },
-    onError: (err) => toast(err instanceof Error ? err.message : 'Не удалось поставить задачу', 'error'),
   });
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -52,6 +52,7 @@ export function GapTaskDialog({ a, s, onClose }: { a: Assessment; s: Section; on
             </Select>
           </label>
           <label className="fd-label">Срок<input className="inp" type="date" value={dueDate} onChange={(e) => setDue(e.target.value)} /></label>
+          <FormError error={create.error} text="Не удалось поставить задачу" />
           <div className="row end">
             <button className="btn" type="button" onClick={onClose} disabled={busy}>Отмена</button>
             <button className="btn primary" type="submit" disabled={busy}>Поставить задачу</button>

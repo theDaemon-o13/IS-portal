@@ -196,7 +196,7 @@ describe('Учебные письма: от правила до «Отправл
     await ui.waitFor(`!!${panel}?.querySelector('.aw-doc')`, 'карточка письма');
     assert.equal(await ui.evaluate(statusChip), 'Черновик');
     await ui.click($.button('На согласование', panel));
-    await ui.waitFor(`(document.querySelector('.toast.on')?.textContent ?? '').includes('Заполните переменные')`, 'незаполненные переменные');
+    await ui.waitFor(`(document.querySelector('[data-testid="letter-panel"] .form-error[role="alert"]')?.textContent ?? '').includes('Заполните переменные')`, 'незаполненные переменные');
     await ui.type(`${panel}.querySelector('.aw-subject input')`, 'Осторожно: звонок «службы безопасности»');
     await retypeEditor('Схема: звонок «службы безопасности» с просьбой назвать код из SMS.');
     await ui.click(`[...${panel}.querySelectorAll('[role=tab]')].find((b) => b.textContent.startsWith('TJ'))`, 'вкладка TJ');

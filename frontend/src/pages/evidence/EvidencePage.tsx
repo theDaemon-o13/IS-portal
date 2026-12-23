@@ -250,25 +250,23 @@ export function EvidencePage() {
           <div className="panel-h"><h3>Реестр доказательств</h3><span className="sub">{list.data?.total ?? 0} шт.</span></div>
           <div className="tbl-wrap">
             <table className="ev-tbl">
-              <thead><tr><th scope="col">Объект</th><th scope="col">Тип</th><th scope="col">Файл</th><th scope="col">Загрузил</th><th scope="col">Дата</th><th scope="col">Действует до</th><th scope="col">Результат</th><th scope="col">Проверка ИБ</th></tr></thead>
+              <thead><tr><th scope="col">Объект</th><th scope="col">Файл</th><th scope="col">Загрузил</th><th scope="col">Действует до</th><th scope="col">Результат</th><th scope="col">Проверка ИБ</th></tr></thead>
               <tbody>
                 {items.map((e) => (
                   <tr key={e.id} data-ev={e.number} className={`click${open === e.id ? ' sel' : ''}`} aria-current={open === e.id || undefined} tabIndex={0} title="Открыть карточку"
                     onClick={() => openEv(e.id)} onKeyDown={(k) => { if (k.key === 'Enter') openEv(e.id); }}>
-                    <td><div className="w500"><Highlight text={e.title} q={search} /></div><div className="hint"><Highlight text={e.object.label} q={search} />{e.confirmedBy ? ` · подтвердил: ${e.confirmedBy}` : ''}</div></td>
-                    <td>{e.kindName}</td>
+                    <td><div className="w500"><Highlight text={e.title} q={search} /></div><div className="hint"><Highlight text={e.object.label} q={search} />{e.confirmedBy ? ` · подтвердил: ${e.confirmedBy}` : ''}</div><div className="hint">{e.kindName}</div></td>
                     <td><span className="clip"><Highlight text={fileShown(e, search) ?? '—'} q={search} />{e.files.length > 1 ? ` +${e.files.length - 1}` : ''}</span></td>
-                    <td className="nowrap">{e.uploadedBy.fullName}</td>
-                    <td className="mono">{formatDate(e.createdAt.slice(0, 10))}</td>
+                    <td><div>{e.uploadedBy.fullName}</div><div className="hint">{formatDate(e.createdAt.slice(0, 10))}</div></td>
                     <td className={`mono${e.state === 'expired' ? ' late-t' : ''}`}>{validText(e)}</td>
                     <td>{e.result ? <span className={`chip ${e.result.fails.length ? 'crit' : 'low'}`} title={e.result.fails.join('; ')}>{resultText(e)}</span> : <span className="hint">—</span>}
                       {!!e.result?.fails.length && <div className="hint ev-fails">{e.result.fails.join('; ')}</div>}</td>
                     <td><span className={`chip ${STATE_TONE[e.state]}`}>{e.stateName}</span></td>
                   </tr>
                 ))}
-                {list.isPending && <SkeletonRows span={8} />}
-                {list.isError && <ErrorRow span={8} message={list.error.message} onRetry={() => void list.refetch()} />}
-                {list.isSuccess && items.length === 0 && <EmptyRow span={8}>{search ? `По запросу «${search}» ничего не найдено` : filter ? 'В этом состоянии доказательств нет' : 'Доказательств пока нет. Загрузите первое — форма рядом.'}</EmptyRow>}
+                {list.isPending && <SkeletonRows span={6} />}
+                {list.isError && <ErrorRow span={6} message={list.error.message} onRetry={() => void list.refetch()} />}
+                {list.isSuccess && items.length === 0 && <EmptyRow span={6}>{search ? `По запросу «${search}» ничего не найдено` : filter ? 'В этом состоянии доказательств нет' : 'Доказательств пока нет. Загрузите первое — форма рядом.'}</EmptyRow>}
               </tbody>
             </table>
           </div>

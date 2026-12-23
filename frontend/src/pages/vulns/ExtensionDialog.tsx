@@ -7,6 +7,7 @@ import { vkeys, vulnsApi, type Extension, type ExtensionPlan } from '../../api/v
 import { useFileViewer } from '../../components/files/FileViewer';
 import { FileUpload } from '../../components/files/FileUpload';
 import { useToast } from '../../components/Toast';
+import { FormError } from '../../components/FormError';
 import { formatDate } from '../registers/logic';
 import { Modal } from './Dialogs';
 import { useTodayIso } from './today';
@@ -146,7 +147,6 @@ export function ExtensionList({ items, canManage }: { items: Extension[]; canMan
       setConfirm(null);
       toast(`Продление отменено: сроки вернулись у записей — ${r.returned}`);
     },
-    onError: (e) => toast(e.message, 'error'),
   });
   if (!items.length) return <div className="panel-b hint">Продлений не было.</div>;
   return (
@@ -157,7 +157,7 @@ export function ExtensionList({ items, canManage }: { items: Extension[]; canMan
             <b>Обоснование ОИКТ № {x.basisNumber} от {formatDate(x.basisDate)}</b>
             {x.cancelledAt
               ? <span className="chip">Отменено {formatDate(x.cancelledAt.slice(0, 10))}</span>
-              : canManage && confirm !== x.id && <button className="btn sm danger-t" type="button" onClick={() => setConfirm(x.id)}>Отменить</button>}
+              : canManage && confirm !== x.id && <button className="btn sm danger-t" type="button" onClick={() => { cancel.reset(); setConfirm(x.id); }}>Отменить</button>}
           </div>
           <div className="row">
             {x.days.map((d) => <span key={d.level} className="chip acc">{d.level} +{d.days} дн.</span>)}
@@ -169,6 +169,7 @@ export function ExtensionList({ items, canManage }: { items: Extension[]; canMan
           </div>
           {confirm === x.id && (
             <div className="note row v-between">
+              <FormError error={cancel.error} />
               <span>Сроки записей вернутся к прежним (у записей в том же цикле). Событие останется с отметкой.</span>
               <span className="row">
                 <button className="btn sm primary" type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(x.id)}>Отменить продление</button>

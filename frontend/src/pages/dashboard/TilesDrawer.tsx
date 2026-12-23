@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { dashboardApi, dashkeys, type Tile } from '../../api/dashboard';
 import { registersApi } from '../../api/registers';
 import { DetailPanel } from '../../components/DetailPanel';
+import { ConfirmDialog, type ConfirmAsk } from '../settings/ConfirmDialog';
 import { useToast } from '../../components/Toast';
 import { Select } from '../../components/Select';
 
@@ -17,6 +18,8 @@ export function TilesDrawer({ onClose }: { onClose: () => void }) {
   const regs = useQuery({ queryKey: ['registers', 'list', false], queryFn: () => registersApi.list(false) });
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState<Tile | null>(null);
+  const [ask, setAsk] = useState<ConfirmAsk | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const reg = useQuery({ queryKey: ['registers', 'detail', form.registerId], queryFn: () => registersApi.get(form.registerId), enabled: !!form.registerId });
   const fields = (reg.data?.fields ?? []).filter((f) => TILE_TYPES.has(f.type) && !f.archived);
   const field = fields.find((f) => f.id === form.fieldId);
@@ -24,8 +27,8 @@ export function TilesDrawer({ onClose }: { onClose: () => void }) {
   const options = (field?.options ?? []).filter((o) => !o.archived && !(field?.isStatus && o.isClosed));
 
 
-  const refresh = () => qc.invalidateQueries({ queryKey: dashkeys.all });
-  const fail = (e: unknown) => toast(e instanceof Error ? e.message : 'Не удалось сохранить', 'error');
+  const refresh = () => { setFailure(null); return qc.invalidateQueries({ queryKey: dashkeys.all }); };
+  const fail = (e: unknown) => setFailure(e instanceof Error ? e.message : 'Не удалось сохранить');
   const save = useMutation({
     mutationFn: () => (editing
       ? dashboardApi.updateTile(editing.id, { version: editing.version, title: form.title, optionIds: form.optionIds })
@@ -62,6 +65,8 @@ export function TilesDrawer({ onClose }: { onClose: () => void }) {
   return (
     <DetailPanel label="Плитки дашборда" onClose={onClose} eyebrow="Свои счётчики на дашборде" title="Плитки-счётчики">
           <p className="hint">Плитка считает записи реестра, где поле принимает выбранные значения. Закрытые записи и архив не считаются.</p>
+          {failure && <div className="banner red" role="alert">{failure}</div>}
+          {ask && <ConfirmDialog ask={ask} busy={remove.isPending} onClose={() => setAsk(null)} />}
           <div className="list">
             {list.length === 0 && <div className="hint">Плиток пока нет</div>}
             {list.map((t, i) => (
@@ -74,7 +79,7 @@ export function TilesDrawer({ onClose }: { onClose: () => void }) {
                   <button className="btn ghost sm" type="button" aria-label="Выше" disabled={i === 0 || move.isPending} onClick={() => move.mutate({ t, other: list[i - 1] as Tile })}>↑</button>
                   <button className="btn ghost sm" type="button" aria-label="Ниже" disabled={i === list.length - 1 || move.isPending} onClick={() => move.mutate({ t, other: list[i + 1] as Tile })}>↓</button>
                   <button className="btn ghost sm" type="button" disabled={!!t.broken} onClick={() => edit(t)}>Изменить</button>
-                  <button className="btn ghost sm" type="button" disabled={remove.isPending} onClick={() => { if (window.confirm(`Удалить плитку «${t.title}»?`)) remove.mutate(t); }}>Удалить</button>
+                  <button className="btn ghost sm" type="button" disabled={remove.isPending} onClick={() => setAsk({ title: `Удалить плитку «${t.title}»?`, text: 'Плитка исчезнет с дашборда у всех. Записи реестра останутся.', confirm: 'Удалить', run: () => remove.mutate(t, { onSettled: () => setAsk(null) }) })}>Удалить</button>
                 </div>
               </div>
             ))}

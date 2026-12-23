@@ -17,6 +17,7 @@ import { Presentation } from './Presentation';
 import { useAssessmentAction } from './useAssessmentAction';
 import { useToast } from '../../components/Toast';
 import { Select } from '../../components/Select';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 const TABS = [
   { key: 'overview', title: 'Обзор' },
@@ -79,8 +80,8 @@ export function AssessmentPage() {
         </div>
       </div>
 
-      {list.isPending ? <div className="hint sa-wait">Загрузка…</div>
-        : list.isError ? <div className="note sa-warn">Не удалось загрузить оценки: {list.error.message}</div>
+      {list.isPending ? <SkeletonBlock />
+        : list.isError ? <LoadError message={`Не удалось загрузить оценки: ${list.error.message}`} onRetry={() => void list.refetch()} />
           : !items.length ? (
             <div className="panel stub">
               <h2>Оценок пока нет</h2>
@@ -126,8 +127,8 @@ export function AssessmentPage() {
                 ))}
               </div>
 
-              {one.isError ? <div className="note sa-warn">Не удалось открыть оценку: {one.error.message}</div>
-                : !a ? <div className="hint sa-wait">Загрузка…</div>
+              {one.isError ? <LoadError message={`Не удалось открыть оценку: ${one.error.message}`} onRetry={() => void one.refetch()} />
+                : !a ? <SkeletonBlock />
                   : (tab as Tab) === 'overview' ? <Overview a={a} />
                     : (tab as Tab) === 'checklist' ? <Checklist a={a} />
                       : (tab as Tab) === 'plan' ? <Plan a={a} />

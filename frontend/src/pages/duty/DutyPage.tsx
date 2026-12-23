@@ -16,6 +16,7 @@ import { NowCard } from './NowCard';
 import { StatusPanel } from './StatusPanel';
 import { dayMonth, ddmm, defaultSeries, fmtHours, plural, STATUS_LABEL } from './logic';
 import '../../styles/duty.css';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 const narrow = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches;
 
@@ -47,8 +48,8 @@ export function DutyPage() {
       </div>
       <AckBanners items={my.data?.pendingAck ?? []} />
       <MyDuties data={my.data} />
-      {series.isError && <p className="form-error">{series.error.message}</p>}
-      {series.data && (
+      {series.isError && <LoadError message={series.error.message} onRetry={() => void series.refetch()} />}
+      {series.data && (manage || series.data.items.length > 0) && (
         <div className="tabs page-tabs duty-tabs" role="tablist" aria-label="Графики">
           {series.data.items.map((x) => {
             const sel = x.versions.some((v) => v.id === id);
@@ -140,8 +141,8 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
 
   useEffect(() => { setConflict(false); }, [q.data?.version]);
 
-  if (q.isPending) return <p className="hint">Загрузка…</p>;
-  if (q.isError) return <p className="form-error">{q.error.message}</p>;
+  if (q.isPending) return <SkeletonBlock />;
+  if (q.isError) return <LoadError message={q.error.message} onRetry={() => void q.refetch()} />;
   const s = q.data;
   const gaps = s.checks.issues.filter((i) => i.blocking);
   const rests = s.checks.issues.filter((i) => !i.blocking);
@@ -340,7 +341,7 @@ function ReplaceDialog({ s, issue, onClose, onPick }: { s: Schedule; issue: Duty
   return (
     <Modal title="Подобрать замену" sub={issue.message} onClose={onClose} footer={<button className="btn" type="button" onClick={onClose}>Закрыть</button>}>
       {q.isPending && <p className="hint">Подбираем…</p>}
-      {q.isError && <p className="form-error">{q.error.message}</p>}
+      {q.isError && <LoadError message={q.error.message} onRetry={() => void q.refetch()} />}
       {q.data && !q.data.items.length && <p className="hint">Свободных дежурных нет: все в смене или отсутствуют в эту дату.</p>}
       {q.data && q.data.items.some((i) => i.shortRest) && <p className="note">С отдыхом не меньше {q.data.minRestHours} ч никого нет — свободные в эту дату:</p>}
       <ul className="duty-cand">

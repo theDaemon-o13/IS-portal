@@ -300,6 +300,27 @@ describe('записи', () => {
 });
 
 describe('предпросмотр «Попадёт на дашборд»', () => {
+  it('динамика по дате: 12 последних месяцев с пустыми, старые записи и записи без даты не попадают (1.18.1)', async () => {
+    const { registerAnalytics, lastMonths } = await import('./analytics.service.js');
+    const { todayIso } = await import('../../lib/today.js');
+    await inTx(async (tx) => {
+      const x = await makeRegister(tx);
+      const when = await structure.addField(tx, x.actor, x.reg.id, { label: 'Дата события', type: 'date', analyticsRole: 'date' });
+      const months = lastMonths(todayIso(), 13);
+      const add = (title: string, date?: string) => records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: title, ...(date ? { [when.id]: date } : {}) } });
+      await add('старая', `${must(months[0])}-15`);
+      await add('год назад', `${must(months[1])}-01`);
+      await add('этот месяц', `${must(months[12])}-01`);
+      await add('этот месяц, ещё', `${must(months[12])}-01`);
+      await add('без даты');
+      const w = must((await registerAnalytics(tx, x.reg.id)).find((r) => r.fieldId === when.id));
+      expect(w.kind).toBe('timeline');
+      expect(w.filled).toBe(4);
+      expect(w.rows?.map((r) => r.label)).toEqual(months.slice(1));
+      expect(w.rows?.map((r) => r.count)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+    });
+  });
+
   it('распределение по значениям, показатель, сроки; архивные записи не считаются', async () => {
     const { registerAnalytics } = await import('./analytics.service.js');
     await inTx(async (tx) => {
@@ -317,7 +338,7 @@ describe('предпросмотр «Попадёт на дашборд»', () =
       expect(level).toMatchObject({ kind: 'distribution', empty: 1, rows: [{ label: 'Высокий', count: 2 }, { label: 'Средний', count: 1 }, { label: 'Низкий', count: 0 }] });
       expect(w.find((i) => i.fieldId === x.f.score)).toMatchObject({ kind: 'metric', avg: 6, max: 9, filled: 3 });
       expect(w.find((i) => i.fieldId === x.f.due)).toMatchObject({ kind: 'deadline' });
-      expect(w.find((i) => i.fieldId === x.f.status)?.rows[0]).toEqual({ label: 'Новый', count: 4 });
+      expect(w.find((i) => i.fieldId === x.f.status)?.rows[0]).toEqual({ label: 'Новый', count: 4, key: x.opt('status', 'Новый') });
     });
   });
 });
