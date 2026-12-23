@@ -5,6 +5,7 @@ import { chainsApi, tkeys, type DiscoverGroup } from '../../api/tasks';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
 import { plural } from './logic';
+import { CleanupSection } from './CleanupSection';
 import { SystemDiscoverSection } from './SystemDiscoverSection';
 
 /**
@@ -63,6 +64,7 @@ export function DiscoverDialog({ onClose }: { onClose: () => void }) {
         <form className="modal panel discover-dialog" role="dialog" aria-modal="true" aria-labelledby="dc-title" onSubmit={(e) => void submit(e)}>
           <h2 id="dc-title">Найти цепочки среди старых задач</h2>
           <SystemDiscoverSection />
+          <CleanupSection />
           <h3>Цепочки по теме</h3>
           <p className="hint">Задачи без цепочки с одинаковой темой («RE: тема» и «тема»), от двух задач, в том числе выполненные и архивные. Системные задачи (документы, автоматизации, доказательства) не участвуют. Ничего не меняется, пока вы не подтвердите.</p>
           {preview.isPending && <p className="hint">Ищем…</p>}

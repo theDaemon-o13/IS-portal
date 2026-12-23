@@ -231,7 +231,7 @@ async function main() {
   }
 
   // Этап 7: файлы и доказательства. Строки не удаляются (права и триггеры), содержимое файла не меняется.
-  for (const table of ['files', 'evidence', 'evidence_files']) {
+  for (const table of ['files', 'evidence', 'evidence_files', 'task_files']) {
     const rights = await prisma.$queryRaw<{ p: string; granted: boolean }[]>`
       SELECT p, has_table_privilege('ibportal_app', ${`public.${table}`}, p) AS granted
       FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p`;
@@ -290,6 +290,19 @@ async function main() {
   const deletedWithRefs = await prisma.$queryRaw<{ n: bigint }[]>`
     SELECT count(*) AS n FROM files WHERE deleted_at IS NOT NULL AND file_active_refs(id) > 0`;
   check(Number(deletedWithRefs[0]?.n ?? 0) === 0, 'нет файлов «удалён», на которые есть ссылки');
+  // Файлы задач (1.17.0, ADR-0057): триггеры, учёт в file_active_refs, связь комментария со своей задачей.
+  const taskFileTriggers = (await prisma.$queryRaw<{ tgname: string }[]>`
+    SELECT tgname FROM pg_trigger WHERE tgrelid = 'public.task_files'::regclass AND NOT tgisinternal`).map((t) => t.tgname);
+  check(['task_files_guard', 'task_files_no_truncate', 'task_files_file_alive'].every((n) => taskFileTriggers.includes(n)), 'триггеры файлов задач на месте');
+  const [refsFn] = await prisma.$queryRaw<{ ok: boolean }[]>`SELECT pg_get_functiondef('file_active_refs(uuid)'::regprocedure) LIKE '%task_files%' AS ok`;
+  check(refsFn?.ok === true, 'file_active_refs учитывает файлы задач', 'без этого часовая очистка пометит вложения удалёнными — выполните migrate');
+  const [taskFiles] = await prisma.$queryRaw<{ dead: bigint; alien: bigint }[]>`
+    SELECT count(*) FILTER (WHERE f.id IS NULL OR f.deleted_at IS NOT NULL) AS dead,
+           count(*) FILTER (WHERE c.id IS NOT NULL AND c.task_id <> l.task_id) AS alien
+      FROM task_files l LEFT JOIN files f ON f.id = l.file_id LEFT JOIN task_comments c ON c.id = l.comment_id
+     WHERE l.removed_at IS NULL`;
+  check(Number(taskFiles?.dead ?? 0) === 0 && Number(taskFiles?.alien ?? 0) === 0, 'файлы задач: не удалены, комментарий — той же задачи',
+    `удалённых или без строки — ${taskFiles?.dead ?? 0}, с чужим комментарием — ${taskFiles?.alien ?? 0}`);
 
   const risks = await prisma.register.findUnique({
     where: { systemKey: RISK_REGISTER_KEY },

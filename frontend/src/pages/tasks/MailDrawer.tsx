@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { settingsApi } from '../../api/settings';
 import { tasksApi, tkeys, type MailDraft } from '../../api/tasks';
 import { DetailPanel } from '../../components/DetailPanel';
+import { useDraftFiles } from '../../components/files/FileDrop';
 import { useToast } from '../../components/Toast';
 import { ChainSuggest, chainParam, type ChainChoice } from './ChainSuggest';
 import { Select } from '../../components/Select';
@@ -24,7 +25,7 @@ export function MailDrawer({ meId, canAssign, onClose, onCreated }: { meId: stri
   const [form, setForm] = useState({ title: '', assigneeId: '', dueDate: '', priorityId: '', description: '' });
   /** Цепочка из подсказки по теме письма (1.7.0). */
   const [chain, setChain] = useState<ChainChoice | null>(null);
-
+  const files = useDraftFiles();
 
   const parse = useMutation({
     mutationFn: () => tasksApi.mailDraft(raw),
@@ -37,7 +38,7 @@ export function MailDrawer({ meId, canAssign, onClose, onCreated }: { meId: stri
   const create = useMutation({
     mutationFn: () => tasksApi.create({
       title: form.title, description: form.description, assigneeId: form.assigneeId || null, dueDate: form.dueDate || null,
-      priorityId: form.priorityId, mail: { raw }, chain: chainParam(chain),
+      priorityId: form.priorityId, mail: { raw }, chain: chainParam(chain), fileIds: files.ids,
     }),
     onSuccess: async (t) => {
       await qc.invalidateQueries({ queryKey: tkeys.all });
@@ -59,7 +60,7 @@ export function MailDrawer({ meId, canAssign, onClose, onCreated }: { meId: stri
             <div><button className="btn" type="submit" disabled={parse.isPending || !raw.trim()}>Разобрать письмо</button></div>
           </form>
           {parsed && (
-            <form className="task-form mail-draft" onSubmit={submitCreate} aria-label="Черновик задачи">
+            <form className="task-form mail-draft" onSubmit={submitCreate} aria-label="Черновик задачи" onPaste={files.onPaste}>
               <div className="eyebrow">Черновик задачи: проверьте перед созданием</div>
               <label>Название<input className="inp" required maxLength={300} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
               {/* Подсказка — по теме письма; без темы — по названию. */}
@@ -90,8 +91,10 @@ export function MailDrawer({ meId, canAssign, onClose, onCreated }: { meId: stri
                 <label>Отправитель<input className="inp" readOnly value={parsed.from || '—'} /></label>
               </div>
               <label>Описание (текст письма)<textarea className="inp" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+              {files.element('Приложить файлы из письма')}
+              {files.tooMany && <div className="form-error" role="alert">Сразу можно приложить до 10 файлов. Остальные добавьте в карточке.</div>}
               <div className="row">
-                <button className="btn primary" type="submit" disabled={create.isPending}>Создать задачу</button>
+                <button className="btn primary" type="submit" disabled={create.isPending || files.busy || files.tooMany}>Создать задачу</button>
                 <span className="hint">Категория — «Почта». Письмо сохранится в карточке задачи.</span>
               </div>
             </form>

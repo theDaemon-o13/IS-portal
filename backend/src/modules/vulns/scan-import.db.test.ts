@@ -15,10 +15,12 @@ import { SAMPLE, SAMPLE_NAME, sampleBook, toBuffer, vulnRegister, type VulnFixtu
 import { seedVulnLegacy } from '../../../prisma/seed/vuln-legacy.js';
 import { prismaAuditWriter } from '../audit/audit.js';
 import { prismaAuthRepository } from '../auth/repository.prisma.js';
+import { runAutomations } from '../automations/service.js';
 import * as records from '../registers/records.service.js';
 import { XLSX_TYPE } from '../registers/routes.js';
 import * as groups from './groups.service.js';
 import * as scan from './scan-import.service.js';
+import * as scans from './scans.service.js';
 import { keyNorm } from './keys.js';
 import { transferRecords } from './transfer.service.js';
 
@@ -78,6 +80,28 @@ async function byCve(tx: Tx, x: VulnFixture, nodeId: string, cve: string, pkg?: 
 }
 
 const sampleKey = (pkg: string, cve: string) => keyNorm(pkg, cve);
+
+describe('«Пропали → Устранена» и автозадачи (1.17.0, ADR-0057)', () => {
+  it('автозадачи устранённой записи — в архив «Запись закрыта», у остальных записей узла прежние', () =>
+    inTx(async (tx) => {
+      const { x, node } = await setup(tx);
+      const { applied } = await load(tx, x, node.id);
+      await scans.handOverScan(tx, x.actor, applied.scanId, { date: '2026-10-15' });
+      await runAutomations(tx, { registerId: x.reg.id, now: new Date('2027-06-01T06:00:00Z') });
+      const { rec } = await byCve(tx, x, node.id, 'CVE-2026-34621');
+      const active = (own: boolean) => tx.task.count({ where: { recordId: own ? rec.id : { not: rec.id }, record: { registerId: x.reg.id }, automationId: { not: null }, archivedAt: null, completedAt: null } });
+      const others = await active(false);
+      expect(await active(true)).toBeGreaterThan(0);
+      expect(others).toBeGreaterThan(0);
+      const wb = await sampleBook();
+      findings(wb).drop('CVE-2026-34621');
+      const p = await scan.previewNodeScan(tx, store, x.actor, node.id, await toBuffer(wb), 'vuln_2026_10_22.xlsx');
+      await scan.applyNodeScan(tx, x.actor, p.id, { selected: { gone: p.summary.groups.gone.map((g) => g.key) } });
+      expect(await active(true)).toBe(0);
+      expect(await active(false)).toBe(others);
+      expect(await tx.task.count({ where: { recordId: rec.id, archiveReason: { not: null } } })).toBeGreaterThan(0);
+    }));
+});
 
 describe('импорт скана в узел: образец', () => {
   it('предпросмотр ничего не меняет: 90 новых, 12 хостов, охват, дата; Оценка считается порталом', () =>

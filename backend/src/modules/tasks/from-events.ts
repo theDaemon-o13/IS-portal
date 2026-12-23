@@ -13,6 +13,7 @@ import { addWorkingDays, isoDate, parseIsoDate, type WorkCalendar } from '../../
 import { digestTitle } from '../automations/conditions.js';
 import { deadlineField, dateOf, isClosed, loadRegister, type RegisterDef } from '../registers/definition.js';
 import { notifyAssignee, notifyAssignedBySystemMany } from '../notifications/service.js';
+import { archiveAutoTasks, lineOf, lineOfAction, type TaskLine } from './auto-rules.js';
 import { recordTransition, statusIdOf } from './flow.js';
 import { systemItemId, TITLE_MAX } from './service.js';
 import { ensureSystemChain, linkedAuditRows, sourceOfRegister, sourcesOfRecords, writeAudit, type SystemChainRef } from './system-chains.js';
@@ -65,6 +66,12 @@ export async function tasksFromEvents(
     include: { automation: true, record: { select: { id: true, number: true, values: true, archivedAt: true, deletedAt: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
+  // Порядок не случайный: у одного прогона created_at одинаковый, а в линии остаётся одна задача. Старшая ступень —
+  // первой, при равных — правило, созданное раньше; сводные события — в конце.
+  const rank = (e: (typeof events)[number]) => (e.recordId === null ? 2 : e.eventType === 'remind' ? 1 : 0);
+  events.sort((a, b) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime()
+    || (a.automation?.createdAt.getTime() ?? 0) - (b.automation?.createdAt.getTime() ?? 0)
+    || (a.record?.number ?? 0) - (b.record?.number ?? 0) || (a.id < b.id ? -1 : 1));
   const result: EventTasksResult = { events: events.length, created: 0, commented: 0 };
   if (!events.length) return result;
 
@@ -118,19 +125,20 @@ export async function tasksFromEvents(
   // прогона. Задачи, переходы, уведомления, связи и журнал те же и в том же порядке; меняется только способ вставки.
   const systemOwnerOf = await systemOwners(tx, events, registers);
   const openTasks = await openRecordTasks(tx, events);
-  const openKey = (automationId: string, recordId: string, assigneeId: string | null) => `${automationId}|${recordId}|${assigneeId ?? ''}`;
   type Plan =
-    | { kind: 'comment'; eventId: string; taskId: string; body: string }
-    | { kind: 'create'; eventId: string; taskId: string; data: Prisma.TaskCreateManyInput; title: string; assigneeId: string | null; recordId: string; recipientLabel: string; rule: RuleText };
+    /** event: false — заметка об эскалации: событие относится к другой задаче, связи с ним нет. */
+    | { kind: 'comment'; eventId: string; taskId: string; body: () => string; what: string; event: boolean }
+    | CreatePlan;
   let plans: Plan[] = [];
   let doneIds: string[] = [];
+  let replaced: { task: OpenTask; by: string }[] = [];
   const numberOf = new Map<string, number>();
-  for (const t of openTasks.values()) numberOf.set(t.id, t.number);
+  for (const list of openTasks.values()) for (const t of list) numberOf.set(t.id, t.number);
 
   // Системные цепочки (1.14.0, ADR-0053): новая задача сразу в цепочке своего источника, в той же транзакции.
   const chainCache = new Map<string, SystemChainRef>();
   const flush = async () => {
-    const creates = plans.filter((p): p is Extract<Plan, { kind: 'create' }> => p.kind === 'create');
+    const creates = plans.filter((p): p is CreatePlan => p.kind === 'create');
     const sources = await sourcesOfRecords(tx, creates.map((p) => p.recordId));
     const chainOf = new Map<string, SystemChainRef>();
     for (const p of creates) {
@@ -147,16 +155,16 @@ export async function tasksFromEvents(
     await createManyChunked(creates.map((p) => ({ taskId: p.taskId, fromStatusId: null, toStatusId: p.data.statusId, actorId: null, kind: 'system', comment: '', reviewerId: null })), 7,
       (data) => tx.taskTransition.createMany({ data }));
     await notifyAssignedBySystemMany(tx, creates.filter((p) => p.assigneeId).map((p) => ({ task: { id: p.taskId, number: numberOf.get(p.taskId) as number, title: p.title }, assigneeId: p.assigneeId as string })));
-    await createManyChunked(plans.filter((p) => p.kind === 'comment').map((p) => ({ taskId: p.taskId, eventId: p.eventId, body: p.body })), 3,
+    await createManyChunked(plans.filter((p) => p.kind === 'comment').map((p) => ({ taskId: p.taskId, eventId: p.eventId, body: p.kind === 'comment' ? p.body() : '' })), 3,
       (data) => tx.taskComment.createMany({ data }));
-    await createManyChunked(plans.map((p) => ({ eventId: p.eventId, taskId: p.taskId, action: p.kind === 'create' ? 'created' : 'commented' })), 3,
+    await createManyChunked(plans.filter((p) => p.kind === 'create' || p.event).map((p) => ({ eventId: p.eventId, taskId: p.taskId, action: p.kind === 'create' ? 'created' : 'commented' })), 3,
       (data) => tx.automationEventTask.createMany({ data }));
     await createManyChunked(plans.map((p): Prisma.AuditLogCreateManyInput => {
       const number = numberOf.get(p.taskId) as number;
       if (p.kind === 'comment') {
         return {
           userId: null, action: 'task.commented', entity: 'task', entityId: p.taskId,
-          diff: { summary: `Задача #${number}: повторное событие автоматизации`, after: { eventId: p.eventId } } as Prisma.InputJsonValue,
+          diff: { summary: `Задача #${number}: ${p.what}`, after: { eventId: p.eventId } } as Prisma.InputJsonValue,
         };
       }
       return {
@@ -171,9 +179,14 @@ export async function tasksFromEvents(
       const chain = chainOf.get(p.taskId);
       return chain ? linkedAuditRows([{ id: p.taskId, number: numberOf.get(p.taskId) as number }], chain, 'system') : [];
     }));
+    // «Заменена задачей #N» — после вставки новых: на них ссылается replaced_by_id.
+    await archiveAutoTasks(tx, replaced.map(({ task, by }) => ({
+      id: task.id, number: numberOf.get(task.id) as number, title: task.title, assigneeId: null, reason: 'replaced' as const, replacedBy: { id: by, number: numberOf.get(by) as number },
+    })), { actor: null, via: 'automation' });
     for (const ids of chunks(doneIds, 1000)) await tx.automationEvent.updateMany({ where: { id: { in: ids }, status: 'new' }, data: { status: 'processed', processedAt: now } });
     plans = [];
     doneIds = [];
+    replaced = [];
   };
 
   for (const row of events) {
@@ -226,18 +239,53 @@ export async function tasksFromEvents(
     const title = `${head} — #${e.record.number}${recordTitle ? ` ${recordTitle}` : ''}`.slice(0, TITLE_MAX);
     const due = type === 'remind' && isIsoDate(e.triggerKey) && e.triggerKey >= opts.today ? e.triggerKey : work(DUE_WORKDAYS[type]);
 
+    // Одна активная задача на «запись + линия + получатель» (ADR-0057, auto-rules.ts).
+    const line = lineOf(type);
+    const active = openTasks.get(e.recordId) ?? [];
+    openTasks.set(e.recordId, active);
+    const claimed = new Set<string>();
+    const escalated: string[] = [];
     for (const [assigneeId, labelSet] of targets) {
-      const recipientLabel = [...labelSet].join(', ').slice(0, 500);
-      const key = openKey(e.automationId, e.recordId, assigneeId);
-      const open = openTasks.get(key);
+      const inLine = active.filter((t) => t.line === line && !claimed.has(t.id));
+      const open = inLine.find((t) => t.automationId === e.automationId && t.assigneeId === assigneeId)
+        // Другое правило: у назначенной — новая ступень; не назначенная этим же прогоном — одна на оба правила.
+        ?? inLine.find((t) => t.assigneeId === assigneeId && (assigneeId !== null || t.fresh !== null))
+        // Задачу этого получателя взял или получил другой сотрудник: она узнаётся по метке.
+        ?? inLine.find((t) => t.assigneeId !== null && !targets.has(t.assigneeId) && [...labelSet].some((l) => hasLabel(t.recipientLabel, l)));
+      if (open) claimed.add(open.id);
+      if (open?.fresh && open.automationId !== e.automationId) {
+        const plan = open.fresh;
+        const all = [...labelSet].reduce((s, l) => (hasLabel(s, l) ? s : `${s}, ${l}`), plan.recipientLabel).slice(0, 500);
+        open.recipientLabel = plan.recipientLabel = plan.data.recipientLabel = all;
+        plans.push({ kind: 'comment', eventId: e.id, taskId: open.id, body: () => `Также сработало ${fireAt}: ${rule.when} → ${rule.then}`, what: 'сработало ещё одно правило', event: true });
+        result.commented++;
+        continue;
+      }
+      if (open && open.automationId !== e.automationId) {
+        // Новая ступень, а прежнюю уже ведут: новой задачи нет, срок взятой не меняется.
+        const stage = (e.automation.condition as { kind?: string }).kind === 'overdue' && isIsoDate(e.triggerKey) ? `срок прошёл ${formatDateRu(e.triggerKey)}` : rule.when;
+        plans.push({ kind: 'comment', eventId: e.id, taskId: open.id, body: () => `Новый этап: ${stage}`, what: `новый этап — ${stage}`, event: true });
+        result.commented++;
+        continue;
+      }
       if (open) {
         // По той же записи и правилу задача ещё открыта — повторное срабатывание в неё комментарием.
-        plans.push({ kind: 'comment', eventId: e.id, taskId: open.id, body: `Повторное срабатывание ${fireAt}: ${rule.when} → ${rule.then}` });
+        plans.push({ kind: 'comment', eventId: e.id, taskId: open.id, body: () => `Повторное срабатывание ${fireAt}: ${rule.when} → ${rule.then}`, what: 'повторное событие автоматизации', event: true });
         result.commented++;
         continue;
       }
       const taskId = randomUUID();
-      plans.push({
+      // Прежняя ступень, которую никто не взял, уступает место новой; её получатели переходят в новую.
+      const labelsOfTask = [...labelSet];
+      if (assigneeId === null) {
+        for (const t of active.filter((x) => x.line === line && x.assigneeId === null && x.managed && x.automationId !== e.automationId)) {
+          replaced.push({ task: t, by: taskId });
+          active.splice(active.indexOf(t), 1);
+          if (t.recipientLabel) for (const l of t.recipientLabel.split(', ')) if (!labelsOfTask.includes(l)) labelsOfTask.push(l);
+        }
+      }
+      const recipientLabel = labelsOfTask.join(', ').slice(0, 500);
+      const plan: CreatePlan = {
         kind: 'create', eventId: e.id, taskId, title, assigneeId, recordId: e.recordId, recipientLabel, rule,
         data: {
           title,
@@ -252,10 +300,21 @@ export async function tasksFromEvents(
           automationId: e.automationId,
           recipientLabel,
         },
-      });
+      };
+      plans.push(plan);
       // Следующее событие той же записи и правила в этом прогоне дополнит эту задачу, как раньше.
-      openTasks.set(key, { id: taskId, number: 0 });
+      active.push({ id: taskId, number: 0, title, automationId: e.automationId, assigneeId, recipientLabel, line, managed: true, fresh: plan });
+      if (line === 'escalation') escalated.push(taskId);
       result.created++;
+    }
+    if (escalated.length) {
+      // Эскалация (п. 7.4) идёт своей линией; тем, кто уже ведёт запись, — отметка. Задачи этого же прогона — без неё.
+      for (const t of active.filter((x) => x.line === 'work' && x.assigneeId !== null && x.fresh === null)) {
+        plans.push({
+          kind: 'comment', eventId: e.id, taskId: t.id, what: 'запись эскалирована руководству', event: false,
+          body: () => `Запись эскалирована руководству: ${escalated.length > 1 ? 'задачи' : 'задача'} ${escalated.map((id) => `#${numberOf.get(id)}`).join(', ')}`,
+        });
+      }
     }
     doneIds.push(e.id);
   }
@@ -287,21 +346,46 @@ async function systemOwners(tx: Db, events: readonly { registerId: string | null
   return out;
 }
 
-/** Открытые задачи правил по записям событий: ключ «правило | запись | ответственный» → задача. */
-async function openRecordTasks(tx: Db, events: readonly { automationId: string | null; recordId: string | null }[]): Promise<Map<string, { id: string; number: number }>> {
-  const automationIds = [...new Set(events.map((e) => e.automationId).filter((x): x is string => !!x))];
+interface CreatePlan {
+  kind: 'create'; eventId: string; taskId: string; data: Prisma.TaskCreateManyInput; title: string; assigneeId: string | null; recordId: string; recipientLabel: string; rule: RuleText;
+}
+
+interface OpenTask {
+  id: string;
+  number: number;
+  title: string;
+  automationId: string;
+  assigneeId: string | null;
+  recipientLabel: string | null;
+  line: TaskLine;
+  /** В системной цепочке: портал вправе её заменить. Отвязанную человеком — нет. */
+  managed: boolean;
+  /** Создаётся этим прогоном — её план; null — была раньше. */
+  fresh: CreatePlan | null;
+}
+
+const hasLabel = (all: string | null, label: string) => `, ${all ?? ''}, `.includes(`, ${label}, `);
+
+/** Активные автозадачи записей событий: id записи → задачи, старшие первыми. */
+async function openRecordTasks(tx: Db, events: readonly { automationId: string | null; recordId: string | null }[]): Promise<Map<string, OpenTask[]>> {
   const recordIds = [...new Set(events.map((e) => e.recordId).filter((x): x is string => !!x))];
-  const out = new Map<string, { id: string; number: number }>();
-  if (!automationIds.length || !recordIds.length) return out;
+  const out = new Map<string, OpenTask[]>();
   for (const ids of chunks(recordIds, 1000)) {
     const rows = await tx.task.findMany({
-      where: { automationId: { in: automationIds }, recordId: { in: ids }, completedAt: null, archivedAt: null, deletedAt: null },
-      select: { id: true, number: true, automationId: true, recordId: true, assigneeId: true },
+      where: { automationId: { not: null }, recordId: { in: ids }, completedAt: null, archivedAt: null, deletedAt: null },
+      select: {
+        id: true, number: true, title: true, automationId: true, recordId: true, assigneeId: true, recipientLabel: true,
+        automation: { select: { action: true } }, chain: { select: { kind: true, deletedAt: true } },
+      },
       orderBy: { number: 'asc' },
     });
     for (const t of rows) {
-      const key = `${t.automationId}|${t.recordId}|${t.assigneeId ?? ''}`;
-      if (!out.has(key)) out.set(key, { id: t.id, number: t.number });
+      const list = out.get(t.recordId as string) ?? [];
+      out.set(t.recordId as string, list);
+      list.push({
+        id: t.id, number: t.number, title: t.title, automationId: t.automationId as string, assigneeId: t.assigneeId, recipientLabel: t.recipientLabel,
+        line: lineOfAction(t.automation?.action), managed: t.chain?.kind === 'system' && t.chain.deletedAt === null, fresh: null,
+      });
     }
   }
   return out;

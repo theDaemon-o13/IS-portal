@@ -38,6 +38,7 @@ import {
   type SetOptionAction,
   type TaskAction,
 } from './conditions.js';
+import { onRecordsChanged } from '../tasks/auto-rules.js';
 
 export const MAX_RECIPIENTS = 6;
 
@@ -520,6 +521,7 @@ async function applySetOptions(
         } as Prisma.InputJsonValue,
       },
     });
+    await onRecordsChanged(tx, reg, [{ id: s.record.id, before, after }]);
   }
   return created;
 }

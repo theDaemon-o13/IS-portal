@@ -103,6 +103,8 @@ model User {
   reviewedEvidence           Evidence[]                  @relation("EvidenceReviewer")
   evidenceFilesAdded         EvidenceFile[]              @relation("EvidenceFileAdder")
   evidenceFilesRemoved       EvidenceFile[]              @relation("EvidenceFileRemover")
+  taskFilesAdded             TaskFile[]                  @relation("TaskFileAdder")
+  taskFilesRemoved           TaskFile[]                  @relation("TaskFileRemover")
   recordFilesAdded           RegisterRecordFile[]        @relation("RecordFileAdder")
   recordFilesRemoved         RegisterRecordFile[]        @relation("RecordFileRemover")
   dashboardTiles             DashboardTile[]
@@ -1009,6 +1011,11 @@ model Task {
   chainId        String?   @map("chain_id") @db.Uuid
   version        Int       @default(1)
   archivedAt     DateTime? @map("archived_at") @db.Timestamptz(3)
+  /// Почему портал убрал задачу в архив (1.17.0, ADR-0057): replaced | record_closed | record_archived |
+  /// cleanup_duplicate (CHECK в миграции). NULL — архивировал человек или до 1.17.0.
+  archiveReason  String?   @map("archive_reason")
+  /// «Заменена задачей #N» — только у replaced.
+  replacedById   String?   @map("replaced_by_id") @db.Uuid
   deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -1037,6 +1044,11 @@ model Task {
   awarenessRun     AwarenessScheduleRun?
 
   controlRuns DocumentControlRun[]
+
+  replacedBy Task?      @relation("TaskReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces   Task[]     @relation("TaskReplacement")
+  /// Файлы задачи и её комментариев (1.17.0).
+  files      TaskFile[]
 
   @@index([statusId])
   @@index([assigneeId, dueDate])
@@ -1122,9 +1134,33 @@ model TaskComment {
   author     User?            @relation(fields: [authorId], references: [id], onDelete: Restrict)
   event      AutomationEvent? @relation(fields: [eventId], references: [id], onDelete: Restrict)
   transition TaskTransition?  @relation(fields: [transitionId], references: [id], onDelete: Restrict)
+  files      TaskFile[]
 
   @@index([taskId, createdAt])
   @@map("task_comments")
+}
+
+/// Файл задачи (1.17.0, ADR-0057); comment_id — приложен к комментарию. Снятие мягкое и один раз (триггер), строки не
+/// удаляются. Один действующий файл на задачу — частичный уникальный индекс в SQL.
+model TaskFile {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  taskId    String    @map("task_id") @db.Uuid
+  fileId    String    @map("file_id") @db.Uuid
+  commentId String?   @map("comment_id") @db.Uuid
+  createdBy String    @map("created_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  removedBy String?   @map("removed_by") @db.Uuid
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
+
+  task    Task         @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  file    File         @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  comment TaskComment? @relation(fields: [commentId], references: [id], onDelete: Restrict)
+  adder   User         @relation("TaskFileAdder", fields: [createdBy], references: [id], onDelete: Restrict)
+  remover User?        @relation("TaskFileRemover", fields: [removedBy], references: [id], onDelete: Restrict)
+
+  @@index([taskId])
+  @@index([fileId])
+  @@map("task_files")
 }
 
 /// Переходы задачи между колонками (релиз 1.2.0, ADR-0022). Только пополняется: права и триггер, как у audit_log.
@@ -1707,6 +1743,7 @@ model File {
   documentLinks    DocumentFile[]
   approvalNotes    DocumentApproval[]
   evidenceLinks    EvidenceFile[]
+  taskLinks        TaskFile[]
   recordLinks      RegisterRecordFile[]
   imports          RegisterImport[]
   text             FileText?

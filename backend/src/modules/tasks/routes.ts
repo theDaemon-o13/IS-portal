@@ -6,7 +6,9 @@ import { ErrorResponse } from '../../plugins/errors.js';
 import { requirePerm } from '../../plugins/rbac.js';
 import { actorOf } from '../settings/common.js';
 import { describeRules } from '../automations/service.js';
+import { FileOut } from '../files/routes.js';
 import * as board from './board.js';
+import * as taskFiles from './files.js';
 import * as bulk from './bulk.js';
 import { BULK_ACTION_MAX, BULK_ACTIONS, runBulk } from './bulk-actions.js';
 import { getTaskBoardSettings } from './board-settings.js';
@@ -88,7 +90,10 @@ export const Task = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   archived: z.boolean(),
+  /** Почему портал убрал задачу в архив (1.17.0); code — строка: неизвестное значение отдаётся как есть. */
+  archiveReason: z.object({ code: z.string(), text: z.string(), replacedBy: z.object({ id: z.string(), number: z.number().int() }).nullable() }).nullable(),
   commentCount: z.number().int(),
+  fileCount: z.number().int(),
   version: z.number().int(),
   /** Кнопки процесса, доступные текущему пользователю (ADR-0022, ADR-0028): take, start, submit, complete, accept, return. */
   actions: z.array(z.enum(PROCESS_ACTIONS)),
@@ -107,10 +112,17 @@ const TaskDetail = Task.extend({
   }).nullable(),
 });
 const Comment = z.object({
-  id: z.string(), body: z.string(), author: Person.nullable(), automatic: z.boolean(), createdAt: z.string(),
+  id: z.string(), body: z.string(), files: z.array(z.object({ linkId: z.string(), file: FileOut })), author: Person.nullable(), automatic: z.boolean(), createdAt: z.string(),
   /** Комментарий перехода между колонками (релиз 1.2.0): откуда, куда и проверяющий, зафиксированный переходом (1.4.0). */
   transition: z.object({ from: z.string().nullable(), to: z.string(), reviewer: z.string().nullable() }).nullable(),
 });
+
+/** Файл задачи (1.17.0): связь, сам файл и может ли пользователь её снять. */
+const TaskFile = z.object({
+  id: z.string(), file: FileOut, commentId: z.string().nullable(), addedBy: Person, addedAt: z.string(), canRemove: z.boolean(),
+});
+const TaskFiles = z.object({ items: z.array(TaskFile) });
+const FileIds = z.array(z.string().uuid()).max(taskFiles.TASK_FILES_AT_ONCE);
 
 const view = requirePerm('ib.work');
 
@@ -457,6 +469,8 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
         assigneeId: z.string().uuid().nullable().optional(),
         dueDate: IsoDate.nullable().optional(),
         mail: z.object({ raw: z.string().max(svc.RAW_MAX) }).optional(),
+        /** Загруженные файлы (POST /files) — прикладываются к новой задаче (1.17.0). */
+        fileIds: FileIds.optional(),
         /** Цепочка из подсказки (1.7.0): существующая (reopen — «Вернуть в работу и добавить») или новая с задачами без цепочки. */
         chain: z.union([
           z.object({ id: z.string().uuid(), reopen: z.boolean().optional() }),
@@ -597,8 +611,30 @@ export const taskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db })
 
   app.post('/tasks/:id/comments', {
     preHandler: view,
-    schema: { tags, summary: 'Добавить комментарий', params: IdParams, body: z.object({ body: z.string().max(svc.COMMENT_MAX) }), response: { 201: Comment, ...errors } },
-  }, async (request, reply) => reply.status(201).send(await svc.addComment(db, actorOf(request), request.params.id, request.body.body)));
+    schema: { tags, summary: 'Добавить комментарий: текст, файлы или то и другое', params: IdParams, body: z.object({ body: z.string().max(svc.COMMENT_MAX), fileIds: FileIds.optional() }), response: { 201: Comment, ...errors } },
+  }, async (request, reply) => reply.status(201).send(await svc.addComment(db, actorOf(request), request.params.id, request.body.body, request.body.fileIds)));
+
+  // Файлы задачи (1.17.0, ADR-0057): загрузка — POST /files, содержимое — GET /files/:id/content с проверкой прав.
+  app.get('/tasks/:id/files', {
+    preHandler: view,
+    schema: { tags, summary: 'Файлы задачи и её комментариев', params: IdParams, response: { 200: TaskFiles, ...errors } },
+  }, async (request) => ({ items: await taskFiles.listTaskFiles(db, taskActor(request), request.params.id) }));
+
+  app.post('/tasks/:id/files', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Приложить загруженные файлы: до 10 за раз, до 50 у задачи; задача в архиве — 409 TASK_ARCHIVED', params: IdParams,
+      body: z.object({ fileIds: FileIds.min(1) }), response: { 201: TaskFiles, ...errors },
+    },
+  }, async (request, reply) => reply.status(201).send({ items: await taskFiles.addTaskFiles(db, taskActor(request), request.params.id, request.body.fileIds) }));
+
+  app.post('/tasks/:id/files/:linkId/remove', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Убрать файл (мягко): приложивший, исполнитель, автор задачи или tasks.assign; уже убран — 409 FILE_REMOVED',
+      params: IdParams.extend({ linkId: z.string().uuid() }), response: { 200: TaskFiles, ...errors },
+    },
+  }, async (request) => ({ items: await taskFiles.removeTaskFile(db, taskActor(request), request.params.id, request.params.linkId) }));
 
   // История — по праву «История в карточках» (релиз 1.2.0, ADR-0021); комментарии видят все, кто видит задачу.
   app.get('/tasks/:id/history', {

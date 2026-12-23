@@ -219,6 +219,8 @@ describe('метка, не найденная при переносе на id (i
       const dto = must((await automations.listRules(tx, x.reg.id, { includeArchived: false })).find((r) => r.id === legacy.id));
       expect(dto.recipientMissing).toBe(true);
       expect(dto.then).toBe('Уведомить: Руководитель ДИКТ, метка (получатель не найден), Ответственный');
+      // Системные правила «Уязвимостей» — в той же линии: с 1.17.0 их задача была бы общей (ADR-0057).
+      await tx.registerAutomation.updateMany({ where: { registerId: x.reg.id, systemKey: { not: null } }, data: { enabled: false } });
       const a = await vuln(tx, x, 'L');
       await automations.runAutomations(tx, { now: DEC_1, registerId: x.reg.id });
       const ta = (await tasksOf(tx, a.id)).filter((t) => t.automationId === legacy.id);

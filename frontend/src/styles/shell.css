@@ -698,3 +698,25 @@ textarea.inp{resize:vertical;line-height:1.45}
 .tl-tools .seg{width:auto}
 /* Телефон: ↑/↓ в шапке карточки не нужны (списка рядом нет) — место названию. */
 @media (max-width:640px){.dp-head-act .icon-btn:not(a){display:none}}
+
+/* 1.17.0 — файлы в задачах и очистка автозадач (ADR-0057) */
+.fdrop{display:grid;gap:8px;min-width:0;padding:10px 12px;border:1px dashed var(--border-strong);border-radius:var(--r)}
+.fdrop.over{border-color:var(--accent);background:var(--accent-soft)}
+.fdrop-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0}
+.fdrop-row .hint{flex:1 1 180px;min-width:0}
+.coarse-only{display:none}
+@media (pointer:coarse){.coarse-only{display:inline}.fine-only{display:none}}
+.fup,.tf-list{list-style:none;margin:0;padding:0;display:grid;gap:2px;min-width:0}
+.fup li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(60px,110px) auto;align-items:center;gap:8px}
+.fup .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fup .form-error{grid-column:1/-1}
+.fup progress{width:100%;height:6px;accent-color:var(--accent)}
+.tfiles{display:grid;gap:8px;min-width:0}
+.tf-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);min-width:0}
+.tf-name{display:inline;max-width:100%;padding:0;border:0;background:none;color:var(--accent-text);font:inherit;font-weight:500;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.tf-name:hover{text-decoration:underline}
+.tl-sub .fclip{display:inline-flex;align-items:center;gap:3px;vertical-align:bottom}
+.fclip svg{width:13px;height:13px;flex:none}
+.cln-tbl td:first-child{min-width:180px}
+.cln-tbl .check{display:flex;align-items:flex-start;gap:8px;overflow-wrap:anywhere}
+@media (pointer:coarse){.tf-list .btn,.fup .btn,.fdrop .btn{min-height:44px;min-width:44px}.tf-name{min-height:44px}}

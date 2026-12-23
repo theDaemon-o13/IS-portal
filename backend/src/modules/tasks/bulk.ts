@@ -125,7 +125,7 @@ export async function applyTaskBulk(
       const at = new Date();
       for (const t of batch) {
         if (action === 'archive') {
-          const res = await tx.task.updateMany({ where: { id: t.id, deletedAt: null, archivedAt: null }, data: { archivedAt: at, version: { increment: 1 } } });
+          const res = await tx.task.updateMany({ where: { id: t.id, deletedAt: null, archivedAt: null }, data: { archivedAt: at, archiveReason: null, replacedById: null, version: { increment: 1 } } });
           if (!res.count) continue;
           await auditSettings(tx, actor, {
             action: 'task.archived', entity: 'task', entityId: t.id,

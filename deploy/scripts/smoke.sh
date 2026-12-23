@@ -173,6 +173,24 @@ if [ "$(printf '%s\n' 1.12.0 "$VERSION" | sort -V | head -n1)" = 1.12.0 ]; then
 else
   echo "· системные объекты 1.12.0 не проверяются: VERSION=$VERSION"
 fi
+# 1.17.0: файлы задач и причина архива (миграции task_files_archive_reason, task_files_file_alive; ADR-0057).
+# Каждая строка — ровно 1.
+release_objects_1170() {
+  compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F "|" -v ON_ERROR_STOP=1' <<'SQL'
+SELECT 'файлы задач: таблица task_files', (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'task_files')::int
+UNION ALL SELECT 'файлы задач: триггеры (3)', ((SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal
+  AND tgname IN ('task_files_guard', 'task_files_no_truncate', 'task_files_file_alive')) = 3)::int
+UNION ALL SELECT 'файлы задач: часовая очистка их учитывает (file_active_refs)', (SELECT count(*) FROM pg_proc
+  WHERE proname = 'file_active_refs' AND prosrc LIKE '%task_files%')::int
+UNION ALL SELECT 'задачи: причина архива (archive_reason, replaced_by_id)', ((SELECT count(*) FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'tasks' AND column_name IN ('archive_reason', 'replaced_by_id')) = 2)::int;
+SQL
+}
+if [ "$(printf '%s\n' 1.17.0 "$VERSION" | sort -V | head -n1)" = 1.17.0 ]; then
+  OBJECTS="$OBJECTS"$'\n'"$(release_objects_1170)" || bad "системные объекты 1.17.0: запрос к базе не выполнился"
+else
+  echo "· системные объекты 1.17.0 не проверяются: VERSION=$VERSION"
+fi
 while IFS='|' read -r what n; do
   [ -n "$what" ] || continue
   if [ "$n" = 1 ]; then ok "$what"; else bad "$what: найдено $n, нужно 1 — migrate не выполнен или прерван (RELEASE.md, шаг 5)"; fi

@@ -22,6 +22,8 @@ export const NOTIFICATION_KINDS = [
   'service_admin_action',
   // Расписание рассылок (1.9.0, ADR-0040): задачу рассылки никто не взял — начальнику ИБ, один раз на задачу.
   'awareness_unclaimed',
+  // Автозадача реестра снята порталом (1.17.0, ADR-0057): запись закрыта, в архиве — исполнителю.
+  'task_auto_archived',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -104,6 +106,20 @@ export async function notifyAssignedBySystemMany(db: Db, items: readonly { task:
   const data = items.filter((i) => active.has(i.assigneeId)).map((i) => ({
     userId: i.assigneeId, kind: 'task_assigned', title: clip(`Вам назначена задача ${label(i.task)}`), body: clip(`Назначил: ${who}`.trim()),
     taskId: i.task.id, documentId: null, actorId: null, dedupeKey: null,
+  }));
+  let count = 0;
+  for (let i = 0; i < data.length; i += 1000) count += (await db.notification.createMany({ data: data.slice(i, i + 1000), skipDuplicates: true })).count;
+  return count;
+}
+
+/** Портал снял автозадачи (запись закрыта или в архиве) — исполнителям, пачками. */
+export async function notifyAutoArchivedMany(db: Db, items: readonly { task: TaskRef; assigneeId: string; body: string }[], actorId: string | null): Promise<number> {
+  const to = items.filter((i) => i.assigneeId !== actorId);
+  if (!to.length) return 0;
+  const active = new Set((await db.user.findMany({ where: { id: { in: [...new Set(to.map((i) => i.assigneeId))] }, isActive: true }, select: { id: true } })).map((u) => u.id));
+  const data = to.filter((i) => active.has(i.assigneeId)).map((i) => ({
+    userId: i.assigneeId, kind: 'task_auto_archived' satisfies NotificationKind, title: clip(`Задача ${label(i.task)} снята`), body: clip(i.body),
+    taskId: i.task.id, documentId: null, actorId, dedupeKey: null,
   }));
   let count = 0;
   for (let i = 0; i < data.length; i += 1000) count += (await db.notification.createMany({ data: data.slice(i, i + 1000), skipDuplicates: true })).count;

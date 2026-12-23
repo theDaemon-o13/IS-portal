@@ -25,6 +25,7 @@ import { checkNewNode, loadNode, nodeLabel } from './groups.service.js';
 import { keyNorm } from './keys.js';
 import { detectFileProfile, type ProfileType } from './profiles.js';
 import { deptKey, mergeDuplicates, norm, parseScanReport, type ScanHostRow, type ScanIssue, type ScanRow } from './scan-parser.js';
+import { onRecordsChanged } from '../tasks/auto-rules.js';
 
 const MAX_LIST = 500;
 
@@ -795,10 +796,13 @@ export async function applyNodeScan(db: Db, actor: Actor, importId: string, inpu
       seen.push({ recordId: rec.id, scanId: scan.id, outcome: 'unchanged', cycle: rec.cycle });
     }
     const goneIds: string[] = [];
+    const closing: { id: string; before: Values; after: Values }[] = [];
     for (const g of c.gone) {
       if (!chosen.gone.has(g.key)) continue;
       const rec = c.recordOf.get(g.key) as NodeRecord;
-      const changes = rewrite(rec, { ...rec.values, [vf.status.id]: statusFixed }, rec.manual_field_ids, 'нет в скане, отмечена устранённой', { gone: true });
+      const fixed = { ...rec.values, [vf.status.id]: statusFixed };
+      closing.push({ id: rec.id, before: rec.values, after: fixed });
+      const changes = rewrite(rec, fixed, rec.manual_field_ids, 'нет в скане, отмечена устранённой', { gone: true });
       goneIds.push(rec.id);
       seen.push({ recordId: rec.id, scanId: scan.id, outcome: 'fixed', cycle: rec.cycle, changes });
     }
@@ -820,6 +824,8 @@ export async function applyNodeScan(db: Db, actor: Actor, importId: string, inpu
     }
     progress.step = 'журнал изменений';
     await auditSettingsMany(tx, actor, rewriteAudits);
+    progress.step = 'автозадачи закрытых записей';
+    await onRecordsChanged(tx, reg, closing);
     progress.step = 'история сканов';
     await createManyChunked(seen, RECORD_SCAN_COLUMNS, (data) => tx.vulnRecordScan.createMany({ data }));
 

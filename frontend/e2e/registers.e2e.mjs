@@ -503,7 +503,8 @@ describe('Автоматизации и их задачи', () => {
       action: { eventType: title, recipients: [{ kind: 'field', fieldId: ownerId }] },
     });
     const r1 = await rule('notify');
-    const r2 = await rule('remind');
+    // Эскалация — своя линия: два правила одной линии с 1.17.0 дают одну задачу на запись (ADR-0057).
+    const r2 = await rule('escalate');
     for (let i = 1; i <= 2; i++) {
       await api('POST', `/api/v1/registers/${reg.id}/records`, { values: { [fieldOf(reg, 'Наименование').id]: `Правило ${i} E2E-${RUN}`, [status.id]: inWork, [ownerId]: me.id } });
     }

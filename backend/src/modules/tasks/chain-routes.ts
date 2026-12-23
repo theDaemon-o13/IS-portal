@@ -10,6 +10,7 @@ import * as chains from './chains.js';
 import { suggestChains, SUGGEST_MAX } from './chain-suggest.js';
 import { discoverApply, discoverPreview } from './chain-discover.js';
 import { systemDiscoverApply, systemDiscoverPreview } from './system-chain-discover.js';
+import { cleanupApply, cleanupPreview } from './auto-cleanup.js';
 import type { TaskActor } from './flow.js';
 
 const tags = ['task-chains'];
@@ -185,6 +186,42 @@ export const chainRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
       response: { 200: z.object({ created: z.number().int(), attached: z.number().int(), tasks: z.number().int() }), ...errors },
     },
   }, async (request) => systemDiscoverApply(db, taskActor(request), request.body.expected));
+
+  // Очистка накопленных автозадач (1.17.0, ADR-0057): предпросмотр → ввод числа → применение.
+  app.post('/task-chains/cleanup/preview', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Очистка автозадач реестров — предпросмотр («Задачи: постановка другим» или «Настройки»): по цепочкам, что уйдёт в архив и что останется',
+      response: {
+        200: z.object({
+          chains: z.array(z.object({
+            chain: z.object({ id: z.string(), number: z.number().int(), title: z.string() }),
+            active: z.number().int(), recordClosed: z.number().int(), recordArchived: z.number().int(), duplicates: z.number().int(),
+            remain: z.number().int(), taken: z.number().int(), fingerprint: z.string(),
+          })),
+          active: z.number().int(), archive: z.number().int(), remain: z.number().int(),
+          /** Назначенные задачи: очистка их не трогает. */
+          taken: z.array(z.object({
+            id: z.string(), number: z.number().int(), title: z.string(), assignee: z.string(), chainNumber: z.number().int(), recordState: z.enum(['open', 'closed', 'archived']),
+          })),
+          takenTotal: z.number().int(),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => cleanupPreview(db, taskActor(request)));
+
+  app.post('/task-chains/cleanup/apply', {
+    preHandler: view,
+    schema: {
+      tags, summary: 'Очистка автозадач реестров — выбранные цепочки одной транзакцией; confirm — введённое число задач; изменилось — 409 BULK_CHANGED',
+      body: z.object({
+        expected: z.array(z.object({ chainId: z.string().uuid(), fingerprint: z.string().max(64) })).min(1).max(10_000),
+        confirm: z.number().int().min(0),
+      }),
+      response: { 200: z.object({ archived: z.number().int(), recordClosed: z.number().int(), recordArchived: z.number().int(), duplicates: z.number().int() }), ...errors },
+    },
+  }, async (request) => cleanupApply(db, taskActor(request), request.body));
 
   app.post('/task-chains', {
     preHandler: view,
