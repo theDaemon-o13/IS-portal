@@ -105,7 +105,7 @@ export async function computeKpis(db: Db): Promise<Kpi[]> {
     { key: 'vulns_overdue', label: 'Уязвимости с просроченным сроком', ...vOver, tone: badIf(vOver.value), source: 'поле «Срок устранения»' },
     { key: 'vulns_soon', label: 'Срок устранения в ближайшие 7 дней', ...vSoon, tone: warnIf(vSoon.value), source: 'поле «Срок устранения»' },
     { key: 'incidents_30d', label: 'Инциденты за 30 дней', ...inc, tone: null, source: incidents ? 'реестр инцидентов' : 'реестр инцидентов не настроен' },
-    { key: 'tasks_overdue', label: 'Просроченные задачи', value: tasksOverdue, link: '/tasks?overdue=1', tone: warnIf(tasksOverdue), source: 'раздел «Задачи»' },
+    { key: 'tasks_overdue', label: 'Просроченные задачи', value: tasksOverdue, link: '/tasks?scope=all&overdue=1', tone: warnIf(tasksOverdue), source: 'раздел «Задачи»' },
     { key: 'docs_review', label: 'Документы к пересмотру', value: docs.total, link: '/documents?filter=review', tone: warnIf(docs.total), source: 'раздел «Документы»' },
     { key: 'risks_no_decision', label: 'Риски ИБ без решения ОУР', ...risk, tone: warnIf(risk.value), source: 'реестр рисков ИБ' },
     { key: 'evidence_pending', label: 'Доказательства на проверке', value: ev.counts.pending, link: '/evidence?filter=pending', tone: warnIf(ev.counts.pending), source: 'раздел «Доказательства»' },
@@ -381,7 +381,7 @@ async function tasksByCategory(db: Db): Promise<WidgetRow[]> {
     orderBy: [{ sortOrder: 'asc' }, { value: 'asc' }],
   });
   const count = new Map(groups.map((g) => [g.categoryId, g._count._all]));
-  return items.map((c) => ({ label: c.value, count: count.get(c.id) ?? 0, link: `/tasks?category=${c.id}`, tone: (c.color as Tone | null) ?? null }));
+  return items.map((c) => ({ label: c.value, count: count.get(c.id) ?? 0, link: `/tasks?scope=all&category=${c.id}`, tone: (c.color as Tone | null) ?? null }));
 }
 
 const DOC_TONES: Partial<Record<DocStatus, Tone>> = { approved: 'low', in_review: 'high', review_overdue: 'crit', in_approval: 'accent' };

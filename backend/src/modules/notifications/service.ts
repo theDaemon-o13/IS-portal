@@ -197,7 +197,7 @@ export function overdueCountLabel(n: number): string {
 
 /** С какого дня «просрочено» приходит по одной задаче; что просрочено раньше — одним сводным (решение владельца после этапа В). */
 export const OVERDUE_SINCE_KEY = 'notifications.overdue_since';
-export const OVERDUE_BOARD_LINK = '/tasks?overdue=1';
+export const OVERDUE_BOARD_LINK = '/tasks?scope=all&overdue=1';
 /** Напоминание о переоценке ведёт в раздел «Самооценка» (ссылки на сущность у уведомления нет). */
 export const ASSESSMENT_LINK = '/assessment/overview';
 

@@ -9,7 +9,7 @@ import { todayIso } from '../../lib/today.js';
 import { auditSettings, type Actor } from '../settings/common.js';
 import { computeKpis, KPI_KEYS, systemRegister, widgetData, type Kpi, type KpiKey, type WidgetData } from '../dashboard/service.js';
 import { VULN_REGISTER_KEY } from '../vulns/definition.js';
-import { documentItems, evidenceItems, riskItems, taskItems, vulnsBlock, type MonitorData, type MonitorItem } from './service.js';
+import { documentItems, evidenceItems, riskItems, taskItems, vulnsBlock, wallHiddenRegisters, type MonitorData, type MonitorItem } from './service.js';
 
 export const SLIDE_KINDS = ['kpis', 'vulns', 'tasks', 'documents', 'risks', 'evidence', 'dlp'] as const;
 export type SlideKind = (typeof SLIDE_KINDS)[number];
@@ -21,6 +21,12 @@ export const SLIDE_KIND_NAMES: Record<SlideKind, string> = {
 
 /** KPI на стене по умолчанию — как на прежнем экране. */
 export const WALL_KPIS: KpiKey[] = ['vulns_open', 'vulns_overdue', 'vulns_soon', 'incidents_30d', 'tasks_overdue', 'docs_review', 'risks_no_decision', 'evidence_expiring'];
+
+/** Чего не видит учётная запись настенного монитора (1.18.0, ТЗ, п. 6.7): решает backend, не интерфейс. */
+export const WALL_HIDDEN_KPIS: readonly string[] = ['incidents_30d', 'risks_no_decision'] satisfies KpiKey[];
+export const WALL_HIDDEN_KINDS: readonly SlideKind[] = ['risks'];
+/** Экран монитора: список закрытых реестров; без него — всё (сотрудник ИБ). */
+interface Wall { hidden: readonly string[] }
 
 /** Фильтр слайда. period: all — все сроки, overdue — только просроченные, within — просроченные и до N дней. */
 export interface SlideFilter {
@@ -108,7 +114,7 @@ function checkInput(i: SlideInput) {
 }
 
 /** Данные слайда с его фильтром; empty — показать текст «Нет …» или пропустить слайд. */
-export async function slideData(db: Db, kind: SlideKind, filter: SlideFilter, kpis: () => Promise<Kpi[]>): Promise<{ data: SlideData; empty: boolean }> {
+export async function slideData(db: Db, kind: SlideKind, filter: SlideFilter, kpis: () => Promise<Kpi[]>, wall?: Wall): Promise<{ data: SlideData; empty: boolean }> {
   const today = todayIso();
   const keep = daysPick(filter);
   const items = (list: MonitorItem[]) => {
@@ -117,7 +123,7 @@ export async function slideData(db: Db, kind: SlideKind, filter: SlideFilter, kp
   };
   switch (kind) {
     case 'kpis': {
-      const want = filter.kpis?.length ? filter.kpis : WALL_KPIS;
+      const want = (filter.kpis?.length ? filter.kpis : WALL_KPIS).filter((k) => !wall || !WALL_HIDDEN_KPIS.includes(k));
       const all = await kpis();
       return { data: { kind: 'kpis', items: want.map((k) => all.find((x) => x.key === k)).filter((k): k is Kpi => !!k) }, empty: false };
     }
@@ -130,10 +136,10 @@ export async function slideData(db: Db, kind: SlideKind, filter: SlideFilter, kp
       const vulns = await vulnsBlock(db, reg, today, { where, days: keep });
       return { data: { kind: 'vulns', vulns }, empty: vulns.total === 0 };
     }
-    case 'tasks': return items(await taskItems(db, today, filter.categories));
+    case 'tasks': return items(await taskItems(db, today, filter.categories, wall?.hidden));
     case 'documents': return items(await documentItems(db, today, filter.types));
     case 'risks': return items(await riskItems(db, today));
-    case 'evidence': return items(await evidenceItems(db, today));
+    case 'evidence': return items(await evidenceItems(db, today, wall?.hidden));
     case 'dlp': {
       try {
         const widget = await widgetData(db, `basis:${filter.registerId}`);
@@ -161,12 +167,21 @@ export async function listSlides(db: Db): Promise<SlideDto[]> {
 }
 
 /** Экран: включённые слайды по порядку с данными; signature меняется, когда меняется набор (для смены без перезагрузки). */
-export async function monitorScreen(db: Db) {
-  const slides = (await listSlides(db)).filter((s) => s.enabled);
+export async function monitorScreen(db: Db, audience: 'staff' | 'wall' = 'staff') {
+  const wall: Wall | undefined = audience === 'wall' ? { hidden: await wallHiddenRegisters(db) } : undefined;
+  // Слайд только из закрытых показателей на стене не показывается: иначе был бы пустой экран.
+  const allowed = (s: SlideDto) => !wall || (!WALL_HIDDEN_KINDS.includes(s.kind)
+    && !(s.kind === 'kpis' && !!s.filter.kpis?.length && s.filter.kpis.every((k) => WALL_HIDDEN_KPIS.includes(k)))
+    && !(s.filter.registerId && wall.hidden.includes(s.filter.registerId)));
+  const slides = (await listSlides(db)).filter((s) => s.enabled && allowed(s));
   let kpiCache: Promise<Kpi[]> | null = null;
   const kpis = () => (kpiCache ??= computeKpis(db));
   const out = [];
-  for (const s of slides) out.push({ ...s, ...(await slideData(db, s.kind, s.filter, kpis)) });
+  for (const s of slides) {
+    // Настройка слайда для стены — тоже без закрытых показателей.
+    const filter = wall && s.filter.kpis ? { ...s.filter, kpis: s.filter.kpis.filter((k) => !WALL_HIDDEN_KPIS.includes(k)) } : s.filter;
+    out.push({ ...s, filter, ...(await slideData(db, s.kind, filter, kpis, wall)) });
+  }
   const signature = slides.map((s) => `${s.id}:${s.version}`).join('|');
   return { signature, slides: out };
 }

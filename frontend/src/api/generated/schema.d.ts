@@ -28662,6 +28662,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Мои открытые задачи по разделам: ручные и оперплан, «Из разделов», «Уязвимости», «Реестры» (1.18.0) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            mine: {
+                                work: number;
+                                modules: number;
+                                vulns: number;
+                                registers: number;
+                            };
+                            operPlanCategoryId: string | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/board": {
         parameters: {
             query?: never;
@@ -28680,13 +28809,17 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
                     status?: string;
                     done?: "period" | "all";
+                    scope?: "all" | "work" | "modules" | "vulns" | "registers";
+                    module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
+                    registerId?: string;
+                    escalations?: "true" | "false";
                     perColumn?: number;
                 };
                 header?: never;
@@ -28710,7 +28843,13 @@ export interface paths {
                                 unassigned: number;
                                 overdue: number;
                                 review: number;
+                                operplan: number;
                             };
+                            modules: {
+                                /** @enum {string} */
+                                module: "mail" | "document" | "evidence" | "document_control" | "awareness";
+                                count: number;
+                            }[];
                             doneDays: number;
                             categories: {
                                 categoryId: string;
@@ -29004,13 +29143,17 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
                     status?: string;
                     done?: "period" | "all";
+                    scope?: "all" | "work" | "modules" | "vulns" | "registers";
+                    module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
+                    registerId?: string;
+                    escalations?: "true" | "false";
                     statusId: string;
                     cursor?: string;
                     limit?: number;
@@ -29287,13 +29430,17 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
                     status?: string;
                     done?: "period" | "all";
+                    scope?: "all" | "work" | "modules" | "vulns" | "registers";
+                    module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
+                    registerId?: string;
+                    escalations?: "true" | "false";
                     sort?: "due" | "status" | "assignee" | "source" | "created" | "number";
                     dir?: "asc" | "desc";
                     cursor?: string;
@@ -29320,7 +29467,13 @@ export interface paths {
                                 unassigned: number;
                                 overdue: number;
                                 review: number;
+                                operplan: number;
                             };
+                            modules: {
+                                /** @enum {string} */
+                                module: "mail" | "document" | "evidence" | "document_control" | "awareness";
+                                count: number;
+                            }[];
                             archivedTotal: number;
                             categories: {
                                 categoryId: string;
@@ -30070,13 +30223,17 @@ export interface paths {
                     chainId?: string;
                     q?: string;
                     group?: "true" | "false";
-                    view?: "mine" | "unassigned" | "overdue" | "review";
+                    view?: "mine" | "unassigned" | "overdue" | "review" | "operplan";
                     assignees?: string;
                     sources?: string;
                     due?: "overdue" | "today" | "week" | "none";
                     priorityId?: string;
                     status?: string;
                     done?: "period" | "all";
+                    scope?: "all" | "work" | "modules" | "vulns" | "registers";
+                    module?: "mail" | "document" | "evidence" | "document_control" | "awareness";
+                    registerId?: string;
+                    escalations?: "true" | "false";
                 };
                 header?: never;
                 path?: never;

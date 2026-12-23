@@ -1,9 +1,11 @@
 // Данные экрана мониторинга по видам слайдов (этап 8, слайды — релиз 1.1.0, slides.service.ts): открытые
 // уязвимости с днями до срока (срочное сначала) и распределением, задачи, документы, риски, доказательства.
+import type { Prisma } from '../../generated/prisma/client.js';
 import type { Db } from '../../lib/db.js';
 import { calcValue, displayValue, type Values } from '../../lib/register-values.js';
 import { daysBetween } from '../../lib/today.js';
 import type { Tone } from '../../lib/tones.js';
+import { INCIDENT_REGISTER_KEY } from '../dashboard/incidents.js';
 import { systemRegister, type Kpi } from '../dashboard/service.js';
 import { DEPARTMENT_VIEW, LIST_LIMIT as DOC_LIMIT, listDocuments } from '../documents/service.js';
 import { LIST_LIMIT as EVIDENCE_LIMIT, listEvidence } from '../evidence/service.js';
@@ -126,10 +128,24 @@ export async function vulnsBlock(db: Db, reg: RegisterDef, today: string, pick: 
   return { registerId: reg.id, total: all.length, items: all.slice(0, MONITOR_VULNS_MAX), buckets, dates, packages };
 }
 
+/** Реестры, которых учётная запись настенного монитора не видит (1.18.0, ТЗ, п. 6.7). */
+export async function wallHiddenRegisters(db: Db): Promise<string[]> {
+  return (await db.register.findMany({ where: { systemKey: { in: [INCIDENT_REGISTER_KEY, RISK_REGISTER_KEY] } }, select: { id: true } })).map((r) => r.id);
+}
+
 /** Открытые задачи со сроком — дни до срока, срочное сначала. */
-export async function taskItems(db: Db, today: string, categoryIds?: readonly string[]): Promise<MonitorItem[]> {
+export async function taskItems(db: Db, today: string, categoryIds?: readonly string[], hidden: readonly string[] = []): Promise<MonitorItem[]> {
+  const not = { registerId: { notIn: [...hidden] } };
+  // Заголовки автозадач и задач доказательств содержат названия записей: для стены закрытые реестры не читаются вовсе.
+  const visible: Prisma.TaskWhereInput = hidden.length ? {
+    AND: [
+      { OR: [{ automationId: null }, { automation: { is: not } }] },
+      { OR: [{ recordId: null }, { record: { is: not } }] },
+      { OR: [{ evidenceId: null }, { evidence: { is: { OR: [{ recordId: null }, { record: { is: not } }] } } }] },
+    ],
+  } : {};
   const tasks = await db.task.findMany({
-    where: { deletedAt: null, archivedAt: null, completedAt: null, dueDate: { not: null }, ...(categoryIds?.length ? { categoryId: { in: [...categoryIds] } } : {}) },
+    where: { deletedAt: null, archivedAt: null, completedAt: null, dueDate: { not: null }, ...visible, ...(categoryIds?.length ? { categoryId: { in: [...categoryIds] } } : {}) },
     select: { id: true, title: true, dueDate: true, assignee: { select: { fullName: true } } },
     orderBy: { dueDate: 'asc' },
     take: MONITOR_ITEMS_MAX,
@@ -165,9 +181,9 @@ export async function riskItems(db: Db, today: string): Promise<MonitorItem[]> {
 }
 
 /** Принятые доказательства со сроком действия. */
-export async function evidenceItems(db: Db, today: string): Promise<MonitorItem[]> {
+export async function evidenceItems(db: Db, today: string, hidden: readonly string[] = []): Promise<MonitorItem[]> {
   const ev = await listEvidence(db, { archived: false, limit: EVIDENCE_LIMIT });
   return ev.items
-    .filter((e) => e.validUntil && e.status === 'accepted')
+    .filter((e) => e.validUntil && e.status === 'accepted' && !(e.object.registerId && hidden.includes(e.object.registerId)))
     .map((e) => ({ kind: 'evidence' as const, id: e.id, title: e.title || e.object.label, sub: `срок действия · ${e.object.label}`, due: e.validUntil as string, days: daysBetween(today, e.validUntil as string) }));
 }

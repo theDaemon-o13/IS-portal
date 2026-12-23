@@ -104,8 +104,8 @@ describe('KPI: граничные сроки и архив', () => {
       await mk('Вчера, выполнена', day(-1), { completedAt: new Date() });
       await mk('Вчера, архив', day(-1), { archivedAt: new Date() });
       const k = kpi(await computeKpis(tx), 'tasks_overdue');
-      expect(k).toMatchObject({ value: 2, link: '/tasks?overdue=1', tone: 'warn' });
-      expect(await totalByLink(tx, '/tasks?overdue=1')).toBe(2);
+      expect(k).toMatchObject({ value: 2, link: '/tasks?scope=all&overdue=1', tone: 'warn' });
+      expect(await totalByLink(tx, '/tasks?scope=all&overdue=1')).toBe(2);
     }));
 
   it('риски без решения ОУР: без решения — да; с решением и архивные — нет', () =>

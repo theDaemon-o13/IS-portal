@@ -5,6 +5,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { Db } from '../../lib/db.js';
 import { todayIso } from '../../lib/today.js';
+import { moduleWhere, operPlanWhere, scopeContext, scopeWhere, TASK_MODULES, type ScopeContext, type TaskModule, type TaskScope } from './scope.js';
 import { overdueTaskWhere, taskInclude, toTaskDto } from './service.js';
 
 /** Карточек в первой порции колонки и в каждой следующей. */
@@ -37,9 +38,17 @@ export interface BoardFilter {
   statusId?: string;
   /** «Выполнено» за период (1.16.0, tasks.board): выполненные раньше этой даты на доске не видны. */
   doneSince?: string;
+  /** Раздел (1.18.0): без него — все задачи, как в 1.16.0. */
+  scope?: TaskScope;
+  /** Чип вкладки «Из разделов» (1.18.0). */
+  module?: TaskModule;
+  /** Автозадачи правил одного реестра (1.18.0): вкладка «Задачи» реестра. */
+  registerId?: string;
+  /** Только эскалации (1.18.0): «Эскалации п. 7.4». */
+  escalations?: boolean;
 }
 
-export const TASK_VIEWS = ['mine', 'unassigned', 'overdue', 'review'] as const;
+export const TASK_VIEWS = ['mine', 'unassigned', 'overdue', 'review', 'operplan'] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
 export const DUE_FILTERS = ['overdue', 'today', 'week', 'none'] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
@@ -48,12 +57,13 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Условие быстрого вида. «Жду проверки» — открытая задача «На проверке», где я проверяющий (ADR-0028). */
-export function viewWhere(view: TaskView, me: string | undefined, today: string): Prisma.TaskWhereInput {
+export function viewWhere(view: TaskView, me: string | undefined, today: string, ctx: ScopeContext): Prisma.TaskWhereInput {
   switch (view) {
     case 'mine': return { assigneeId: me ?? '00000000-0000-0000-0000-000000000000', completedAt: null };
     case 'unassigned': return { assigneeId: null, completedAt: null };
     case 'overdue': return overdueTaskWhere(today);
     case 'review': return { status: { systemKey: 'review' }, completedAt: null, reviewerId: me ?? '00000000-0000-0000-0000-000000000000' };
+    case 'operplan': return { ...operPlanWhere(ctx), completedAt: null };
   }
 }
 
@@ -92,16 +102,17 @@ export function searchWhere(q: string): Prisma.TaskWhereInput | null {
  * Системные цепочки на момент запроса (их единицы): все и без активных задач (1.14.0: на сгруппированной доске не видны).
  * Считаются один раз на запрос и подставляются списком — подзапрос на каждую строку на тысячах задач медленный.
  */
-export interface BoardContext { system: string[]; idle: string[] }
+export interface BoardContext extends ScopeContext { system: string[]; idle: string[] }
 
 export async function boardContext(db: Db): Promise<BoardContext> {
-  const [system, active] = await Promise.all([
+  const [scope, system, active] = await Promise.all([
+    scopeContext(db),
     db.taskChain.findMany({ where: { kind: 'system', deletedAt: null }, select: { id: true } }),
     db.task.groupBy({ by: ['chainId'], where: { deletedAt: null, archivedAt: null, completedAt: null, chain: { is: { kind: 'system' } } } }),
   ]);
   const busy = new Set(active.map((a) => a.chainId));
   const ids = system.map((c) => c.id);
-  return { system: ids, idle: ids.filter((id) => !busy.has(id)) };
+  return { ...scope, system: ids, idle: ids.filter((id) => !busy.has(id)) };
 }
 
 /**
@@ -109,12 +120,17 @@ export async function boardContext(db: Db): Promise<BoardContext> {
  * список правил — без фильтра по правилу, остальные фильтры — те же.
  */
 export function boardWhere(
-  f: BoardFilter, today: string, ctx: BoardContext, skip: { category?: boolean; automation?: boolean; view?: boolean; done?: boolean } = {},
+  f: BoardFilter, today: string, ctx: BoardContext, skip: { category?: boolean; automation?: boolean; view?: boolean; done?: boolean; module?: boolean } = {},
 ): Prisma.TaskWhereInput {
   const and: Prisma.TaskWhereInput[] = [{ deletedAt: null, archivedAt: f.archived ? { not: null } : null }];
   if (f.categoryId && !skip.category) and.push({ categoryId: f.categoryId });
   if (f.categoryIds?.length && !skip.category) and.push({ categoryId: { in: f.categoryIds } });
-  if (f.view && !skip.view) and.push(viewWhere(f.view, f.me, today));
+  if (f.view && !skip.view) and.push(viewWhere(f.view, f.me, today, ctx));
+  // «Жду проверки» на странице «Задачи» — по всем разделам: число равно индикатору в меню.
+  if (f.scope && !(f.scope === 'work' && f.view === 'review' && !skip.view)) and.push(scopeWhere(f.scope, ctx));
+  if (f.module && !skip.module) and.push(moduleWhere(f.module));
+  if (f.registerId) and.push({ automation: { is: { registerId: f.registerId } } });
+  if (f.escalations) and.push({ automation: { is: { action: { path: ['eventType'], equals: 'escalate' } } } });
   if (f.assignees?.length) {
     const ids = f.assignees.filter((a) => a !== 'none');
     const or: Prisma.TaskWhereInput[] = [];
@@ -189,7 +205,7 @@ export async function boardView(db: Db, actorId: string, f: BoardFilter, statusI
     db.task.groupBy({ by: ['statusId'], where, _count: { _all: true } }),
     db.task.groupBy({ by: ['categoryId'], where: boardWhere(f, today, ctx, { category: true }), _count: { _all: true } }),
     db.task.groupBy({ by: ['automationId'], where: { AND: [boardWhere(f, today, ctx, { automation: true }), { automationId: { not: null } }] }, _count: { _all: true } }),
-    db.task.count({ where: { deletedAt: null, archivedAt: { not: null } } }),
+    db.task.count({ where: { AND: [{ deletedAt: null, archivedAt: { not: null } }, f.scope ? scopeWhere(f.scope, ctx) : {}] } }),
     db.task.groupBy({ by: ['assigneeId'], where: { AND: [where, { completedAt: null, archivedAt: null }] }, _count: { _all: true } }),
     Promise.all(statusIds.map((id) => boardColumnPage(db, f, id, undefined, perColumn, ctx))),
     grouped ? cellBy(inSystem) : Promise.resolve([] as Cell[]),
@@ -242,6 +258,7 @@ export async function boardView(db: Db, actorId: string, f: BoardFilter, statusI
   return {
     total: byStatus.reduce((s, x) => s + x._count._all, 0),
     views: await viewCounts(db, f, today, ctx),
+    modules: await moduleCounts(db, f, today, ctx),
     archivedTotal,
     categories: byCategory.map((c) => ({ categoryId: c.categoryId, count: c._count._all })),
     automations: byAutomation.flatMap((a) => (a.automationId ? [{ automationId: a.automationId, count: a._count._all }] : [])),
@@ -254,12 +271,16 @@ export async function boardView(db: Db, actorId: string, f: BoardFilter, statusI
 
 /** Числа быстрых видов (1.16.0) при тех же остальных фильтрах: «Все» и четыре вида. */
 export async function viewCounts(db: Db, f: BoardFilter, today: string, ctx: BoardContext) {
-  const base = boardWhere(f, today, ctx, { view: true });
-  const n = (w?: Prisma.TaskWhereInput) => db.task.count({ where: w ? { AND: [base, w] } : base });
-  const [all, mine, unassigned, overdue, review] = await Promise.all([
-    n(), ...TASK_VIEWS.map((v) => n(viewWhere(v, f.me, today))),
-  ]);
-  return { all: all ?? 0, mine: mine ?? 0, unassigned: unassigned ?? 0, overdue: overdue ?? 0, review: review ?? 0 };
+  const n = (view?: TaskView) => db.task.count({ where: boardWhere({ ...f, view }, today, ctx) });
+  const [all, mine, unassigned, overdue, review, operplan] = await Promise.all([n(), ...TASK_VIEWS.map((v) => n(v))]);
+  return { all: all ?? 0, mine: mine ?? 0, unassigned: unassigned ?? 0, overdue: overdue ?? 0, review: review ?? 0, operplan: operplan ?? 0 };
+}
+
+/** Числа чипов «Из разделов» при тех же остальных фильтрах; вне этой вкладки — пусто. */
+async function moduleCounts(db: Db, f: BoardFilter, today: string, ctx: BoardContext) {
+  if (f.scope !== 'modules') return [];
+  const base = boardWhere(f, today, ctx, { module: true });
+  return Promise.all(TASK_MODULES.map(async (module) => ({ module, count: await db.task.count({ where: { AND: [base, moduleWhere(module)] } }) })));
 }
 
 export const LIST_SORTS = ['due', 'status', 'assignee', 'source', 'created', 'number'] as const;
@@ -307,7 +328,7 @@ export async function taskList(db: Db, f: BoardFilter, q: ListQuery) {
     grouped ? byChain({ AND: [inSystem, { completedAt: null }] }) : Promise.resolve([]),
     db.task.groupBy({ by: ['categoryId'], where: boardWhere(f, today, ctx, { category: true }), _count: { _all: true } }),
     db.task.groupBy({ by: ['automationId'], where: { AND: [boardWhere(f, today, ctx, { automation: true }), { automationId: { not: null } }] }, _count: { _all: true } }),
-    db.task.count({ where: { deletedAt: null, archivedAt: { not: null } } }),
+    db.task.count({ where: { AND: [{ deletedAt: null, archivedAt: { not: null } }, f.scope ? scopeWhere(f.scope, ctx) : {}] } }),
   ]);
   const ids = chains.map((c) => c.chainId).filter((x): x is string => !!x);
   const titles = new Map((ids.length ? await db.taskChain.findMany({ where: { id: { in: ids } }, select: { id: true, title: true } }) : []).map((c) => [c.id, c.title]));
@@ -318,6 +339,7 @@ export async function taskList(db: Db, f: BoardFilter, q: ListQuery) {
     /** Строк задач в порции по всем страницам (без задач системных цепочек при группировке). */
     rowsTotal: rowsTotal < 0 ? total : rowsTotal,
     views,
+    modules: await moduleCounts(db, f, today, ctx),
     archivedTotal,
     categories: byCategory.map((c) => ({ categoryId: c.categoryId, count: c._count._all })),
     automations: byAutomation.flatMap((a) => (a.automationId ? [{ automationId: a.automationId, count: a._count._all }] : [])),
