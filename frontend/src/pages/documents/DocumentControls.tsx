@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError } from '../../api/client';
 import { controlsApi, dkeys, type DocControl, type DocControlFields } from '../../api/documents';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { useToast } from '../../components/Toast';
 
 type Fields = Required<{ [K in keyof DocControlFields]: string }>;
@@ -35,11 +36,12 @@ export function DocumentControls({ docId }: { docId: string }) {
   const [mode, setMode] = useState<{ kind: 'add' } | { kind: 'edit'; c: DocControl } | null>(null);
   const [form, setForm] = useState<Fields>(EMPTY);
   const [stale, setStale] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: dkeys.controls(docId) }), qc.invalidateQueries({ queryKey: ['documents', 'list'] })]);
-  const close = () => { setMode(null); setForm(EMPTY); };
+  const close = () => { setMode(null); setForm(EMPTY); setFailure(null); };
   const onError = (e: unknown) => {
     if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') { setStale(e.message); return; }
-    toast(e instanceof Error ? e.message : 'Не удалось сохранить', 'error');
+    setFailure(e instanceof Error ? e.message : 'Не удалось сохранить');
   };
   const create = useMutation({ mutationFn: () => controlsApi.create(docId, form), onSuccess: async () => { close(); await refresh(); toast('Механизм контроля добавлен'); }, onError });
   const update = useMutation({
@@ -49,8 +51,8 @@ export function DocumentControls({ docId }: { docId: string }) {
   });
   const busy = create.isPending || update.isPending;
 
-  if (list.isError) return <div className="form-error">{list.error.message}</div>;
-  if (!list.data) return <div className="hint">Загружаем механизмы контроля</div>;
+  if (list.isError) return <LoadError message={list.error.message} onRetry={() => void list.refetch()} />;
+  if (!list.data) return <SkeletonBlock />;
   const { items, canManage } = list.data;
 
   return (
@@ -61,6 +63,7 @@ export function DocumentControls({ docId }: { docId: string }) {
           <div className="row mt6"><button className="btn sm primary" type="button" onClick={() => { setStale(null); close(); void refresh(); }}>Перечитать</button></div>
         </div>
       )}
+      {failure && <div className="banner red" role="alert">{failure}</div>}
       {items.length === 0 && <div className="hint">Механизмов контроля пока нет. {canManage ? 'Добавьте требование документа и то, как ИБ проверяет его выполнение.' : ''}</div>}
       <div className="hist">
         {items.map((c) => (

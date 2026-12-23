@@ -1,0 +1,30 @@
+/* Графики (1.18.1): линии 2px, сетка бледная, текст — чернилами темы, цвет несёт только метка. */
+.t-accent{--c:var(--accent)}.t-danger{--c:var(--danger)}
+.chart{margin:0;display:grid;gap:8px;min-width:0}
+.chart-legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2)}
+.chart-legend i,.chart-tip i,.split-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}
+.chart-box{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;margin:6px 0}
+.chart-y,.chart-ends{position:relative;font-size:12px;font-variant-numeric:tabular-nums}
+.chart-y{width:30px;color:var(--muted)}
+.chart-y span{position:absolute;right:0;transform:translateY(-50%)}
+.chart-ends{width:36px}
+.chart-ends b{position:absolute;left:0;transform:translateY(-50%);font-size:14px;font-weight:600;color:var(--text)}
+.chart-plot{position:relative;border-radius:4px;touch-action:pan-y}
+.chart-plot:focus-visible{outline:none;box-shadow:var(--ring)}
+.chart-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chart line,.chart path,.spark path{vector-effect:non-scaling-stroke;fill:none}
+.chart .grid{stroke:var(--border)}
+.chart .cross{stroke:var(--border-strong)}
+.ln{stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .dot{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--surface);transform:translate(-50%,-50%);pointer-events:none}
+.chart-tip{position:absolute;top:0;z-index:2;display:grid;gap:4px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow-pop);font-size:12.5px;white-space:nowrap;pointer-events:none}
+.chart-tip em{font-style:normal;font-weight:600;margin-left:12px;float:right}
+.chart-x{display:flex;justify-content:space-between;padding:0 46px 0 40px;font-size:12px;color:var(--muted)}
+.spark{width:96px;height:32px;overflow:visible;flex:none}
+
+.split-bar{display:flex;gap:2px;height:8px;min-width:90px;border-radius:4px;overflow:hidden}
+.split-bar.empty{background:var(--sunken)}
+.split-bar i{min-width:3px}
+.s-crit{background:var(--danger);--c:var(--danger)}.s-high{background:var(--warn);--c:var(--warn)}
+.s-med{background:var(--accent);--c:var(--accent)}.s-low{background:var(--border-strong);--c:var(--border-strong)}
+.split-legend{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}

@@ -23,7 +23,6 @@ export function NewDocumentDrawer({ meId, onClose, onCreated }: { meId: string; 
       if (r.document) onCreated(r.document.id);
       else onClose();
     },
-    onError: (e) => toast(e instanceof Error ? e.message : 'Не удалось создать документ', 'error'),
   });
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(); };
 
@@ -51,6 +50,7 @@ export function NewDocumentDrawer({ meId, onClose, onCreated }: { meId: string; 
               <input className="inp" type="url" required maxLength={2000} placeholder="https://" value={form.onlyofficeUrl} onChange={(e) => setForm({ ...form, onlyofficeUrl: e.target.value })} />
             </label>
             <div className="hint">Файл остаётся в OnlyOffice. Владелец — сотрудник ИБ: ему придут задачи на доработку и пересмотр. Номер версии портал ставит сам, редакция — для отображения.</div>
+            {create.isError && <div className="form-error" role="alert">{create.error.message}</div>}
             <div className="row">
               <button className="btn primary" type="submit" disabled={create.isPending || !typeId}>Создать черновик</button>
               <button className="btn" type="button" onClick={onClose}>Отмена</button>

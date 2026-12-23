@@ -18,8 +18,9 @@ import { DocumentBlockers, DocumentParties, DocumentTranslations } from './Docum
 import { DocumentControls } from './DocumentControls';
 import { DocumentAutomations } from './DocumentAutomations';
 import { HoldersLine, StageWho } from './Holders';
-import { ACTION_DONE, ACTION_LABEL, historyText, isReturn, reviewLabel, SELF_APPROVED, STATUS_TONE, versionLabel } from './logic';
+import { ACTION_DONE, ACTION_LABEL, historyText, isReturn, reviewLabel, SELF_APPROVED, STATUS_TONE, versionLabel, waitText } from './logic';
 import { Select } from '../../components/Select';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 
 /** Ошибки, после которых карточку нужно перечитать: документ успели изменить или он ушёл на другой этап. */
 const STALE = new Set(['VERSION_CONFLICT', 'STAGE_CHANGED', 'NOT_IN_ROUTE', 'WRONG_STAGE']);
@@ -120,6 +121,8 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
   const [content, setContent] = useState<ContentDraft | null>(null);
   const [settings, setSettings] = useState<{ typeId: string; ownerId: string; reviewMonths: number } | null>(null);
   const [stale, setStale] = useState<string | null>(null);
+  /** Отказ действия — в подвале карточки, рядом с кнопками (1.18.1), а не всплывающим сообщением. */
+  const [failure, setFailure] = useState<string | null>(null);
   /** «Отправить на перевод»: автор подтверждает, что документ не изменялся после проверки начальником ИБ. */
   const [unchanged, setUnchanged] = useState(false);
   const [signedOn, setSignedOn] = useState(todayIso());
@@ -136,6 +139,7 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
     setMode('view');
     setComment('');
     setUnchanged(false);
+    setFailure(null);
     await refresh();
     toast(text);
     // Документ вам больше не виден (удалён или ушёл с этапа, где вы его видели) — снять выбор.
@@ -143,10 +147,11 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
   };
   const onError = (e: unknown) => {
     if (e instanceof ApiError && STALE.has(e.code)) {
+      setFailure(null);
       setStale(e.message);
       return;
     }
-    toast(e instanceof Error ? e.message : 'Не удалось выполнить действие', 'error');
+    setFailure(e instanceof Error ? e.message : 'Не удалось выполнить действие');
   };
   const reload = async () => {
     setStale(null);
@@ -172,14 +177,14 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
   /** Этап 24: файл утверждения — сразу после загрузки (замена — тем же действием, снять — fileId null). */
   const approvalFile = useMutation({
     mutationFn: (x: { slot: ApprovalSlot; translationId?: string; fileId: string | null }) => docsApi.approvalFile(id, { ...at, ...x }),
-    onSuccess: async (_r, x) => { await refresh(); toast(x.fileId ? 'Файл загружен' : 'Файл снят'); },
+    onSuccess: async (_r, x) => { setFailure(null); await refresh(); toast(x.fileId ? 'Файл загружен' : 'Файл снят'); },
     onError,
   });
   const cancel = useMutation({ mutationFn: () => docsApi.cancelRevision(id, { version: at.version, comment }), onSuccess: (r) => done(r, 'Пересмотр отменён: действует утверждённая версия'), onError });
   const remove = useMutation({ mutationFn: () => docsApi.remove(id, { version: at.version, comment: comment.trim() || undefined }), onSuccess: (r) => done(r, 'Документ удалён'), onError });
   const say = useMutation({
     mutationFn: () => docsApi.comment(id, note),
-    onSuccess: async () => { setNote(''); await refresh(); toast('Комментарий добавлен'); },
+    onSuccess: async () => { setFailure(null); setNote(''); await refresh(); toast('Комментарий добавлен'); },
     onError,
   });
   const save = useMutation({
@@ -208,13 +213,16 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
   if (doc.isError) {
     return (
       <DetailPanel {...shell} title="Документ недоступен">
-        <div className="form-error">{doc.error instanceof ApiError && doc.error.status === 404 ? 'Документ не найден или вам не виден' : doc.error.message}</div>
+        {doc.error instanceof ApiError && doc.error.status === 404
+          ? <LoadError message="Документ не найден или вам не виден" />
+          : <LoadError message={doc.error.message} onRetry={() => void doc.refetch()} />}
       </DetailPanel>
     );
   }
-  if (!d) return <DetailPanel {...shell} title="Загрузка…"><div className="hint">Загружаем карточку документа</div></DetailPanel>;
+  if (!d) return <DetailPanel {...shell} title="Загрузка…"><SkeletonBlock rows={8} /></DetailPanel>;
 
   const open = (m: Mode) => {
+    setFailure(null);
     setComment('');
     setUnchanged(false);
     setMode(m);
@@ -238,7 +246,7 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
   const cancelBtn = <button className="btn" type="button" onClick={() => setMode('view')}>Отмена</button>;
 
   // Подвал: главные действия этапа и файл документа — на виду при любой длине маршрута и истории.
-  const footer = mode === 'view' && tab === 'doc' ? (
+  const buttons = mode === 'view' && tab === 'doc' ? (
     <div className="row">
       {d.can.actions.filter((a) => !isReturn(a)).map((a) => (
         <button key={a} className="btn primary" type="button" disabled={busy} onClick={() => open(a)}>{ACTION_LABEL[a]}</button>
@@ -253,7 +261,9 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
       {d.can.revise && <button className="btn" type="button" disabled={busy} onClick={() => startEdit('revise')}>Новая версия</button>}
       <a className="btn" href={d.current.onlyofficeUrl} target="_blank" rel="noopener noreferrer">Открыть в OnlyOffice</a>
     </div>
-  ) : undefined;
+  ) : null;
+  const footer = failure || buttons ? <div className="doc-foot">{failure && <div className="banner red" role="alert" data-testid="doc-failure">{failure}</div>}{buttons}</div> : undefined;
+  const wait = waitText(d.stageSince, todayIso());
 
   return (
     <DetailPanel {...shell} eyebrow={d.type.value} title={d.title} footer={footer}
@@ -274,6 +284,12 @@ export function DocumentPanel({ id, onGone, onClose, className }: { id: string; 
         {tab === 'controls' && ibWork && d.approvedVersionNo !== null ? <DocumentControls docId={d.id} />
           : tab === 'automations' && ibWork && d.approvedVersionNo !== null ? <DocumentAutomations docId={d.id} /> : (
         <>
+        {d.waitingForMe && !d.archived && (
+          <div className="banner blue" role="status" data-testid="doc-your-turn"><span className="min0">Ваш этап: <b>{d.stageName}</b>{wait && ` · ${wait}`}</span></div>
+        )}
+        {d.working?.changeNote && (
+          <div className="doc-change" data-testid="doc-change"><div className="eyebrow">Что изменилось в версии {d.working.no}</div><div className="pre-line">{d.working.changeNote}</div></div>
+        )}
         <div className="row gap-lg">
           <div><div className="eyebrow">Версия</div><div className="mono">{versionLabel(d.current)}</div></div>
           <div><div className="eyebrow">Цикл пересмотра</div><div>{d.reviewMonths} мес.</div></div>

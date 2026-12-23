@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ApiError } from '../../api/client';
 import { automationsApi, controlsApi, dkeys, type ControlCadence, type DocAutomation, type DocAutomationFields } from '../../api/documents';
 import { settingsApi } from '../../api/settings';
+import { LoadError, SkeletonBlock } from '../../components/TableState';
 import { useToast } from '../../components/Toast';
 import { formatDate } from '../registers/logic';
 import { todayLocal } from '../tasks/logic';
@@ -56,13 +57,14 @@ export function DocumentAutomations({ docId }: { docId: string }) {
   const [mode, setMode] = useState<{ kind: 'add' } | { kind: 'edit'; a: DocAutomation } | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [stale, setStale] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const controls = useQuery({ queryKey: dkeys.controls(docId), queryFn: () => controlsApi.list(docId), enabled: mode !== null });
   const people = useQuery({ queryKey: ['users', 'options', 'ib'], queryFn: settingsApi.userOptions, enabled: mode !== null });
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: dkeys.automations(docId) }), qc.invalidateQueries({ queryKey: ['documents', 'list'] }), qc.invalidateQueries({ queryKey: ['tasks'] })]);
-  const close = () => { setMode(null); setForm(emptyForm()); };
+  const close = () => { setMode(null); setForm(emptyForm()); setFailure(null); };
   const onError = (e: unknown) => {
     if (e instanceof ApiError && e.code === 'VERSION_CONFLICT') { setStale(e.message); return; }
-    toast(e instanceof Error ? e.message : 'Не удалось сохранить', 'error');
+    setFailure(e instanceof Error ? e.message : 'Не удалось сохранить');
   };
   const create = useMutation({ mutationFn: () => automationsApi.create(docId, bodyOf(form)), onSuccess: async () => { close(); await refresh(); toast('Автоматизация добавлена'); }, onError });
   const update = useMutation({
@@ -73,6 +75,7 @@ export function DocumentAutomations({ docId }: { docId: string }) {
   const run = useMutation({
     mutationFn: (a: DocAutomation) => automationsApi.run(docId, a.id),
     onSuccess: async (r) => {
+      setFailure(null);
       await refresh();
       toast(r.created ? `Создано задач: ${r.created}` : r.noAssignee ? 'Задача не создана: нет ответственного' : 'Сейчас запусков нет — следующий по расписанию');
     },
@@ -80,8 +83,8 @@ export function DocumentAutomations({ docId }: { docId: string }) {
   });
   const busy = create.isPending || update.isPending || run.isPending;
 
-  if (list.isError) return <div className="form-error">{list.error.message}</div>;
-  if (!list.data) return <div className="hint">Загружаем автоматизации</div>;
+  if (list.isError) return <LoadError message={list.error.message} onRetry={() => void list.refetch()} />;
+  if (!list.data) return <SkeletonBlock />;
   const { items, canManage } = list.data;
   const set = <K extends keyof Form>(k: K) => (e: { target: { value: string } }) => setForm({ ...form, [k]: (k === 'weekday' || k === 'day' || k === 'month' ? Number(e.target.value) : e.target.value) as Form[K] });
   const valid = form.title.trim() && form.assigneeId && /^\d{4}-\d{2}-\d{2}$/.test(form.startsOn) && Number(form.dueDays) >= 1 && Number(form.dueDays) <= 365;
@@ -94,6 +97,7 @@ export function DocumentAutomations({ docId }: { docId: string }) {
           <div className="row mt6"><button className="btn sm primary" type="button" onClick={() => { setStale(null); close(); void refresh(); }}>Перечитать</button></div>
         </div>
       )}
+      {failure && <div className="banner red" role="alert">{failure}</div>}
       {items.length === 0 && <div className="hint">Автоматизаций нет. {canManage ? 'Автоматизация ставит задачу ответственному с выбранной периодичностью.' : ''}</div>}
       <div className="hist">
         {items.map((a) => (

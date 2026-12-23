@@ -12,8 +12,10 @@ import { ChipScroller } from '../../components/ChipScroller';
 import { useToast } from '../../components/Toast';
 import { formatDate } from '../registers/logic';
 import { EvidenceDrawer } from './EvidenceDrawer';
-import { liveCheck, requirementText, resultText, STATE_FILTERS, STATE_TONE, validText } from './logic';
+import { fileShown, liveCheck, requirementText, resultText, STATE_FILTERS, STATE_TONE, validText } from './logic';
+import { Highlight } from '../../components/Highlight';
 import { Select } from '../../components/Select';
+import { EmptyRow, ErrorRow, SkeletonRows } from '../../components/TableState';
 
 type ObjectType = NewEvidence['object']['type'];
 
@@ -243,7 +245,6 @@ export function EvidencePage() {
         </ChipScroller>
         <input className="inp docs-search" type="search" placeholder="Поиск: объект, название, файл" aria-label="Поиск доказательств" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      {list.isError && <div className="form-error">{list.error.message}</div>}
       <div className="dash">
         <section className="panel w8">
           <div className="panel-h"><h3>Реестр доказательств</h3><span className="sub">{list.data?.total ?? 0} шт.</span></div>
@@ -254,17 +255,20 @@ export function EvidencePage() {
                 {items.map((e) => (
                   <tr key={e.id} data-ev={e.number} className={`click${open === e.id ? ' sel' : ''}`} aria-current={open === e.id || undefined} tabIndex={0} title="Открыть карточку"
                     onClick={() => openEv(e.id)} onKeyDown={(k) => { if (k.key === 'Enter') openEv(e.id); }}>
-                    <td><div className="w500">{e.title}</div><div className="hint">{e.object.label}{e.confirmedBy ? ` · подтвердил: ${e.confirmedBy}` : ''}</div></td>
+                    <td><div className="w500"><Highlight text={e.title} q={search} /></div><div className="hint"><Highlight text={e.object.label} q={search} />{e.confirmedBy ? ` · подтвердил: ${e.confirmedBy}` : ''}</div></td>
                     <td>{e.kindName}</td>
-                    <td><span className="clip">{e.files[0]?.name ?? '—'}{e.files.length > 1 ? ` +${e.files.length - 1}` : ''}</span></td>
+                    <td><span className="clip"><Highlight text={fileShown(e, search) ?? '—'} q={search} />{e.files.length > 1 ? ` +${e.files.length - 1}` : ''}</span></td>
                     <td className="nowrap">{e.uploadedBy.fullName}</td>
                     <td className="mono">{formatDate(e.createdAt.slice(0, 10))}</td>
                     <td className={`mono${e.state === 'expired' ? ' late-t' : ''}`}>{validText(e)}</td>
-                    <td>{e.result ? <span className={`chip ${e.result.fails.length ? 'crit' : 'low'}`} title={e.result.fails.join('; ')}>{resultText(e)}</span> : <span className="hint">—</span>}</td>
+                    <td>{e.result ? <span className={`chip ${e.result.fails.length ? 'crit' : 'low'}`} title={e.result.fails.join('; ')}>{resultText(e)}</span> : <span className="hint">—</span>}
+                      {!!e.result?.fails.length && <div className="hint ev-fails">{e.result.fails.join('; ')}</div>}</td>
                     <td><span className={`chip ${STATE_TONE[e.state]}`}>{e.stateName}</span></td>
                   </tr>
                 ))}
-                {list.isSuccess && items.length === 0 && <tr><td colSpan={8} className="hint">{search ? 'Ничего не найдено' : 'Доказательств пока нет'}</td></tr>}
+                {list.isPending && <SkeletonRows span={8} />}
+                {list.isError && <ErrorRow span={8} message={list.error.message} onRetry={() => void list.refetch()} />}
+                {list.isSuccess && items.length === 0 && <EmptyRow span={8}>{search ? `По запросу «${search}» ничего не найдено` : filter ? 'В этом состоянии доказательств нет' : 'Доказательств пока нет. Загрузите первое — форма рядом.'}</EmptyRow>}
               </tbody>
             </table>
           </div>

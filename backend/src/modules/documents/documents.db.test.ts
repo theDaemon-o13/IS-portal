@@ -670,6 +670,25 @@ describe('документы: «В работе» и «Утверждённые�
     }));
 });
 
+describe('документы: с какого дня на этапе (1.18.1)', () => {
+  it('до решений — день создания версии, после — день последнего решения; перенос маршрута не считается; у утверждённого — null', () =>
+    inTx(async (tx) => {
+      const x = await fixture(tx);
+      const id = await x.create('Ожидание');
+      const v = must((await tx.document.findUniqueOrThrow({ where: { id } })).workingVersionId);
+      await tx.documentVersion.update({ where: { id: v }, data: { createdAt: new Date('2026-10-01T06:00:00Z') } });
+      const since = async () => (await list(tx, x.staff)).find((d) => d.id === id)?.stageSince;
+      expect(await since()).toBe('2026-10-01');
+      const base = { documentId: id, versionId: v, versionNo: 1, round: 1, stage: 21, actorId: x.owner.id };
+      await tx.documentApproval.create({ data: { ...base, decision: 'submitted', at: new Date('2026-10-05T20:00:00Z') } });
+      await tx.documentApproval.create({ data: { ...base, decision: 'migrated', at: new Date('2026-10-20T06:00:00Z') } });
+      expect(await since()).toBe('2026-10-06'); // 01:00 по Душанбе
+      const done = await x.create();
+      await signAll(tx, x, done);
+      expect((await list(tx, x.staff)).find((d) => d.id === done)?.stageSince).toBeNull();
+    }));
+});
+
 describe('документы: механизмы контроля (1.11.0, ADR-0043)', () => {
   const fields = { clause: 'п. 4.2', requirement: 'Пароли — не короче 12 символов', mechanism: 'Проверка групповой политики AD\nраз в квартал', checkMethod: 'Выгрузка GPO', expectedEvidence: 'Скриншот политики', executorUnit: 'ДИКТ' };
 
@@ -770,6 +789,32 @@ describe('документы: автоматизации механизмов к
   };
   const at = (iso: string) => new Date(`${iso}T06:00:00Z`);
   const runs = (tx: Tx, automationId: string) => tx.documentControlRun.findMany({ where: { automationId }, orderBy: { nominalDate: 'asc' }, include: { task: true } });
+
+  it('все механизмы разом (1.18.1): ближайшая проверка, просроченная задача, фильтры; архив и отключённые не видны; без ib.work — 403', () =>
+    inTx(async (tx) => {
+      const { x, id, c, a } = await setup(tx);
+      const plain = await controls.createControl(tx, await x.as(x.owner), id, { requirement: 'Журналы хранятся год', mechanism: 'Проверка SIEM' });
+      const off = await controls.createControl(tx, await x.as(x.owner), id, { requirement: 'Старое', mechanism: 'm' });
+      await controls.updateControl(tx, await x.as(x.owner), id, off.id, { version: 1, active: false });
+      await autos.runControlAutomations(tx, { now: at('2026-03-01'), automationId: a.id });
+      const mine = async (q: Partial<autos.ControlsQuery> = {}) => {
+        const r = await autos.listAllControls(tx, await x.as(x.staff), { limit: 200, ...q });
+        return { ...r, items: r.items.filter((i) => i.document.id === id) };
+      };
+      const all = await mine();
+      expect(all.items.map((i) => i.id)).toEqual([c.id, plain.id]);
+      const first = must(all.items[0]);
+      expect(first).toMatchObject({ overdue: true, document: { title: 'Политика паролей', owner: 'Автор Документа' }, checks: [{ cadenceLabel: 'ежемесячно, 1-го', assignee: 'Сотрудник ИБ', noAssignee: false }] });
+      expect(first.next).not.toBeNull();
+      expect(first.openTask?.due).toMatch(/^2026-/);
+      expect(all.items[1]).toMatchObject({ checks: [], next: null, openTask: null, overdue: false });
+      expect((await mine({ due: 'overdue' })).items.map((i) => i.id)).toEqual([c.id]);
+      expect((await mine({ due: 'none' })).items.map((i) => i.id)).toEqual([plain.id]);
+      expect((await mine({ q: 'журналы' })).items.map((i) => i.id)).toEqual([plain.id]);
+      await expectCode(autos.listAllControls(tx, await x.as(x.legal), { limit: 10 }), 'FORBIDDEN');
+      await svc.setDocumentArchived(tx, await x.as(x.admin), id, (await cur(tx, id)).version, true);
+      expect((await mine()).items).toEqual([]);
+    }));
 
   it('ведут владелец, начальник ИБ и docs.manage; ответственный — сотрудник ИБ; механизм — этого документа; видят сотрудники ИБ', () =>
     inTx(async (tx) => {

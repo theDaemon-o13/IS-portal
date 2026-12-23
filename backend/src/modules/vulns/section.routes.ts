@@ -13,6 +13,7 @@ import { IMPORT_BODY_LIMIT, RegisterRecord } from '../registers/routes.js';
 import { actorOf } from '../settings/common.js';
 import * as extensions from './extensions.service.js';
 import * as groups from './groups.service.js';
+import { vulnMetrics } from './metrics.service.js';
 import * as profiles from './profiles.js';
 import * as scanImport from './scan-import.service.js';
 import * as scans from './scans.service.js';
@@ -20,6 +21,7 @@ import * as section from './section.service.js';
 import { SCAN_MAX_ROWS } from './scan-parser.js';
 import * as annul from './annul.service.js';
 import { SCAN_REASONS } from '../trash/service.js';
+import { CRIT_KEYS } from '../../lib/vuln-score.js';
 import { importFailure } from '../../lib/import-failure.js';
 import * as transfer from './transfer.service.js';
 import * as trash from '../trash/service.js';
@@ -129,10 +131,36 @@ const NodeStats = z.object({
   /** Открытые со сроком в ближайшие 7 дней (1.16.0, «Мой день»). */
   soon: z.number().int(), critical: z.number().int(), notHandedOver: z.number().int(),
   fixed: z.number().int(), total: z.number().int(),
+  /** Открытые по Критичности и ближайший предстоящий срок (1.18.1). */
+  byCrit: z.object({ critical: z.number().int(), high: z.number().int(), medium: z.number().int(), low: z.number().int() }),
+  nearestDue: z.string().nullable(),
   lastScan: z.object({ id: z.string(), scanDate: z.string(), handedOver: z.boolean() }).nullable(),
   scans: z.array(z.object({ id: z.string(), scanDate: z.string(), fileName: z.string(), handedOver: z.boolean() })),
   scanAgeDays: z.number().int().nullable(),
   scanStale: z.boolean(),
+});
+const CritLevel = z.enum(CRIT_KEYS);
+const Metrics = z.object({
+  today: z.string(),
+  fixed: z.object({ days: z.number().int(), count: z.number().int(), previous: z.number().int(), undated: z.number().int() }),
+  onTime: z.object({
+    days: z.number().int(),
+    levels: z.array(z.object({
+      level: CritLevel, onTime: z.number().int(), late: z.number().int(), overdue: z.number().int(), total: z.number().int(), percent: z.number().int().nullable(),
+    })),
+  }),
+  escalations: z.object({
+    total: z.number().int(),
+    items: z.array(z.object({
+      recordId: z.string(), nodeId: z.string(), nodeLabel: z.string(), number: z.number().int(), title: z.string(), crit: CritLevel.nullable(),
+      due: z.string(), daysOverdue: z.number().int(), escalatedOn: z.string(),
+    })),
+  }),
+  series: z.array(z.object({ date: z.string(), open: z.number().int(), overdue: z.number().int(), fixed: z.number().int() })),
+  lastImport: z.object({
+    scanId: z.string(), nodeId: z.string(), nodeLabel: z.string(), scanDate: z.string(), fileName: z.string(), createdAt: z.string(), createdBy: z.string(),
+    handedOver: z.boolean(), findings: z.number().int(), created: z.number().int(), reopened: z.number().int(), gone: z.number().int(),
+  }).nullable(),
 });
 const ExtensionPlan = z.object({
   nodeId: z.string().uuid().nullable().optional(),
@@ -389,6 +417,14 @@ export const vulnSectionRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore
       },
     },
   }, async () => section.overview(db));
+
+  app.get('/vulns/metrics', {
+    preHandler: view,
+    schema: {
+      tags: ['vulns'], summary: 'Показатели обзора: устранено за 30 дней, выполнение сроков за 90 дней, эскалации, 12 недель, последний импорт',
+      response: { 200: Metrics, ...errors },
+    },
+  }, async () => vulnMetrics(db));
 
   app.get('/vulns/nodes/:id/records', {
     preHandler: view,

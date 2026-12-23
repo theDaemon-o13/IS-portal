@@ -116,16 +116,18 @@ export interface RouteFacts {
   translationDue: string | null;
   /** Этап 24: языки без Word перевода (обязателен, решение владельца 6). */
   translationsWithoutDocx: string[];
+  /** Когда версия перешла в нынешнее состояние (последнее решение маршрута); null — решений ещё не было. */
+  movedAt: Date | null;
 }
 const NO_FACTS: RouteFacts = {
-  parties: 0, pending: 0, nearestDue: null, openBlockers: 0, translations: 0, missingTranslations: 0, missingLanguages: [], translationDue: null, translationsWithoutDocx: [],
+  parties: 0, pending: 0, nearestDue: null, openBlockers: 0, translations: 0, missingTranslations: 0, missingLanguages: [], translationDue: null, translationsWithoutDocx: [], movedAt: null,
 };
 
 async function routeFacts(db: Db, versionIds: readonly string[]): Promise<Map<string, RouteFacts>> {
   const map = new Map<string, RouteFacts>();
   if (!versionIds.length) return map;
   const ids = [...new Set(versionIds)];
-  const [parties, blockers, translations] = await Promise.all([
+  const [parties, blockers, translations, moves] = await Promise.all([
     db.$queryRaw<{ version_id: string; total: bigint; pending: bigint; due: Date | null }[]>`
       SELECT version_id::text, count(*) AS total, count(*) FILTER (WHERE approved_at IS NULL) AS pending,
              min(due_date) FILTER (WHERE approved_at IS NULL) AS due
@@ -137,10 +139,15 @@ async function routeFacts(db: Db, versionIds: readonly string[]): Promise<Map<st
     db.$queryRaw<{ version_id: string; has_link: boolean; has_docx: boolean; language: string; due: Date }[]>`
       SELECT t.version_id::text, t.language, t.due_date AS due, t.onlyoffice_url <> '' AS has_link, t.source_docx_file_id IS NOT NULL AS has_docx
       FROM document_translations t WHERE t.version_id = ANY(${ids}::uuid[]) AND t.removed_at IS NULL ORDER BY t.added_at, t.id`,
+    // Перенос на новый маршрут при обновлении — не действие человека: ожидание от него не отсчитывается.
+    db.$queryRaw<{ version_id: string; at: Date }[]>`
+      SELECT version_id::text, max(at) AS at FROM document_approvals
+      WHERE version_id = ANY(${ids}::uuid[]) AND decision <> 'migrated' GROUP BY version_id`,
   ]);
   const get = (id: string) => map.get(id) ?? { ...NO_FACTS };
   for (const p of parties) map.set(p.version_id, { ...get(p.version_id), parties: Number(p.total), pending: Number(p.pending), nearestDue: p.due?.toISOString().slice(0, 10) ?? null });
   for (const b of blockers) map.set(b.version_id, { ...get(b.version_id), openBlockers: Number(b.open) });
+  for (const m of moves) map.set(m.version_id, { ...get(m.version_id), movedAt: m.at });
   for (const t of translations) {
     const f = get(t.version_id);
     const due = t.due.toISOString().slice(0, 10);
@@ -371,6 +378,8 @@ function toItem(w: Who, d: DocRow, shown: VersionRow, today: string) {
     /** Этап рабочей версии (если она видна): 21 «Драфт» … 24 «Утверждение»; stageName — с состоянием внутри этапа. */
     stage: working?.stage ?? null,
     stageName: working ? (inRoute(working.stage) ? placeName(working.stage, stateOf(working)) : stageName(working.stage)) : null,
+    /** С какого дня документ в нынешнем состоянии (1.18.1): «ждёт N дн.». */
+    stageSince: working ? todayIso(w.facts.get(working.id)?.movedAt ?? working.createdAt) : null,
     waitingForMe: waitsFor(w, d),
     /** «Сейчас у»: кто действует на текущем этапе (если рабочая версия видна); missingHead — «Начальник ИБ не назначен». */
     holders: working ? (w.holders.get(d.id) ?? null) : null,

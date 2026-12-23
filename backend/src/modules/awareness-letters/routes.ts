@@ -15,6 +15,8 @@ import * as templates from './templates.service.js';
 import * as exporter from './export.service.js';
 import * as rules from './rules.service.js';
 import { checkRuleNow } from './schedule.service.js';
+import { PLAN_KINDS, PLAN_STATES, yearPlan } from './plan.service.js';
+import { todayIso } from '../../lib/today.js';
 import { letterRefs } from './mailings.js';
 import { audienceSuggestions, AUDIENCE_LIMIT } from './audiences.js';
 import { CadenceSchema, LEAD_DAYS } from './cadence.js';
@@ -547,6 +549,31 @@ export const letterRoutes: FastifyPluginAsyncZod<{ db: Db; portalUrl: string; st
       task: z.object({ id: z.string(), number: z.number().int(), title: z.string(), done: z.boolean(), archived: z.boolean() }).nullable(),
       letter: z.object({ id: z.string(), number: z.number().int(), status: Status }).nullable(),
     })),
+  });
+
+  app.get('/awareness/plan', {
+    preHandler: work,
+    schema: {
+      tags, summary: 'План года по месяцам (плановые и срочные рассылки, тесты INDIGO) и средний результат по подразделениям с порогом «Хорошо»',
+      querystring: z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() }),
+      response: {
+        200: z.object({
+          year: z.number().int(), today: z.string(),
+          items: z.array(z.object({
+            date: z.string(), kind: z.enum(PLAN_KINDS), state: z.enum(PLAN_STATES), title: z.string(), letterId: z.string().nullable(),
+            attempts: z.number().int().nullable(), average: z.number().nullable(),
+          })),
+          results: z.object({
+            threshold: z.number(), average: z.number().nullable(), attempts: z.number().int(), link: z.string(),
+            departments: z.array(z.object({ label: z.string(), average: z.number(), below: z.boolean(), link: z.string().nullable() })),
+          }).nullable(),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => {
+    const today = todayIso();
+    return yearPlan(db, request.query.year ?? Number(today.slice(0, 4)), today);
   });
 
   app.get('/awareness/rules', {

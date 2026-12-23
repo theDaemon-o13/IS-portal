@@ -112,6 +112,16 @@ export function stageHint(d: Pick<DocItem, 'waitingForMe' | 'stageName'>): strin
   return d.stageName ?? '';
 }
 
+/** Сколько дней прошло с даты (для «ждёт N дн.» и просрочки). */
+export const waitDays = (since: string, today: string) => Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${since}T00:00:00Z`)) / 86_400_000));
+
+/** «ждёт 5 дн.»: сколько документ в нынешнем состоянии маршрута; сегодня — «с сегодня». */
+export function waitText(since: string | null, today: string): string {
+  if (!since) return '';
+  const n = waitDays(since, today);
+  return n ? `ждёт ${n} дн.` : 'с сегодня';
+}
+
 /** Фильтр «Срок пересмотра»; «До даты» — отдельное поле даты (dueTo). */
 export const DUE_FILTERS: { key: DocDue; title: string }[] = [
   { key: 'overdue', title: 'Срок прошёл' },
