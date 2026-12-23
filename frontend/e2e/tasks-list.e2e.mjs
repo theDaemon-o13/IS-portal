@@ -139,7 +139,8 @@ describe('«Задачи» — список (1.16.0)', () => {
     assert.equal((await api('GET', `/api/v1/tasks/${tasks['А1'].id}`)).dueDate, iso(10));
     await ui.click(`document.querySelector('.toast.on .toast-undo')`, '«Отменить»');
     await ui.waitFor(`document.querySelector('.toast.on')?.textContent.includes('Срок изменён: 1 из 1')`, 'отмена применена');
-    await ui.waitFor(`${row('А1')}?.querySelector('.tl-due')?.classList.contains('late')`, 'срок А1 вернулся');
+    // Прежние сроки разные — отмена идёт отдельным запросом на каждый: ждём обе строки.
+    for (const k of ['А1', 'А2']) await ui.waitFor(`${row(k)}?.querySelector('.tl-due')?.classList.contains('late')`, `срок ${k} вернулся`);
     assert.equal((await api('GET', `/api/v1/tasks/${tasks['А1'].id}`)).dueDate, iso(-2));
     assert.equal((await api('GET', `/api/v1/tasks/${tasks['А2'].id}`)).dueDate, iso(-1));
   });
