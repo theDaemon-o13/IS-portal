@@ -4,7 +4,7 @@ import { homePath, safeReturnPath, visibleNav } from './nav';
 describe('меню по правам', () => {
   it('с ib.work видны все разделы', () => {
     expect(visibleNav(['ib.work']).map((i) => i.title)).toEqual([
-      'Мой день', 'Задачи', 'Уязвимости', 'Активы', 'Конструктор реестров', 'Документы', 'Доказательства', 'Осведомлённость', 'Дежурство SOC', 'Дашборд', 'Мониторинг', 'Настройки',
+      'Мой день', 'Задачи', 'Уязвимости', 'Активы', 'Инциденты', 'Реестр рисков', 'Конструктор реестров', 'Документы', 'Доказательства', 'Осведомлённость', 'Дежурство SOC', 'Дашборд', 'Мониторинг', 'Настройки',
     ]);
     expect(homePath(['ib.work'])).toBe('/today');
   });
@@ -26,6 +26,15 @@ describe('меню по правам', () => {
     expect(visibleNav(['assessment.manage']).map((i) => i.title)).toEqual(['Документы', 'Самооценка']);
     expect(visibleNav(['ib.work', 'assessment.manage']).filter((i) => i.group === 'control').map((i) => i.title)).toEqual(['Документы', 'Доказательства', 'Самооценка', 'Осведомлённость', 'Дежурство SOC']);
     expect(visibleNav(['monitor.kiosk', 'assessment.manage']).map((i) => i.title)).toEqual(['Мониторинг']);
+  });
+
+  it('«Отчёты» — один из кодов reports.* или «Задачи: отчёт», всегда вместе с ib.work (1.18.0)', () => {
+    const has = (p: string[]) => visibleNav(p).some((i) => i.title === 'Отчёты');
+    for (const p of ['reports.view', 'reports.soc', 'reports.manage', 'tasks.report']) {
+      expect(has(['ib.work', p]), p).toBe(true);
+      expect(has([p]), p).toBe(false);
+    }
+    expect(has(['ib.work'])).toBe(false);
   });
 
   it('настенный монитор видит только «Мониторинг»', () => {
@@ -61,7 +70,7 @@ describe('группы меню (1.16.0)', () => {
   it('Работа, Реестры, Контроль, Обзор; внизу — Журнал и Настройки', () => {
     const groups = visibleNav(['ib.work', 'audit.view', 'assessment.manage']).map((i) => `${i.group}:${i.title}`);
     expect(groups).toEqual([
-      'work:Мой день', 'work:Задачи', 'registers:Уязвимости', 'registers:Активы', 'registers:Конструктор реестров',
+      'work:Мой день', 'work:Задачи', 'registers:Уязвимости', 'registers:Активы', 'registers:Инциденты', 'registers:Реестр рисков', 'registers:Конструктор реестров',
       'control:Документы', 'control:Доказательства', 'control:Самооценка', 'control:Осведомлённость', 'control:Дежурство SOC',
       'overview:Дашборд', 'overview:Мониторинг', 'foot:Журнал', 'foot:Настройки',
     ]);

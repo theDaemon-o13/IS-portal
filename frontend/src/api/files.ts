@@ -39,6 +39,27 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} МБ`;
 }
 
+/** Загрузка с ходом (0–100) и отменой: fetch не сообщает, сколько отправлено. */
+export const uploadTracked = <T>(file: File, onProgress: (percent: number) => void, signal: AbortSignal, url = '/api/v1/files') => new Promise<T>((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', url);
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total) onProgress(Math.round((e.loaded / e.total) * 100)); };
+  xhr.onload = () => {
+    let data: unknown = null;
+    try { data = JSON.parse(xhr.responseText); } catch { /* не JSON — ответ прокси */ }
+    if (xhr.status >= 200 && xhr.status < 300) { resolve(data as T); return; }
+    const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    reject(new ApiError(xhr.status, err?.code ?? 'UNKNOWN', err?.message ?? (xhr.status === 413 ? 'Файл больше 25 МБ' : 'Не удалось загрузить файл')));
+  };
+  xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'Нет связи с сервером. Проверьте сеть и попробуйте ещё раз'));
+  xhr.onabort = () => reject(new ApiError(0, 'ABORTED', 'Загрузка отменена'));
+  if (signal.aborted) { reject(new ApiError(0, 'ABORTED', 'Загрузка отменена')); return; }
+  signal.addEventListener('abort', () => xhr.abort(), { once: true });
+  xhr.send(file);
+});
+
 export const filesApi = {
   /** Загрузить один файл. Несколько — несколькими запросами. */
   async upload(file: File): Promise<FileInfo> {
@@ -56,26 +77,7 @@ export const filesApi = {
     if (!res.ok) throw await errorOf(res);
     return (await res.json()) as FileInfo;
   },
-  /** Загрузка с ходом (0–100) и отменой: fetch не сообщает, сколько отправлено. */
-  uploadTracked: (file: File, onProgress: (percent: number) => void, signal: AbortSignal) => new Promise<FileInfo>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/v1/files');
-    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total) onProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onload = () => {
-      let data: unknown = null;
-      try { data = JSON.parse(xhr.responseText); } catch { /* не JSON — ответ прокси */ }
-      if (xhr.status >= 200 && xhr.status < 300) { resolve(data as FileInfo); return; }
-      const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
-      reject(new ApiError(xhr.status, err?.code ?? 'UNKNOWN', err?.message ?? (xhr.status === 413 ? 'Файл больше 25 МБ' : 'Не удалось загрузить файл')));
-    };
-    xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'Нет связи с сервером. Проверьте сеть и попробуйте ещё раз'));
-    xhr.onabort = () => reject(new ApiError(0, 'ABORTED', 'Загрузка отменена'));
-    if (signal.aborted) { reject(new ApiError(0, 'ABORTED', 'Загрузка отменена')); return; }
-    signal.addEventListener('abort', () => xhr.abort(), { once: true });
-    xhr.send(file);
-  }),
+  uploadTracked: (file: File, onProgress: (percent: number) => void, signal: AbortSignal) => uploadTracked<FileInfo>(file, onProgress, signal),
   meta: (id: string) => request<FileMeta>('GET', `/api/v1/files/${id}`),
   /** Содержимое для предпросмотра: blob. Ответ backend всегда attachment, в окне браузера он не открывается. */
   async content(id: string): Promise<Blob> {

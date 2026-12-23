@@ -9388,6 +9388,7 @@ export interface paths {
                                 } | null;
                                 archived: boolean;
                                 system: boolean;
+                                systemKey: string | null;
                                 version: number;
                                 fieldCount: number;
                                 recordCount: number;

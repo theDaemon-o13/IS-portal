@@ -10,13 +10,14 @@ import { registerDeleteBlock, registerDeleteLines } from '../settings/trash';
 import { useAction } from '../settings/useAction';
 import { rkeys } from './keys';
 import { BulkDialog } from './BulkDialog';
+import { isSectionKey, type RegTab } from './sections';
 
-export type RegTab = 'records' | 'fields' | 'automation';
 
 export const REG_TABS: { key: RegTab; title: string; disabled?: string }[] = [
   { key: 'records', title: 'Записи' },
   { key: 'fields', title: 'Поля' },
   { key: 'automation', title: 'Автоматизация' },
+  { key: 'tasks', title: 'Задачи' },
 ];
 
 /** Закрыть выпадающее окно по щелчку снаружи и по Escape. */
@@ -46,7 +47,7 @@ function RegisterPicker({ current, canManage, onPick }: { current: RegisterDetai
     success: (r) => `Реестр «${r.name}» создан`,
     onDone: (r) => { setNewName(''); setOpen(false); onPick(r.id, 'fields'); },
   });
-  const items = (list.data?.items ?? []).filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const items = (list.data?.items ?? []).filter((r) => !isSectionKey(r.systemKey) && r.name.toLowerCase().includes(q.trim().toLowerCase()));
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(undefined); };
   const pick = (r: RegisterListItem) => { setOpen(false); setQ(''); onPick(r.id); };
 

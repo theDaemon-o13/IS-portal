@@ -3,7 +3,7 @@
 import { SourceTasksLink } from '../tasks/SourceTasksLink';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
-import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { NavLink, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import type { Me } from '../../api/client';
 import { registersApi, type RegisterDetail } from '../../api/registers';
 import { vkeys, vulnsApi, type NodeRecord, type NodeStats, type ScanBrief, type VulnGroup, type VulnNode, type VulnOverview } from '../../api/vulns';
@@ -13,6 +13,8 @@ import { formatDateTime } from '../settings/logic';
 import { rkeys } from '../registers/keys';
 import { BulkDialog } from '../registers/BulkDialog';
 import { RecordDrawer } from '../registers/RecordDrawer';
+import { AutomationTab } from '../registers/AutomationTab';
+import { VulnTasks } from './VulnTasks';
 import { AddTypeDialog, ChangeTypeDialog, GroupDialog, HandoverDialog, RenameGroupDialog, TransferDialog } from './Dialogs';
 import { ExtensionDialog, ExtensionList } from './ExtensionDialog';
 import { CRIT_TONE, dueHint, groupStats, lastScanOf, parseView, STATE_FILTERS, STATE_LABELS, scanAgeText, sumStats, viewPath, type Totals, type VulnView } from './logic';
@@ -26,7 +28,7 @@ import { Select } from '../../components/Select';
 type Go = (v: VulnView) => void;
 const NO_STATS: NodeStats = { nodeId: '', open: 0, overdue: 0, soon: 0, critical: 0, notHandedOver: 0, fixed: 0, total: 0, lastScan: null, scans: [], scanAgeDays: null, scanStale: false };
 
-function Tree({ groups, stats, view, go, canManage, onNewGroup }: { groups: VulnGroup[]; stats: NodeStats[]; view: VulnView; go: Go; canManage: boolean; onNewGroup: () => void }) {
+function Tree({ groups, stats, view, go, canManage, onNewGroup }: { groups: VulnGroup[]; stats: NodeStats[]; view: VulnView | { kind: 'page' }; go: Go; canManage: boolean; onNewGroup: () => void }) {
   const cur = (kind: VulnView['kind'], id?: string) => (view.kind === kind && (kind === 'root' || (view as { id?: string }).id === id) ? 'true' : undefined);
   const count = (t: Totals) => <span className="c">{t.open}{t.overdue > 0 && <span className="o">{t.overdue}</span>}</span>;
   return (
@@ -38,6 +40,8 @@ function Tree({ groups, stats, view, go, canManage, onNewGroup }: { groups: Vuln
       <button type="button" className="tn g" aria-current={cur('root')} onClick={() => go({ kind: 'root' })}>
         <span className="t">Все группы</span>{count(sumStats(stats))}
       </button>
+      <NavLink to="/vulns/tasks" className="tn g"><span className="t">Задачи и сроки</span></NavLink>
+      <NavLink to="/vulns/automations" className="tn g"><span className="t">Автоматизации</span></NavLink>
       <div className="tsep" />
       {groups.map((g) => (
         <div key={g.id}>
@@ -589,6 +593,7 @@ export function VulnsPage() {
   const me = useOutletContext<Me>();
   const params = useParams();
   const navigate = useNavigate();
+  const page = params['*'] === 'tasks' || params['*'] === 'automations' ? params['*'] : null;
   const view = parseView(params['*'] ?? '');
   const go = useCallback<Go>((v) => { navigate(viewPath(v)); window.scrollTo({ top: 0 }); }, [navigate]);
   const groups = useQuery({ queryKey: vkeys.groups, queryFn: vulnsApi.groups });
@@ -606,10 +611,18 @@ export function VulnsPage() {
   const group = view.kind === 'group' ? gs.find((g) => g.id === view.id) : undefined;
   return (
     <div className="v-root">
-      {ov && <Tree groups={visible} stats={ov.nodes} view={view} go={go} canManage={canStructure} onNewGroup={() => setNewGroup(true)} />}
+      {ov && <Tree groups={visible} stats={ov.nodes} view={page ? { kind: 'page' } : view} go={go} canManage={canStructure} onNewGroup={() => setNewGroup(true)} />}
       <div className="v-main">
         {(groups.isError || overview.isError) && <div className="panel panel-b form-error">Не удалось загрузить раздел. Обновите страницу.</div>}
-        {ov && view.kind === 'root' && <RootView groups={visible} ov={ov} go={go} canManage={canStructure} onNewGroup={() => setNewGroup(true)} legacyNodeId={legacyNodeId} />}
+        {page === 'tasks' && <VulnTasks me={me} nodeName={(id) => gs.flatMap((g) => g.nodes).find((n) => n.id === id)?.label} />}
+        {page === 'automations' && (
+          <>
+            <div className="head"><div><h1>Автоматизации «Уязвимостей»</h1><p>Правила сроков и эскалаций: когда портал ставит задачи и кому. Созданные задачи — в «Задачах и сроках».</p></div></div>
+            {reg.isError && <div className="form-error" role="alert">{reg.error.message}</div>}
+            {reg.data && <div className="panel min0"><AutomationTab reg={reg.data} canManage={canStructure && !reg.data.archived} /></div>}
+          </>
+        )}
+        {ov && !page && view.kind === 'root' && <RootView groups={visible} ov={ov} go={go} canManage={canStructure} onNewGroup={() => setNewGroup(true)} legacyNodeId={legacyNodeId} />}
         {ov && group && <GroupView key={group.id} group={group} ov={ov} go={go} me={me} />}
         {ov && node && nodeGroup && reg.data && (
           <NodeView key={node.id} node={node} group={nodeGroup} reg={reg.data} stats={ov.nodes.find((s) => s.nodeId === node.id) ?? NO_STATS} go={go} me={me} groups={gs} />

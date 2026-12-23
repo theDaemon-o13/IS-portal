@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
-import { chainsApi, tkeys, type CleanupPreview } from '../../api/tasks';
+import { chainsApi, tkeys, type AutoSource, type CleanupPreview } from '../../api/tasks';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
 import { plural } from './logic';
@@ -16,10 +16,10 @@ const RECORD = { open: '', closed: ' · запись закрыта', archived: 
  * Предпросмотр по цепочкам → выбор → окно с вводом числа → архив с причиной. Взятые задачи и эскалации по открытым
  * записям не трогаются. Состав изменился — 409, предпросмотр обновляется.
  */
-export function CleanupSection() {
+export function CleanupSection({ source }: { source: AutoSource }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const preview = useQuery({ queryKey: ['tasks', 'chains', 'cleanup'], queryFn: chainsApi.cleanupPreview, staleTime: 0, gcTime: 0 });
+  const preview = useQuery({ queryKey: ['tasks', 'chains', 'cleanup', source], queryFn: () => chainsApi.cleanupPreview(source), staleTime: 0, gcTime: 0 });
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState('');

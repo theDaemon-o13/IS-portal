@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, it } from 'node:test';
 import { launchBrowser, sleep } from './browser.mjs';
+import { grantReports } from './reports-kit.mjs';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5174';
 const DIR = process.env.SHOTS_DIR ?? new URL('../../docs/design/v2/screens/', import.meta.url).pathname;
@@ -16,6 +17,16 @@ const SCREENS = [
   ['tasks-board', '/tasks?mode=board'],
   // Карточка задачи (п. 6.5): первая вымышленная задача, id подставляется после создания.
   ['tasks-card', '/tasks?mode=list&task=FIRST'],
+  // 1.18.0: разделы задач, «Инциденты», «Реестр рисков», «Отчёты».
+  ['tasks-modules', '/tasks?scope=modules'],
+  ['vulns-tasks', '/vulns/tasks'],
+  ['vulns-automations', '/vulns/automations'],
+  ['incidents', '/incidents'],
+  ['risks', '/risks'],
+  ['risks-tasks', '/risks/tasks'],
+  ['reports', '/reports'],
+  ['reports-card', '/reports?report=REPORT'],
+  ['reports-tasks', '/reports/tasks'],
   ['registers', '/registers'],
   ['vulns', '/vulns'],
   ['assets', '/assets'],
@@ -48,6 +59,8 @@ async function shot(name, theme, width) {
     if (b) b.click(); else { localStorage.setItem('ibportal.theme', ${JSON.stringify(theme)}); document.documentElement.setAttribute('data-theme', ${JSON.stringify(theme)}); } })()`);
   await sleep(1300);
   writeFileSync(join(DIR, `${name}-${theme}-${width}.jpg`), await ui.screenshot('jpeg', 82));
+  const over = await ui.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth');
+  if (over > 1) process.stderr.write(`[shot] ${name} ${theme} ${width}: горизонтальная прокрутка ${over}\n`);
 }
 
 it('скриншоты экранов в обеих темах и на 375 px', async () => {
@@ -80,9 +93,18 @@ it('скриншоты экранов в обеих темах и на 375 px', 
       firstTask ??= id;
     }
   }
+  let report = null;
+  if (SCREENS.some(([n]) => n.startsWith('reports'))) {
+    const call = (method, path, body) => ui.evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })}).then((r) => r.json())`);
+    await grantReports(ui);
+    const letter = { subject: 'О направлении отчёта', to: 'Проверяющей организации', number: 'И-15', on: '2026-10-05', body: 'Направляем отчёт за период.\nПриложение: на 3 листах.' };
+    await call('POST', '/api/v1/reports', { type: 'quarterly', title: 'Квартальный отчёт за 3 квартал 2026', periodStart: '2026-07-01', periodEnd: '2026-09-30', summary: 'Итоги квартала' });
+    await call('POST', '/api/v1/reports', { type: 'risk', title: 'Отчёт по рискам за октябрь', periodStart: '2026-10-01', periodEnd: '2026-10-31' });
+    report = (await call('POST', '/api/v1/reports', { type: 'audit', title: 'Проверка парольной защиты', periodStart: '2026-09-01', periodEnd: '2026-09-30', summary: 'Проверены учётные записи тестовых систем.\nЗамечаний нет.', letter })).id;
+  }
   for (const [name, path] of SCREENS) {
     await ui.viewport(1440, 1000);
-    await ui.goto(path.replace('FIRST', firstTask ?? ''));
+    await ui.goto(path.replace('FIRST', firstTask ?? '').replace('REPORT', report ?? ''));
     await sleep(1500);
     for (const t of ['light', 'dark']) await shot(name, t, 1440);
     for (const t of ['light', 'dark']) await shot(name, t, 375);

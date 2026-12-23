@@ -78,6 +78,7 @@ export async function listRegisters(db: Db, opts: { includeArchived: boolean }) 
     archived: r.archivedAt !== null,
     /** Системный реестр (уязвимости, инциденты, риски ИБ, активы): не удаляется и не архивируется. */
     system: r.systemKey !== null,
+    systemKey: r.systemKey,
     version: r.version,
     fieldCount: count(fieldCounts, r.id),
     recordCount: count(recordCounts, r.id),

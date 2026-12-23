@@ -1,0 +1,33 @@
+/* 1.18.0: «Отчёты», разделы «Задач», подгруппы автозадач «Уязвимостей». Цвета — только токены. */
+.rep-form{align-content:start}
+.rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px}
+.rep-letter{display:grid;gap:10px;margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);min-width:0}
+.rep-letter legend{padding:0 6px;font-weight:600;font-size:13px}
+.rep-lf{padding:8px 0;border-top:1px solid var(--border)}
+.rep-lf:first-child{border-top:0}
+.rep-lv{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.rep-lv > :first-child{min-width:0;overflow-wrap:anywhere}
+.rep-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.rep-viewers{list-style:none;margin:0 0 8px;padding:0}
+.rep-viewers li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--border);min-width:0}
+.rep-viewers li > span{min-width:0;overflow-wrap:anywhere}
+.rep-tbl{min-width:720px}
+.tabs a.rep-tab.active{background:var(--seg-on);color:var(--seg-on-fg);font-weight:600}
+.task-tabs{margin:0 0 12px}
+.scope-note,.other-mine{margin:0 0 12px}
+.qmods{margin:8px 0}
+.tl-link{color:var(--accent-text)}
+.vt{margin-bottom:14px;overflow:hidden}
+.vt-g + .vt-g{border-top:1px solid var(--border)}
+.vt-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;width:100%;min-height:44px;padding:10px 14px;border:0;background:none;color:var(--fg);text-align:left;cursor:pointer;font-size:13.5px}
+.vt-h:hover{background:var(--hover)}
+.vt-h svg{flex:none}
+.vt-name{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.vt-main{font-weight:600;font-variant-numeric:tabular-nums}
+.vt-subs{list-style:none;margin:0;padding:0 14px 10px 38px}
+.vt-subs li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px;border-radius:8px}
+.vt-subs li.on{background:var(--accent-soft)}
+.vt-t{flex:1 1 260px;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.vt-list{margin:0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+@media (max-width:640px){.vt-subs{padding-left:14px}}
+@media (pointer:coarse){.vt-subs .btn,.rep-viewers .btn,.task-tabs button,.page-tabs .rep-tab{min-height:44px}.rep-lv .copy-btn{min-width:44px;min-height:44px}}

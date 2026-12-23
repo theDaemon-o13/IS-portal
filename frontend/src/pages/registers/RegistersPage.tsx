@@ -8,7 +8,9 @@ import { DashboardPreview } from './DashboardPreview';
 import { FieldsTab } from './FieldsTab';
 import { RecordsTab } from './RecordsTab';
 import { rkeys } from './keys';
-import { REG_TABS, RegisterBar, type RegTab } from './RegisterBar';
+import { REG_TABS, RegisterBar } from './RegisterBar';
+import { RegisterTasks } from './RegisterTasks';
+import { isSectionKey, sectionPath, type RegTab } from './sections';
 
 /** Адрес: /registers#<id реестра>/<вкладка> — обновление страницы не сбрасывает выбор. */
 export function parseRegHash(hash: string): { id: string | null; tab: RegTab } {
@@ -31,7 +33,7 @@ export function RegistersPage() {
   const canDeleteRecords = (r: { systemKey: string | null } | undefined) => me.permissions.includes(r?.systemKey === 'vulns' ? 'data.delete' : 'records.delete');
 
   // Первый неархивный реестр, если в адресе ничего не выбрано.
-  const first = list.data?.items[0]?.id;
+  const first = list.data?.items.find((r) => !isSectionKey(r.systemKey))?.id;
   useEffect(() => {
     if (!id && first && !params.registerId) navigate({ pathname: '/registers', hash: `${first}/records` }, { replace: true });
   }, [id, first, params.registerId, navigate]);
@@ -40,6 +42,9 @@ export function RegistersPage() {
   if (params.registerId) return <Navigate to={{ pathname: '/registers', hash: `${params.registerId}/${params.tab ?? 'records'}` }} replace />;
 
   const reg = detail.data;
+  // «Инциденты» и «Реестр рисков» — свои разделы (1.18.0): прежние ссылки, закладки и уведомления ведут туда же.
+  const moved = sectionPath(reg?.systemKey, tab);
+  if (moved) return <Navigate to={{ pathname: moved, search: location.search }} replace />;
   const owner = reg ? (list.data?.items.find((r) => r.id === reg.id)?.owner?.fullName ?? null) : null;
 
   return (
@@ -69,6 +74,7 @@ export function RegistersPage() {
           <AutomationTab key={reg.id} reg={reg} canManage={canManage && !reg.archived} />
         </div>
       )}
+      {reg && tab === 'tasks' && <RegisterTasks me={me} registerId={reg.id} />}
       {reg && tab === 'records' && (
         <div className="panel min0">
           <RecordsTab

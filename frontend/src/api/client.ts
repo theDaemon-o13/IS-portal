@@ -24,7 +24,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, body?: unknown): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     // Запрос без недавнего щелчка или клавиши (опрос по таймеру) — фоновый: «последнюю активность» не обновляет (ADR-0023).

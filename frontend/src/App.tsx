@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SearchPage } from './pages/search/SearchPage';
 import { HomeRedirect, MonitorRoute, ProtectedShell, RequireUser, Section } from './components/guards';
 import { NAV } from './nav';
@@ -18,6 +18,8 @@ import { EvidencePage } from './pages/evidence/EvidencePage';
 import { LoginPage } from './pages/login/LoginPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { RegistersPage } from './pages/registers/RegistersPage';
+import { SystemRegisterPage } from './pages/registers/SystemRegisterPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { StubPage } from './pages/stub/StubPage';
 import { TasksPage } from './pages/tasks/TasksPage';
@@ -26,6 +28,10 @@ import { TaskStatsPage } from './pages/tasks/TaskStatsPage';
 import { TaskChainsPage } from './pages/tasks/TaskChainsPage';
 import { TaskPage } from './pages/tasks/TaskPage';
 import { VulnsPage } from './pages/vulns/VulnsPage';
+
+function ToTaskStats() {
+  return <Navigate to={{ pathname: '/reports/tasks', search: useLocation().search }} replace />;
+}
 
 export function App() {
   return (
@@ -48,8 +54,8 @@ export function App() {
           ) : item.path === '/tasks' ? (
             <Fragment key={item.path}>
               <Route path="/tasks" element={<Section item={item}><TasksPage /></Section>} />
-              {/* Отчёт по выполненным задачам (1.6.4): право «Задачи: отчёт» проверяет страница и backend. */}
-              <Route path="/tasks/report" element={<Section item={item}><TaskStatsPage /></Section>} />
+              {/* Отчёт по задачам переехал в «Отчёты» (1.18.0): прежние ссылки с фильтрами работают. */}
+              <Route path="/tasks/report" element={<ToTaskStats />} />
               {/* Цепочки задач (1.7.0): список и панель цепочки. */}
               <Route path="/tasks/chains" element={<Section item={item}><TaskChainsPage /></Section>} />
               {/* Задача на всю страницу (1.16.0): та же карточка, своя ссылка. */}
@@ -78,6 +84,14 @@ export function App() {
             <Route key={item.path} path="/assets" element={<Section item={item}><AssetsPage /></Section>} />
           ) : item.path === '/vulns' ? (
             <Route key={item.path} path="/vulns/*" element={<Section item={item}><VulnsPage /></Section>} />
+          ) : item.path === '/incidents' || item.path === '/risks' ? (
+            <Route key={item.path} path={`${item.path}/:tab?`} element={<Section item={item}><SystemRegisterPage key={item.path} section={item.path === '/risks' ? 'risks' : 'incidents'} /></Section>} />
+          ) : item.path === '/reports' ? (
+            <Fragment key={item.path}>
+              <Route path="/reports" element={<Section item={item}><ReportsPage /></Section>} />
+              {/* Отчёт по выполненным задачам (1.6.4): право «Задачи: отчёт» проверяет страница и backend. */}
+              <Route path="/reports/tasks" element={<Section item={item}><TaskStatsPage /></Section>} />
+            </Fragment>
           ) : item.path === '/registers' ? (
             <Route key={item.path} path="/registers/:registerId?/:tab?" element={<Section item={item}><RegistersPage /></Section>} />
           ) : (

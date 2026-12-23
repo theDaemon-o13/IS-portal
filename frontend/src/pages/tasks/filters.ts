@@ -3,14 +3,31 @@
 // (решение владельца 18.12.2026, п. 5). Без DOM: проверяется vitest.
 import type { BoardFilter } from '../../api/tasks';
 
-export const QUICK_VIEWS = [
-  { key: '', label: 'Все' },
-  { key: 'mine', label: 'Мои' },
-  { key: 'unassigned', label: 'Не назначенные' },
-  { key: 'overdue', label: 'Просроченные' },
-  { key: 'review', label: 'Жду проверки' },
+export type QuickView = 'mine' | 'unassigned' | 'overdue' | 'review' | 'operplan' | 'escalations';
+const VIEW_LABEL: Record<QuickView, string> = {
+  mine: 'Мои', unassigned: 'Не назначенные', overdue: 'Просроченные', review: 'Жду проверки', operplan: 'Оперплан', escalations: 'Эскалации',
+};
+const VIEW_KEYS = (Object.keys(VIEW_LABEL) as QuickView[]).map((key) => ({ key }));
+
+/** Разделы задач (1.18.0): условие считает сервер (tasks/scope.ts). */
+export const SCOPES = [{ key: 'all' }, { key: 'work' }, { key: 'modules' }, { key: 'vulns' }, { key: 'registers' }] as const;
+export type Scope = (typeof SCOPES)[number]['key'];
+export const MODULES = [
+  { key: 'mail', label: 'Из писем' },
+  { key: 'document', label: 'Документы' },
+  { key: 'evidence', label: 'Доказательства' },
+  { key: 'document_control', label: 'Контроль' },
+  { key: 'awareness', label: 'Рассылки' },
 ] as const;
-export type QuickView = 'mine' | 'unassigned' | 'overdue' | 'review';
+export type ModuleKey = (typeof MODULES)[number]['key'];
+
+/** Быстрые виды раздела. «Оперплан» — только в «Задачах» и пока у категории есть ключ. */
+export function quickViews(scope: Scope, operPlan: boolean): { key: QuickView | ''; label: string }[] {
+  const keys: QuickView[] = scope === 'vulns' || scope === 'registers'
+    ? ['mine', 'unassigned', 'overdue', 'escalations']
+    : ['mine', ...(scope === 'work' && operPlan ? ['operplan' as const] : []), 'unassigned', 'overdue', 'review'];
+  return [{ key: '', label: 'Все' }, ...keys.map((key) => ({ key, label: key === 'escalations' && scope === 'vulns' ? 'Эскалации п. 7.4' : VIEW_LABEL[key] }))];
+}
 
 export const DUE_OPTIONS = [
   { key: 'overdue', label: 'Просрочено' },
@@ -33,6 +50,12 @@ export type Mode = 'list' | 'board';
 
 /** Всё, что задаёт выдачу; пустые поля — фильтр не выбран. */
 export interface TaskFilters {
+  /** Раздел (1.18.0): страница «Задачи» — work; прежняя ссылка или вид без раздела — all. */
+  scope: Scope;
+  /** Чип вкладки «Из разделов». */
+  module: ModuleKey | '';
+  /** Узел «Уязвимостей» — вместе с правилом. */
+  nodeId: string;
   view: QuickView | '';
   q: string;
   sources: string[];
@@ -49,6 +72,7 @@ export interface TaskFilters {
 }
 
 export const EMPTY: TaskFilters = {
+  scope: 'work', module: '', nodeId: '',
   view: '', q: '', sources: [], assignees: [], due: '', chainId: '', automationId: '', priorityId: '', status: '', archived: false, sort: 'due', dir: 'asc',
 };
 
@@ -56,11 +80,14 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const ids = (v: string | null, extra: readonly string[] = []) => (v ?? '').split(',').filter((x) => UUID.test(x) || extra.includes(x));
 const oneOf = <T extends string>(v: string | null, list: readonly { key: T }[]): T | '' => (list.some((o) => o.key === v) ? (v as T) : '');
 
-/** Состояние из адреса. Прежние ссылки: ?overdue=1 (дашборд) — вид «Просроченные», ?category= — источник. */
+/** Состояние из адреса. Без раздела и без фильтров — «Задачи»; фильтры есть, а раздела нет — ссылка до 1.18.0. ?overdue=1 (дашборд) — вид «Просроченные», ?category= — источник. */
 export function parseFilters(p: URLSearchParams): TaskFilters {
   const legacyCategory = p.get('category');
-  const view = (oneOf(p.get('v'), QUICK_VIEWS.filter((x) => x.key)) || (p.get('overdue') === '1' ? 'overdue' : '')) as TaskFilters['view'];
+  const view = (oneOf(p.get('v'), VIEW_KEYS) || (p.get('overdue') === '1' ? 'overdue' : '')) as TaskFilters['view'];
   return {
+    scope: oneOf(p.get('scope'), SCOPES) || (FILTER_KEYS.some((k) => p.has(k)) ? 'all' : 'work'),
+    module: oneOf(p.get('module'), MODULES),
+    nodeId: UUID.test(p.get('node') ?? '') ? (p.get('node') as string) : '',
     view,
     q: (p.get('q') ?? '').slice(0, 100),
     sources: [...new Set([...ids(p.get('src')), ...(legacyCategory && UUID.test(legacyCategory) ? [legacyCategory] : [])])],
@@ -77,7 +104,7 @@ export function parseFilters(p: URLSearchParams): TaskFilters {
 }
 
 /** Ключи адреса, которыми владеют фильтры: при записи остальные (task, chain, mode…) не трогаются. */
-export const FILTER_KEYS = ['v', 'q', 'src', 'who', 'due', 'chainId', 'automation', 'prio', 'status', 'archive', 'sort', 'dir', 'overdue', 'category'] as const;
+export const FILTER_KEYS = ['scope', 'module', 'node', 'v', 'q', 'src', 'who', 'due', 'chainId', 'automation', 'prio', 'status', 'archive', 'sort', 'dir', 'overdue', 'category'] as const;
 
 /** Записать фильтры в адрес: только непустые, порядок ключей постоянный. */
 export function writeFilters(base: URLSearchParams, f: TaskFilters): URLSearchParams {
@@ -95,12 +122,19 @@ export function writeFilters(base: URLSearchParams, f: TaskFilters): URLSearchPa
   if (f.archived) n.set('archive', '1');
   if (f.sort !== 'due') n.set('sort', f.sort);
   if (f.dir !== 'asc') n.set('dir', f.dir);
+  if (f.module) n.set('module', f.module);
+  if (f.nodeId) n.set('node', f.nodeId);
+  // Раздел пишется всегда, кроме чистой страницы «Задачи»: без него ссылка — прежняя, «все разделы».
+  if (f.scope !== 'work' || FILTER_KEYS.some((k) => n.has(k))) n.set('scope', f.scope);
   return n;
 }
 
 /** Фильтр для API: тот же набор у доски и у списка; group и period решает страница. */
 export function apiFilter(f: TaskFilters, group: boolean): BoardFilter {
   return {
+    scope: f.scope,
+    module: f.scope === 'modules' ? f.module || undefined : undefined,
+    nodeId: f.nodeId || undefined,
     archived: f.archived,
     view: f.view || undefined,
     q: f.q.trim() || undefined,
@@ -116,21 +150,22 @@ export function apiFilter(f: TaskFilters, group: boolean): BoardFilter {
 
 /** Сколько фильтров выбрано (без вида, поиска и сортировки) — «Фильтры (N)» на 375 px. */
 export function activeCount(f: TaskFilters): number {
-  return f.sources.length + f.assignees.length + (f.due ? 1 : 0) + (f.chainId ? 1 : 0) + (f.automationId ? 1 : 0) + (f.priorityId ? 1 : 0) + (f.status ? 1 : 0);
+  return f.sources.length + f.assignees.length + (f.due ? 1 : 0) + (f.chainId ? 1 : 0) + (f.automationId ? 1 : 0) + (f.priorityId ? 1 : 0) + (f.status ? 1 : 0) + (f.nodeId ? 1 : 0);
 }
 
 export function isDefault(f: TaskFilters): boolean {
-  return !f.view && !f.q.trim() && activeCount(f) === 0 && !f.archived;
+  return !f.view && !f.module && !f.q.trim() && activeCount(f) === 0 && !f.archived;
 }
 
 /** Снимаемые плашки выбранных фильтров: подпись и что останется после снятия. */
 export interface Plaque { key: string; label: string; without: TaskFilters }
-export function plaques(f: TaskFilters, names: { source: (id: string) => string; person: (id: string) => string; chain: (id: string) => string; automation: (id: string) => string; priority: (id: string) => string; status: (id: string) => string }): Plaque[] {
+export function plaques(f: TaskFilters, names: { source: (id: string) => string; person: (id: string) => string; chain: (id: string) => string; automation: (id: string) => string; priority: (id: string) => string; status: (id: string) => string; node?: (id: string) => string }): Plaque[] {
   const out: Plaque[] = [];
   for (const id of f.sources) out.push({ key: `src:${id}`, label: `Источник: ${names.source(id)}`, without: { ...f, sources: f.sources.filter((x) => x !== id) } });
   for (const id of f.assignees) out.push({ key: `who:${id}`, label: id === 'none' ? 'Без исполнителя' : `Исполнитель: ${names.person(id)}`, without: { ...f, assignees: f.assignees.filter((x) => x !== id) } });
   if (f.due) out.push({ key: 'due', label: `Срок: ${DUE_OPTIONS.find((o) => o.key === f.due)?.label ?? ''}`, without: { ...f, due: '' } });
   if (f.chainId) out.push({ key: 'chain', label: `Цепочка: ${names.chain(f.chainId)}`, without: { ...f, chainId: '' } });
+  if (f.nodeId) out.push({ key: 'node', label: `Тип систем: ${names.node?.(f.nodeId) ?? 'выбранный'}`, without: { ...f, nodeId: '' } });
   if (f.automationId) out.push({ key: 'auto', label: `Правило: ${names.automation(f.automationId)}`, without: { ...f, automationId: '' } });
   if (f.priorityId) out.push({ key: 'prio', label: `Приоритет: ${names.priority(f.priorityId)}`, without: { ...f, priorityId: '' } });
   if (f.status) out.push({ key: 'status', label: `Статус: ${names.status(f.status)}`, without: { ...f, status: '' } });
@@ -179,15 +214,17 @@ const read = <T>(s: Store | null, key: string): T | null => {
   }
 };
 
-/** Испорченная или старая запись — через разбор адреса: в фильтры попадают только допустимые значения. */
+/** Испорченная или старая запись — через разбор адреса: в фильтры попадают только допустимые значения.
+ *  Вид, сохранённый до 1.18.0, — без раздела: показывает все задачи, как раньше. */
 export function sanitize(v: unknown): TaskFilters {
   if (!v || typeof v !== 'object') return { ...EMPTY };
-  return parseFilters(writeFilters(new URLSearchParams(), { ...EMPTY, ...(v as Partial<TaskFilters>) }));
+  return parseFilters(writeFilters(new URLSearchParams(), { ...EMPTY, scope: 'all', ...(v as Partial<TaskFilters>) }));
 }
 
 export function loadLast(userId: string, store: Store | null = ls()): TaskFilters | null {
-  const v = read<unknown>(store, LAST_KEY(userId));
-  return v ? sanitize(v) : null;
+  const v = read<Partial<TaskFilters>>(store, LAST_KEY(userId));
+  // Набор, запомненный до 1.18.0, — без раздела: не восстанавливается, страница открывается с «Задачами».
+  return v && v.scope ? sanitize(v) : null;
 }
 /** Поиск и архив в последний набор не входят: вернувшись на страницу, человек не ищет прежнюю строку
  *  и не попадает в архив, не заметив этого. */
