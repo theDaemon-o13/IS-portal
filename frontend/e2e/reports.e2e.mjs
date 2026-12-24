@@ -209,7 +209,7 @@ describe('«Отчёты» (1.18.0)', () => {
 });
 
 describe('свои разделы реестров и задач (1.18.0)', () => {
-  it('«Реестр рисков» и «Инциденты»: прежняя ссылка на запись открывает её в новом разделе; в «Конструкторе» их нет', async () => {
+  it('«Реестр рисков» и «Инциденты»: прежняя ссылка на запись открывает её в новом разделе; в «Других» их нет', async () => {
     const regs = (await api('GET', '/api/v1/registers')).items;
     for (const [key, path, h1] of [['risks', '/risks', 'Реестр рисков'], ['incidents', '/incidents', 'Инциденты']]) {
       const reg = await api('GET', `/api/v1/registers/${regs.find((r) => r.systemKey === key).id}`);
@@ -224,8 +224,11 @@ describe('свои разделы реестров и задач (1.18.0)', () =
       await go(`${path}/fields`, `!!document.querySelector('.reg-split')`, 'поля');
     }
     await ui.goto(`/registers?n=${++seq}`);
-    await ui.waitFor(`location.hash.length > 10`, 'первый реестр');
-    assert.equal(await ui.evaluate(`['risks', 'incidents'].includes(${JSON.stringify(Object.fromEntries(regs.map((r) => [r.id, r.systemKey])))}[location.hash.slice(1).split('/')[0]])`), false);
+    await ui.waitFor(`!!document.querySelector('.v-tree [data-branch=system]')`, 'дерево «Других»');
+    await ui.click(`document.querySelector('.v-tree [data-branch=system]')`);
+    await ui.waitFor(`document.querySelectorAll('.v-tree button.tn').length > 5`, 'ветка «Системные»');
+    const names = await ui.evaluate(`[...document.querySelectorAll('.v-tree button.tn .t')].map((t) => t.textContent)`);
+    for (const key of ['risks', 'incidents']) assert.ok(!names.includes(regs.find((r) => r.systemKey === key).name));
   });
 
   it('«Задачи»: чистый адрес — свои задачи; вкладка «Из разделов» с чипами; ссылка без раздела показывает все', async () => {

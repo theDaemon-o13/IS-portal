@@ -67,7 +67,7 @@ table.recs td.editing.pin{position:sticky}
 .rec-tools input[type=search]{max-width:420px}
 @media (max-width:900px){.rec-io .row{flex-wrap:wrap}.rec-io .hint{order:9;flex-basis:100%}}
 @media (max-width:640px){.rec-tools input[type=search]{max-width:none;flex-basis:100%}}
-@media (max-width:640px){.page-tabs,.reg-tabs{scrollbar-width:none}.page-tabs::-webkit-scrollbar,.reg-tabs::-webkit-scrollbar{display:none}}
+@media (max-width:640px){.page-tabs{scrollbar-width:none}.page-tabs::-webkit-scrollbar{display:none}}
 /* Пустота и ошибка — по центру видимой части, а не всей широкой таблицы. */
 .recs-wrap{container-type:inline-size}
 .recs-wrap .state-row .empty,.recs-wrap .state-row .banner,.recs-wrap .skel-row .skel{position:sticky;left:12px;width:calc(100cqw - 24px);white-space:normal}

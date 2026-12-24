@@ -12,6 +12,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   form_template: 'Шаблоны форм',
   form_template_field: 'Шаблоны форм',
   register: 'Реестры',
+  register_folder: 'Реестры: папки',
   register_field: 'Реестры: поля',
   register_option: 'Реестры: значения списков',
   register_automation: 'Реестры: автоматизации',
@@ -173,6 +174,7 @@ type Gender = 'm' | 'f' | 'n';
 /** Объект по первой части кода действия: «task.created» → «Задача создана». */
 const SUBJECTS: [prefix: string, subject: string, gender: Gender][] = [
   ['register.automation.', 'Автоматизация', 'f'],
+  ['register.folder.', 'Папка реестров', 'f'],
   ['register.field.', 'Поле реестра', 'n'],
   ['register.option.', 'Значение списка', 'n'],
   ['register.scan.', 'Отчёт сканера', 'm'],

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { SourceTasksLink } from '../tasks/SourceTasksLink';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { registersApi, type RegisterDetail, type RegisterListItem } from '../../api/registers';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { registersApi, type RegisterDetail, type RegisterFolder } from '../../api/registers';
 import { DeleteDialog } from '../../components/DeleteDialog';
 import { Overlay } from '../../components/Overlay';
 import { useToast } from '../../components/Toast';
@@ -10,10 +11,12 @@ import { registerDeleteBlock, registerDeleteLines } from '../settings/trash';
 import { useAction } from '../settings/useAction';
 import { rkeys } from './keys';
 import { BulkDialog } from './BulkDialog';
-import { isSectionKey, type RegTab } from './sections';
+import { MoveRegisterDialog } from './FolderDialogs';
+import { folderChain, folderHref } from './folders';
+import type { RegTab } from './sections';
 
 
-export const REG_TABS: { key: RegTab; title: string; disabled?: string }[] = [
+export const REG_TABS: { key: RegTab; title: string }[] = [
   { key: 'records', title: 'Записи' },
   { key: 'analytics', title: 'Аналитика' },
   { key: 'history', title: 'История' },
@@ -34,55 +37,6 @@ function useDismiss(open: boolean, close: () => void) {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open, close]);
   return ref;
-}
-
-/** Выбор реестра: поиск, архивные, создание нового. */
-function RegisterPicker({ current, canManage, onPick }: { current: RegisterDetail | undefined; canManage: boolean; onPick: (id: string, tab?: RegTab) => void }) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState('');
-  const [archived, setArchived] = useState(false);
-  const [newName, setNewName] = useState('');
-  const ref = useDismiss(open, () => setOpen(false));
-  const list = useQuery({ queryKey: rkeys.listWith(archived), queryFn: () => registersApi.list(archived) });
-  const create = useAction(() => registersApi.create({ name: newName }), {
-    invalidate: [rkeys.list],
-    success: (r) => `Реестр «${r.name}» создан`,
-    onDone: (r) => { setNewName(''); setOpen(false); onPick(r.id, 'fields'); },
-  });
-  const items = (list.data?.items ?? []).filter((r) => !isSectionKey(r.systemKey) && r.name.toLowerCase().includes(q.trim().toLowerCase()));
-  const submit = (e: FormEvent) => { e.preventDefault(); create.mutate(undefined); };
-  const pick = (r: RegisterListItem) => { setOpen(false); setQ(''); onPick(r.id); };
-
-  return (
-    <div className="picker" ref={ref}>
-      <button type="button" className="picker-btn" aria-haspopup="dialog" aria-expanded={open} aria-label="Выбрать реестр" onClick={() => setOpen(!open)}>
-        <span className="reg-title">{current?.name ?? 'Выберите реестр'}</span>
-        {current?.archived && <span className="chip">архив</span>}
-        <span className="chev" aria-hidden="true">▾</span>
-      </button>
-      {open && (
-        <div className="picker-pop" role="dialog" aria-label="Реестры">
-          <input className="inp" type="search" autoFocus placeholder="Найти реестр" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Найти реестр" />
-          <div className="reglist picker-list">
-            {items.map((r) => (
-              <button key={r.id} type="button" aria-pressed={r.id === current?.id} onClick={() => pick(r)}>
-                <b>{r.name}{r.archived ? ' (архив)' : ''}</b>
-                <small>{r.fieldCount} полей · {r.recordCount} записей</small>
-              </button>
-            ))}
-            {list.isSuccess && items.length === 0 && <div className="hint pad">Ничего не найдено</div>}
-          </div>
-          <label className="check"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Показать архивные</label>
-          {canManage && (
-            <form className="row nowrap picker-new" onSubmit={submit}>
-              <input className="inp" required placeholder="Новый реестр, например: Реестр доступов" value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="Название нового реестра" />
-              <button className="btn sm" type="submit" disabled={create.isPending}>Создать реестр</button>
-            </form>
-          )}
-        </div>
-      )}
-    </div>
-  );
 }
 
 function RenameDialog({ reg, onClose }: { reg: RegisterDetail; onClose: () => void }) {
@@ -142,17 +96,18 @@ function DeleteRegisterDialog({ reg, onClose, onDeleted }: { reg: RegisterDetail
 }
 
 /** Меню действий реестра. Кнопка есть всегда (без прав — неактивна), чтобы шапка не меняла раскладку. */
-function RegisterMenu({ reg, canManage, canDeleteRecords, canDeleteData, onDeleted }: {
-  reg: RegisterDetail | undefined; canManage: boolean; canDeleteRecords: boolean; canDeleteData: boolean; onDeleted: () => void;
+function RegisterMenu({ reg, folders, canManage, canDeleteRecords, canDeleteData, onDeleted }: {
+  reg: RegisterDetail; folders: RegisterFolder[]; canManage: boolean; canDeleteRecords: boolean; canDeleteData: boolean; onDeleted: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const usable = canManage || canDeleteRecords || canDeleteData;
   const ref = useDismiss(open, () => setOpen(false));
-  const archive = useAction(() => (reg?.archived ? registersApi.restore(reg.id, reg.version) : registersApi.archive(reg?.id ?? '', reg?.version ?? 0)), {
-    invalidate: [rkeys.list, rkeys.detail(reg?.id ?? '')],
+  const archive = useAction(() => (reg.archived ? registersApi.restore(reg.id, reg.version) : registersApi.archive(reg.id, reg.version)), {
+    invalidate: [rkeys.list, rkeys.detail(reg.id)],
     success: (r) => (r.archived ? `«${r.name}» в архиве: изменения недоступны, данные сохранены` : `«${r.name}» снова доступен`),
   });
   const item = (label: string, onClick: () => void): ReactNode => (
@@ -160,11 +115,15 @@ function RegisterMenu({ reg, canManage, canDeleteRecords, canDeleteData, onDelet
   );
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className="btn ghost sm menu-btn" aria-haspopup="menu" aria-expanded={open} aria-label="Действия реестра"
-        disabled={!usable || !reg} title={usable ? 'Действия реестра' : 'Нет права «Реестры: создание и настройка полей»'} onClick={() => setOpen(!open)}>⋯</button>
-      {open && reg && (
+      <button type="button" className="btn sm menu-btn" aria-haspopup="menu" aria-expanded={open} aria-label="Действия реестра"
+        disabled={!usable} title={usable ? 'Действия реестра' : 'Нет права «Реестры: создание и настройка полей»'} onClick={() => setOpen(!open)}>⋯</button>
+      {open && (
         <div className="menu-pop" role="menu">
           {canManage && item('Переименовать', () => setRenaming(true))}
+          {/* Системный реестр всегда в ветке «Системные»: пункт виден, но неактивен. */}
+          {canManage && (reg.systemKey
+            ? <button type="button" role="menuitem" disabled title="Системный реестр всегда лежит в ветке «Системные»">Переместить в папку…</button>
+            : item('Переместить в папку…', () => setMoving(true)))}
           {canManage && item(reg.archived ? 'Вернуть из архива' : 'В архив', () => archive.mutate(undefined))}
           {canDeleteRecords && !reg.archived && item('Удалить все записи…', () => setDeletingAll(true))}
           {canDeleteData && (reg.systemKey
@@ -173,38 +132,46 @@ function RegisterMenu({ reg, canManage, canDeleteRecords, canDeleteData, onDelet
             : item('Удалить реестр…', () => setDeleting(true)))}
         </div>
       )}
-      {deleting && reg && <DeleteRegisterDialog reg={reg} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); onDeleted(); }} />}
-      {renaming && reg && <RenameDialog key={reg.version} reg={reg} onClose={() => setRenaming(false)} />}
-      {deletingAll && reg && <BulkDialog reg={reg} mode="delete-all" selection={null} onClose={() => setDeletingAll(false)} onDone={() => setDeletingAll(false)} />}
+      {moving && <MoveRegisterDialog reg={reg} folders={folders} onClose={() => setMoving(false)} />}
+      {deleting && <DeleteRegisterDialog reg={reg} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); onDeleted(); }} />}
+      {renaming && <RenameDialog key={reg.version} reg={reg} onClose={() => setRenaming(false)} />}
+      {deletingAll && <BulkDialog reg={reg} mode="delete-all" selection={null} onClose={() => setDeletingAll(false)} onDone={() => setDeletingAll(false)} />}
     </div>
   );
 }
 
 /**
- * Шапка конструктора: одна строка фиксированной высоты. Переключатель вкладок стоит на одном месте
- * на всех вкладках: колонки шапки фиксированы, имя реестра и владелец сжимаются с многоточием.
+ * Шапка реестра в разделе «Другие»: путь по папкам, название, владелец, меню и вкладки. Вкладки — своей строкой:
+ * длинное название не сдвигает их.
  */
-export function RegisterBar({ reg, owner, tab, canManage, canHistory, canDeleteRecords, canDeleteData, onPick, onTab, onDeleted }: {
+export function RegisterBar({ reg, owner, folders, tab, canManage, canHistory, canDeleteRecords, canDeleteData, onTab, onDeleted }: {
   /** Вкладка «История» — по праву «История в карточках». */
   canHistory: boolean;
-  reg: RegisterDetail | undefined; owner: string | null; tab: RegTab; canManage: boolean; canDeleteRecords: boolean; canDeleteData: boolean;
-  onPick: (id: string, tab?: RegTab) => void; onTab: (t: RegTab) => void; onDeleted: () => void;
+  reg: RegisterDetail; owner: string | null; folders: RegisterFolder[]; tab: RegTab; canManage: boolean; canDeleteRecords: boolean; canDeleteData: boolean;
+  onTab: (t: RegTab) => void; onDeleted: () => void;
 }) {
   return (
-    <div className="panel reg-bar">
-      <RegisterPicker current={reg} canManage={canManage} onPick={onPick} />
-      <span className="reg-owner" title={owner ?? undefined}>Владелец: {owner ?? 'не назначен'}</span>
-      {reg && <SourceTasksLink type="register" id={reg.id} className="btn ghost sm" />}
-      <div className="tabs reg-tabs" role="tablist" aria-label="Разделы реестра">
+    <div className="reg-bar">
+      <nav className="v-crumbs" aria-label="Путь">
+        <Link to="/registers">Другие</Link>
+        {reg.systemKey && <><i>/</i><span>Системные</span></>}
+        {folderChain(folders, reg.folderId).map((f) => <span key={f.id}><i>/ </i><Link to={folderHref(f.id)}>{f.name}</Link></span>)}
+      </nav>
+      <div className="head">
+        <div>
+          <h1><span className="reg-title">{reg.name}</span>{reg.archived && <span className="chip">архив</span>}</h1>
+          <p className="reg-owner">Владелец: {owner ?? 'не назначен'}</p>
+        </div>
+        <div className="row">
+          <SourceTasksLink type="register" id={reg.id} />
+          <RegisterMenu reg={reg} folders={folders} canManage={canManage} canDeleteRecords={canDeleteRecords} canDeleteData={canDeleteData} onDeleted={onDeleted} />
+        </div>
+      </div>
+      <div className="tabs page-tabs reg-tabs" role="tablist" aria-label="Разделы реестра">
         {REG_TABS.filter((t) => t.key !== 'history' || canHistory).map((t) => (
-          // Неактивная вкладка — aria-disabled, а не disabled: у disabled браузер не показывает подсказку.
-          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} aria-disabled={t.disabled ? true : undefined}
-            disabled={!reg} title={t.disabled} onClick={() => { if (!t.disabled) onTab(t.key); }}>
-            <span className="tab-label" data-label={t.title}>{t.title}</span>
-          </button>
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => onTab(t.key)}><span className="tab-label" data-label={t.title}>{t.title}</span></button>
         ))}
       </div>
-      <RegisterMenu reg={reg} canManage={canManage} canDeleteRecords={canDeleteRecords} canDeleteData={canDeleteData} onDeleted={onDeleted} />
     </div>
   );
 }

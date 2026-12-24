@@ -41,7 +41,8 @@ const cardInput = (label) => `[...document.querySelectorAll('.recform > label')]
 const addForm = `document.querySelector('form.add-field')`;
 const fieldDrawer = `document.querySelector('aside.drawer[aria-label="Настройки поля"]')`;
 const tab = (name) => `[...document.querySelectorAll('.reg-bar [role=tab]')].find((b) => b.textContent === ${JSON.stringify(name)})`;
-const pickerTitle = `document.querySelector('.picker-btn .reg-title')?.textContent`;
+const pickerTitle = `document.querySelector('.reg-bar .reg-title')?.textContent`;
+const dlgOf = (title) => `document.querySelector('[role=dialog][aria-label="${title}"], [role=alertdialog][aria-label="${title}"]')`;
 const tabsRect = `(() => { const r = document.querySelector('.reg-bar [role=tablist]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)].join(','); })()`;
 const TAB_CONTENT = { fields: `!!document.querySelector('table.fields-tbl')`, records: `!!document.querySelector('table.recs')`, automation: `!!document.querySelector('form[aria-label="Новое правило"]')` };
 
@@ -189,13 +190,13 @@ after(async () => {
 });
 
 describe('Реестр', () => {
-  it('шапка: создать реестр в выборе реестра, переименовать через меню; адрес #реестр/вкладка', async () => {
+  it('шапка: создать реестр кнопкой «+», переименовать через меню; адрес #реестр/вкладка', async () => {
     await ui.goto('/registers');
-    await ui.waitFor(`/^#[0-9a-f-]{36}\\/records$/.test(location.hash)`, 'адрес с реестром и вкладкой');
-    await ui.click(`document.querySelector('button[aria-label="Выбрать реестр"]')`);
+    await ui.waitFor(`document.querySelector('h1')?.textContent === 'Другие реестры' && !!document.querySelector('.v-tree')`, 'раздел с деревом');
+    await ui.click(`document.querySelector('.v-tree button[aria-label="Создать реестр"]')`);
     await ui.type(`document.querySelector('input[aria-label="Название нового реестра"]')`, `${REG} черновик`);
     const m = ui.mark();
-    await ui.click($.button('Создать реестр'));
+    await ui.click($.button('Создать', dlgOf('Создать реестр')));
     const req = await ui.request(m, 'POST', '/api/v1/registers');
     assert.equal(req.status, 201);
     await ui.waitFor(`${pickerTitle} === ${JSON.stringify(`${REG} черновик`)} && location.hash.endsWith('/fields')`, 'новый реестр открыт на «Полях»');
@@ -230,6 +231,67 @@ describe('Реестр', () => {
     await ui.waitFor(`${pickerTitle} === ${JSON.stringify(base.name)} && ${TAB_CONTENT.fields}`, 'после обновления — тот же реестр и вкладка');
     await ui.evaluate('document.fonts.ready.then(() => true)');
     assert.equal(await ui.evaluate(tabsRect), onFields, 'после обновления переключатель на том же месте');
+  });
+
+  it('папки: создать, вложить, реестр в папке через «+», переместить, найти, удалить папку — реестры остаются', async () => {
+    const F = `Папка ${RUN}`;
+    const tree = `document.querySelector('.v-tree')`;
+    const fold = (name) => `document.querySelector('[data-folder=${JSON.stringify(name)}]')`;
+    const inTree = (name, within = tree) => `[...(${within}?.querySelectorAll('button.tn') ?? [])].find((b) => b.querySelector('.t')?.firstChild?.textContent === ${JSON.stringify(name)})`;
+    const answer = async (mark, method, url) => ui.response(await ui.request(mark, method, url));
+    const menuOf = async (name, what) => {
+      await ui.click(`document.querySelector('button[aria-label="Действия папки «${name}»"]')`, `меню папки «${name}»`);
+      await ui.click(`[...document.querySelectorAll('.float-menu [role=menuitem]')].find((b) => b.textContent === ${JSON.stringify(what)})`, what);
+    };
+    await ui.goto(`/registers?run=${++navSeq}`);
+    await ui.waitFor(`!!${tree}`, 'дерево');
+    let m = ui.mark();
+    await ui.click($.button('+ Папка', tree));
+    await ui.type(`document.querySelector('input[aria-label="Название папки"]')`, F);
+    await ui.click($.button('Создать', dlgOf('Создать папку')));
+    const f = await answer(m, 'POST', '/register-folders');
+    await ui.waitFor(`location.search === '?folder=${f.id}' && document.querySelector('h1')?.textContent === ${JSON.stringify(F)}`, 'новая папка открыта');
+
+    m = ui.mark();
+    await menuOf(F, 'Создать папку внутри');
+    await ui.type(`document.querySelector('input[aria-label="Название папки"]')`, 'Правила');
+    await ui.click($.button('Создать', dlgOf('Создать папку')));
+    const inner = await answer(m, 'POST', '/register-folders');
+    assert.equal(inner.parentId, f.id);
+    await ui.waitFor(`document.querySelector('h1')?.textContent === 'Правила' && !!${inTree('Правила', fold(F))}`, 'вложенная папка в дереве');
+
+    // «+» в открытой папке предлагает её.
+    m = ui.mark();
+    await ui.click(`document.querySelector('.v-tree button[aria-label="Создать реестр"]')`);
+    await ui.type(`document.querySelector('input[aria-label="Название нового реестра"]')`, `${REG} в папке`);
+    await ui.click($.button('Создать', dlgOf('Создать реестр')));
+    const reg = await answer(m, 'POST', '/api/v1/registers');
+    created.push(reg.id);
+    assert.equal(reg.folderId, inner.id);
+    await ui.waitFor(`document.querySelector('.reg-bar .v-crumbs')?.textContent.includes('Правила') && ${inTree(`${REG} в папке`, fold('Правила'))}?.getAttribute('aria-current') === 'true'`, 'реестр открыт, путь и дерево');
+
+    // Реестр без папки перемещается через меню.
+    await openReg(base, 'records');
+    await ui.click(`document.querySelector('button[aria-label="Действия реестра"]')`);
+    await ui.click(`[...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent === 'Переместить в папку…')`);
+    await ui.select(`document.querySelector('[role=dialog] select[aria-label="Папка реестра"]')`, f.id);
+    m = ui.mark();
+    await ui.click($.button('Переместить', `document.querySelector('[role=dialog]')`));
+    assert.equal((await answer(m, 'PATCH', `/registers/${base.id}`)).folderId, f.id);
+    await ui.waitFor(`!!${inTree(base.name, fold(F))}`, 'реестр в папке');
+
+    await ui.type(`document.querySelector('input[aria-label="Найти реестр"]')`, `${REG} в пап`);
+    await ui.waitFor(`document.querySelectorAll('.v-tree button.tn').length === 1 && ${tree}.textContent.includes(${JSON.stringify(`${F} / Правила`)})`, 'поиск с путём');
+    await ui.goto(`/registers?folder=${f.id}&run=${++navSeq}`);
+    await ui.waitFor(`document.querySelectorAll('.reg-sec .v-tcard').length === 2`, 'карточки папки и вложенной');
+
+    m = ui.mark();
+    await menuOf(F, 'Удалить папку…');
+    await ui.click($.button('Удалить папку', `document.querySelector('[role=alertdialog]')`));
+    assert.deepEqual(await answer(m, 'POST', `/register-folders/${f.id}/delete`), { registers: 1, folders: 1 });
+    await ui.waitFor(`!${fold(F)} && !!${inTree(base.name)} && !!${fold('Правила')}`, 'содержимое уровнем выше');
+    assert.equal((await api('GET', `/api/v1/registers/${base.id}`)).folderId, null);
+    await api('POST', `/api/v1/register-folders/${inner.id}/delete`, { version: inner.version + 1 });
   });
 });
 
@@ -774,6 +836,6 @@ describe('Смена типа и архив поля', () => {
     await ui.click(`document.querySelector('button[aria-label="Действия реестра"]')`);
     await ui.click(`[...document.querySelectorAll('[role=menuitem]')].find((b) => b.textContent === 'В архив')`);
     assert.equal((await ui.request(m, 'POST', `/registers/${reg.id}/archive`)).status, 200);
-    await ui.waitFor(`document.querySelector('.picker-btn')?.textContent.includes('архив')`, 'реестр в архиве');
+    await ui.waitFor(`document.querySelector('.reg-bar h1')?.textContent.includes('архив')`, 'реестр в архиве');
   });
 });

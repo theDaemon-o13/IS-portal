@@ -116,7 +116,7 @@ export function GroupScanImportDialog({ group, canStructure, onClose, onDone }: 
       {file && (
         <>
           <p>Файл «{file.name}». {!detected ? 'Профиль по имени файла не определён: выберите узел.' : missing ? `Похоже на профиль ${missing.label}, такого типа в группе нет.` : `Похоже на профиль ${detected.label}.`}</p>
-          {missing && !canStructure && <p className="note v-warn" role="alert">Добавить тип {missing.label} в группу может сотрудник с правом «Конструктор реестров». Либо выберите существующий узел.</p>}
+          {missing && !canStructure && <p className="note v-warn" role="alert">Добавить тип {missing.label} в группу может сотрудник с правом «Реестры: создание и настройка полей». Либо выберите существующий узел.</p>}
           <label className="fd-label">Узел
             <Select className="inp" value={nodeId} aria-label="Узел" onChange={(e) => setNodeId(e.target.value)}>
               <option value="">— выберите</option>

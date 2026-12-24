@@ -479,6 +479,19 @@ async function main() {
   }
   console.log(`ℹ ответственные лица: дублей в одной версии документа — ${dupDocs.size ? `в документах ${[...dupDocs].sort((x, y) => x - y).map((n) => `#${n}`).join(', ')} (добавлены до 1.6.7, не исправляются)` : 'нет'}`);
 
+  // Папки реестров (ADR-0061): каждая доходит до корня без цикла и не лежит в удалённой; реестры — только в живых папках.
+  const folderPrivs = await prisma.$queryRaw<{ ok: boolean }[]>`
+    SELECT bool_and(has_table_privilege('ibportal_app', 'public.register_folders', p)) AS ok FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS p`;
+  check(folderPrivs[0]?.ok === true, 'ibportal_app: SELECT, INSERT, UPDATE на register_folders');
+  const lostFolders = await prisma.$queryRaw<{ name: string }[]>`
+    WITH RECURSIVE t AS (
+      SELECT id FROM register_folders WHERE parent_id IS NULL AND deleted_at IS NULL
+      UNION SELECT f.id FROM register_folders f JOIN t ON f.parent_id = t.id WHERE f.deleted_at IS NULL
+    ) SELECT name FROM register_folders WHERE deleted_at IS NULL AND id NOT IN (SELECT id FROM t) LIMIT 20`;
+  check(lostFolders.length === 0, 'папки реестров: дерево без циклов и удалённых родителей', `папки: ${lostFolders.map((f) => f.name).join(', ')}`);
+  const inDeletedFolder = await prisma.register.count({ where: { folder: { deletedAt: { not: null } } } });
+  check(inDeletedFolder === 0, 'реестры не лежат в удалённых папках', `реестров: ${inDeletedFolder}`);
+
   // Цепочки задач (1.7.0, ADR-0035): права роли приложения, ключ по названию, удалённая цепочка без задач.
   const chainPrivs = await prisma.$queryRaw<{ ok: boolean; seq: boolean }[]>`
     SELECT bool_and(has_table_privilege('ibportal_app', 'public.task_chains', p)) AS ok,

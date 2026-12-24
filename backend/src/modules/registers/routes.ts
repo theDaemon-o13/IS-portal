@@ -22,6 +22,7 @@ import * as recordFiles from './record-files.service.js';
 import * as excel from './excel.service.js';
 import { exportZip } from './export-zip.js';
 import * as records from './records.service.js';
+import * as folders from './folders.service.js';
 import * as structure from './structure.service.js';
 import { loadRegister } from './definition.js';
 import { importFailure } from '../../lib/import-failure.js';
@@ -114,6 +115,8 @@ export const RegisterDetail = z.object({
   version: z.number().int(),
   /** vulns — системный реестр уязвимостей. */
   systemKey: z.string().nullable(),
+  /** Папка раздела «Другие»; null — прямо в разделе. */
+  folderId: z.string().nullable(),
   /** Сравнение с реестром: ключ (пусто — по ID) и поля области. */
   compareKeyFieldIds: z.array(z.string()),
   compareScopeFieldIds: z.array(z.string()),
@@ -129,10 +132,12 @@ const RegisterListItem = z.object({
   system: z.boolean(),
   /** Ключ системного реестра (1.18.0): «Инциденты» и «Реестр рисков» — свои разделы. */
   systemKey: z.string().nullable(),
+  folderId: z.string().nullable(),
   version: z.number().int(),
   fieldCount: z.number().int(),
   recordCount: z.number().int(),
 });
+const RegisterFolder = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable(), version: z.number().int() });
 
 /** Причина удаления записей (1.6.1): из списка, «Другое» — с текстом; «Ложное срабатывание» — только у уязвимостей. */
 const RecordReason = z.object({ reasonCode: z.enum(RECORD_REASONS), reason: z.string().max(4000).nullish() });
@@ -251,6 +256,7 @@ const ImportSummary = z.object({
 });
 export const ImportPreview = z.object({ id: z.string(), status: z.string(), expiresAt: z.string(), summary: ImportSummary });
 const Label = z.string().trim().min(1).max(200);
+const FolderName = z.string().trim().min(1).max(100);
 const DateIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const view = requirePerm('ib.work');
@@ -300,7 +306,7 @@ export const registerRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }>
     preHandler: manage,
     schema: {
       tags: ['registers'], summary: 'Создать реестр',
-      body: z.object({ name: Label, description: z.string().trim().max(500).optional(), ownerUserId: z.string().uuid().nullable().optional() }),
+      body: z.object({ name: Label, description: z.string().trim().max(500).optional(), ownerUserId: z.string().uuid().nullable().optional(), folderId: z.string().uuid().nullable().optional() }),
       response: { 201: RegisterDetail, ...errors },
     },
   }, async (request, reply) => reply.status(201).send(asDetail(await structure.createRegister(db, actorOf(request), request.body))));
@@ -308,11 +314,12 @@ export const registerRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }>
   app.patch('/registers/:id', {
     preHandler: manage,
     schema: {
-      tags: ['registers'], summary: 'Переименовать реестр, описание, владелец, настройки сравнения', params: IdParams,
+      tags: ['registers'], summary: 'Переименовать реестр, описание, владелец, папка, настройки сравнения', params: IdParams,
       body: Version.extend({
         name: Label.optional(), description: z.string().trim().max(500).optional(), ownerUserId: z.string().uuid().nullable().optional(),
         compareKeyFieldIds: z.array(z.string().uuid()).max(3).optional(),
         compareScopeFieldIds: z.array(z.string().uuid()).max(5).optional(),
+        folderId: z.string().uuid().nullable().optional(),
       }),
       response: { 200: RegisterDetail, ...errors },
     },
@@ -324,6 +331,38 @@ export const registerRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }>
       schema: { tags: ['registers'], summary, params: IdParams, body: Version, response: { 200: RegisterDetail, ...errors } },
     }, async (request) => asDetail(await structure.setRegisterArchived(db, actorOf(request), request.params.id, request.body.version, archived)));
   }
+
+  // ------------------------------------------------------------ папки раздела «Другие» (ADR-0061)
+  app.get('/register-folders', {
+    preHandler: view,
+    schema: { tags: ['registers'], summary: 'Папки реестров — плоским списком, дерево по parentId', response: { 200: z.object({ items: z.array(RegisterFolder) }), ...errors } },
+  }, async () => ({ items: await folders.listFolders(db) }));
+
+  app.post('/register-folders', {
+    preHandler: manage,
+    schema: {
+      tags: ['registers'], summary: 'Создать папку (parentId — внутри другой)',
+      body: z.object({ name: FolderName, parentId: z.string().uuid().nullable().optional() }),
+      response: { 201: RegisterFolder, ...errors },
+    },
+  }, async (request, reply) => reply.status(201).send(await folders.createFolder(db, actorOf(request), request.body)));
+
+  app.patch('/register-folders/:id', {
+    preHandler: manage,
+    schema: {
+      tags: ['registers'], summary: 'Переименовать или переместить папку', params: IdParams,
+      body: Version.extend({ name: FolderName.optional(), parentId: z.string().uuid().nullable().optional() }),
+      response: { 200: RegisterFolder, ...errors },
+    },
+  }, async (request) => folders.updateFolder(db, actorOf(request), request.params.id, request.body));
+
+  app.post('/register-folders/:id/delete', {
+    preHandler: manage,
+    schema: {
+      tags: ['registers'], summary: 'Удалить папку: реестры и вложенные папки переходят на уровень выше', params: IdParams, body: Version,
+      response: { 200: z.object({ registers: z.number().int(), folders: z.number().int() }), ...errors },
+    },
+  }, async (request) => folders.deleteFolder(db, actorOf(request), request.params.id, request.body.version));
 
   // ------------------------------------------------------------ удаление реестра (1.6.1, ADR-0033)
   const dataDelete = requirePerm('data.delete');

@@ -225,30 +225,20 @@ a.me-t:hover b,a.me-t.active b{color:var(--accent-ink)}
 .reg-split{grid-template-columns:minmax(0,1fr) 296px}
 .panel > .tabs{margin:12px 14px 2px}
 
-/* Шапка конструктора: одна строка фиксированной высоты. Колонки фиксированы, длинные имя реестра
-   и владелец сжимаются с многоточием — переключатель вкладок не сдвигается между вкладками. */
-.reg-bar{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr) auto auto;align-items:center;gap:14px;
-  height:60px;padding:0 12px 0 10px;margin-bottom:12px;position:relative;z-index:6}
-.reg-bar .tabs.reg-tabs{margin:0}
-.imp-kind{margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+/* Шапка реестра в «Других»: путь, название с меню, строка вкладок. */
+.reg-bar{margin-bottom:12px}
+.reg-bar .head{flex-wrap:nowrap;flex-direction:row}
+.reg-bar .head > .row{flex:none}
 /* Ширина вкладки — по жирному начертанию: выбор вкладки не сдвигает переключатель */
 .reg-tabs .tab-label{display:inline-flex;flex-direction:column}
 .reg-tabs .tab-label::after{content:attr(data-label);font-weight:600;height:0;overflow:hidden;visibility:hidden}
-.reg-bar .tabs [aria-disabled="true"]{opacity:.45;cursor:default}
-.reg-owner{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.picker,.menu{position:relative;min-width:0}
-.picker-btn{display:flex;align-items:center;gap:8px;width:100%;border:0;background:var(--fill);border-radius:11px;padding:8px 12px;color:var(--fg);text-align:left}
-.picker-btn:hover{background:var(--fill-2)}
-.picker-btn .reg-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.picker-btn .chev{color:var(--muted);font-size:12px}
+.reg-bar .head h1{display:flex;align-items:center;gap:10px;min-width:0}
+.reg-bar .reg-title{min-width:0;overflow-wrap:anywhere;font:inherit;letter-spacing:inherit}
+.imp-kind{margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.menu{position:relative;min-width:0}
 /* Непрозрачный фон: внутри стеклянной шапки вложенное размытие не захватывает таблицу под ней. */
-.picker-pop,.menu-pop{position:absolute;top:calc(100% + 6px);z-index:20;background:var(--solid);border:1px solid var(--line-2);
+.menu-pop{position:absolute;top:calc(100% + 6px);z-index:20;background:var(--solid);border:1px solid var(--line-2);
   box-shadow:var(--shadow-lg);border-radius:18px}
-.picker-pop{left:0;width:min(380px,calc(100vw - 32px));padding:10px;display:grid;gap:8px}
-.picker-pop .inp{width:100%}
-.picker-list{max-height:320px;overflow:auto;padding:0}
-.picker-new{border-top:1px solid var(--line);padding-top:8px}
-.picker-new .inp{flex:1}
 .menu-pop{right:0;min-width:200px;padding:6px;display:grid}
 .menu-pop button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:9px;color:var(--fg);font-size:13px}
 .menu-pop button:hover{background:var(--hover)}
@@ -414,9 +404,6 @@ table.recs tr.archived td{color:var(--faint)}
   .reg-split{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:860px){
-  .reg-bar{grid-template-columns:minmax(0,1fr) auto;height:auto;padding:10px;row-gap:8px}
-  .reg-bar .reg-owner{display:none}
-  .reg-bar .reg-tabs{grid-column:1/-1;grid-row:2}
 }
 @media (max-width:860px){
   .reg-split{grid-template-columns:1fr}

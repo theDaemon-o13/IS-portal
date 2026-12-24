@@ -1,4 +1,5 @@
 export const rkeys = {
+  folders: ['registers', 'folders'] as const,
   list: ['registers', 'list'] as const,
   listWith: (archived: boolean) => ['registers', 'list', archived] as const,
   detail: (id: string) => ['registers', 'detail', id] as const,

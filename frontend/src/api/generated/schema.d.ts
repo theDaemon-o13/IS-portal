@@ -9552,6 +9552,7 @@ export interface paths {
                                 archived: boolean;
                                 system: boolean;
                                 systemKey: string | null;
+                                folderId: string | null;
                                 version: number;
                                 fieldCount: number;
                                 recordCount: number;
@@ -9678,6 +9679,7 @@ export interface paths {
                         name: string;
                         description?: string;
                         ownerUserId?: string | null;
+                        folderId?: string | null;
                     };
                 };
             };
@@ -9696,6 +9698,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -9924,6 +9927,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -10118,7 +10122,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Переименовать реестр, описание, владелец, настройки сравнения */
+        /** Переименовать реестр, описание, владелец, папка, настройки сравнения */
         patch: {
             parameters: {
                 query?: never;
@@ -10137,6 +10141,7 @@ export interface paths {
                         ownerUserId?: string | null;
                         compareKeyFieldIds?: string[];
                         compareScopeFieldIds?: string[];
+                        folderId?: string | null;
                     };
                 };
             };
@@ -10155,6 +10160,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -10544,6 +10550,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -10780,6 +10787,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -10862,6 +10870,587 @@ export interface paths {
                                 }[];
                                 managed?: boolean;
                             }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/register-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Папки реестров — плоским списком, дерево по parentId */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                id: string;
+                                name: string;
+                                parentId: string | null;
+                                version: number;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Создать папку (parentId — внутри другой) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        parentId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                            parentId: string | null;
+                            version: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/register-folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Переименовать или переместить папку */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        name?: string;
+                        parentId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                            parentId: string | null;
+                            version: number;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/register-folders/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Удалить папку: реестры и вложенные папки переходят на уровень выше */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            registers: number;
+                            folders: number;
                         };
                     };
                 };
@@ -11375,6 +11964,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -11666,6 +12256,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -11899,6 +12490,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -12135,6 +12727,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -12371,6 +12964,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -12607,6 +13201,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -13157,6 +13752,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -13393,6 +13989,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -13635,6 +14232,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -13868,6 +14466,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -14104,6 +14703,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -14340,6 +14940,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
@@ -14576,6 +15177,7 @@ export interface paths {
                             archived: boolean;
                             version: number;
                             systemKey: string | null;
+                            folderId: string | null;
                             compareKeyFieldIds: string[];
                             compareScopeFieldIds: string[];
                             fields: {
