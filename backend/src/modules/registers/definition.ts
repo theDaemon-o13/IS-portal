@@ -70,6 +70,8 @@ export interface RegisterDef {
   version: number;
   /** Системный реестр: vulns — реестр уязвимостей. */
   systemKey: string | null;
+  /** Папка раздела «Другие»; null — прямо в разделе (ADR-0060). */
+  folderId: string | null;
   /** Все неудалённые поля, включая архивные, по порядку. */
   fields: FieldMeta[];
   /** Сравнение с реестром (релиз 1.1.0): поля ключа по порядку (пусто — по колонке ID) и поля области. */
@@ -101,6 +103,7 @@ export async function loadRegister(db: Db, id: string): Promise<RegisterDef> {
     archived: r.archivedAt !== null,
     version: r.version,
     systemKey: r.systemKey,
+    folderId: r.folderId,
     compareKeyFieldIds: r.compareKeyFieldIds ?? [],
     compareScopeFieldIds: r.compareScopeFieldIds ?? [],
     fields: r.fields.map((f) => ({

@@ -5,6 +5,7 @@ import { RECIPIENTS_CATALOG } from '../../lib/catalogs.js';
 import { withTx, type Db } from '../../lib/db.js';
 import { AppError, badRequest, conflict, notFound, versionConflict } from '../../lib/errors.js';
 import { checkConfirmName, checkTextReason, createDeletion } from '../trash/service.js';
+import { assertFolder, folderPath, lockFolders } from './folders.service.js';
 import {
   ALLOWED_ROLES,
   displayValue,
@@ -79,6 +80,7 @@ export async function listRegisters(db: Db, opts: { includeArchived: boolean }) 
     /** Системный реестр (уязвимости, инциденты, риски ИБ, активы): не удаляется и не архивируется. */
     system: r.systemKey !== null,
     systemKey: r.systemKey,
+    folderId: r.folderId,
     version: r.version,
     fieldCount: count(fieldCounts, r.id),
     recordCount: count(recordCounts, r.id),
@@ -92,10 +94,13 @@ async function assertRegisterNameFree(db: Db, name: string, exceptId?: string) {
   if (clash) throw conflict('DUPLICATE', `Реестр «${name}» уже есть`);
 }
 
-export async function createRegister(db: Db, actor: Actor, input: { name: string; description?: string; ownerUserId?: string | null }) {
+export async function createRegister(db: Db, actor: Actor, input: { name: string; description?: string; ownerUserId?: string | null; folderId?: string | null }) {
   const name = trimmed(input.name);
   if (!name) throw badRequest('EMPTY_NAME', 'Укажите название реестра');
   return withTx(db, async (tx) => {
+    const folderId = input.folderId ?? null;
+    if (folderId) await lockFolders(tx);
+    const folder = folderId ? await assertFolder(tx, folderId) : null;
     await assertRegisterNameFree(tx, name);
     // Как в прототипе: новый реестр сразу с заголовком и статусом.
     const r = await tx.register.create({
@@ -103,6 +108,7 @@ export async function createRegister(db: Db, actor: Actor, input: { name: string
         name,
         description: trimmed(input.description ?? ''),
         ownerUserId: input.ownerUserId ?? actor.id,
+        folderId,
         fields: {
           create: [
             { label: 'Наименование', type: 'text', isTitle: true, sortOrder: 1 },
@@ -116,7 +122,7 @@ export async function createRegister(db: Db, actor: Actor, input: { name: string
     });
     await auditSettings(tx, actor, {
       action: 'register.created', entity: 'register', entityId: r.id,
-      summary: `Реестры: создан «${name}»`, after: { name },
+      summary: `Реестры: создан «${name}»${folder ? ` в папке «${folder.name}»` : ''}`, after: { name, folderId },
     });
     return loadRegister(tx, r.id);
   });
@@ -139,9 +145,10 @@ function checkCompareFields(reg: RegisterDef, ids: string[], types: readonly Fie
 
 export async function updateRegister(db: Db, actor: Actor, id: string, input: {
   version: number; name?: string; description?: string; ownerUserId?: string | null;
-  compareKeyFieldIds?: string[]; compareScopeFieldIds?: string[];
+  compareKeyFieldIds?: string[]; compareScopeFieldIds?: string[]; folderId?: string | null;
 }) {
   return withTx(db, async (tx) => {
+    if (input.folderId !== undefined) await lockFolders(tx);
     const reg = await loadRegister(tx, id);
     const data: Prisma.RegisterUncheckedUpdateManyInput = {};
     const changes: string[] = [];
@@ -158,6 +165,12 @@ export async function updateRegister(db: Db, actor: Actor, id: string, input: {
     if (input.ownerUserId !== undefined && input.ownerUserId !== reg.ownerUserId) {
       data.ownerUserId = input.ownerUserId;
       changes.push('владелец');
+    }
+    if (input.folderId !== undefined && input.folderId !== reg.folderId) {
+      if (reg.systemKey) throw conflict('SYSTEM_REGISTER', `«${reg.name}» — системный реестр: он всегда в ветке «Системные»`);
+      if (input.folderId) await assertFolder(tx, input.folderId);
+      data.folderId = input.folderId;
+      changes.push(input.folderId ? `перемещён в папку «${await folderPath(tx, input.folderId)}»` : 'перемещён из папки в раздел');
     }
     const label = (ids: string[]) => ids.map((fid) => `«${reg.fields.find((f) => f.id === fid)?.label ?? '?'}»`).join(' + ');
     if (input.compareKeyFieldIds !== undefined) {
@@ -185,7 +198,7 @@ export async function updateRegister(db: Db, actor: Actor, id: string, input: {
     await auditSettings(tx, actor, {
       action: 'register.updated', entity: 'register', entityId: id,
       summary: `Реестр «${reg.name}»: ${changes.join(', ')}`,
-      before: { name: reg.name, description: reg.description, ownerUserId: reg.ownerUserId, compareKeyFieldIds: reg.compareKeyFieldIds, compareScopeFieldIds: reg.compareScopeFieldIds },
+      before: { name: reg.name, description: reg.description, ownerUserId: reg.ownerUserId, folderId: reg.folderId, compareKeyFieldIds: reg.compareKeyFieldIds, compareScopeFieldIds: reg.compareScopeFieldIds },
       after: { ...data },
     });
     return loadRegister(tx, id);

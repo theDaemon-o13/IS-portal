@@ -43,6 +43,7 @@ model User {
   subordinates               User[]                      @relation("UserManager")
   mailRules                  CatalogItem[]
   ownedRegisters             Register[]
+  registerFolders            RegisterFolder[]
   decisions                  RegisterDecision[]
   registerImports            RegisterImport[]
   scanReports                ScanReport[]
@@ -411,9 +412,12 @@ model Register {
   /// Мягкое удаление (1.6.1, ADR-0033): событие в deletions; системный реестр не удаляется (CHECK).
   deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(3)
   deletionId           String?   @map("deletion_id") @db.Uuid
+  /// Папка раздела «Другие» (ADR-0060); NULL — прямо в разделе. У системного реестра всегда NULL (CHECK).
+  folderId             String?   @map("folder_id") @db.Uuid
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  folder         RegisterFolder?      @relation(fields: [folderId], references: [id], onDelete: Restrict)
   owner          User?                @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   deletion       Deletion?            @relation(fields: [deletionId], references: [id], onDelete: Restrict)
   fields         RegisterField[]      @relation("RegisterFields")
@@ -428,7 +432,29 @@ model Register {
   automationRuns AutomationRun[]
 
   @@index([deletionId])
+  @@index([folderId])
   @@map("registers")
+}
+
+/// Папка реестров раздела «Другие» (ADR-0060): только порядок, доступ не ограничивает. Удаление мягкое,
+/// содержимое переходит на уровень выше. Название уникально среди соседей без учёта регистра (индекс в SQL миграции).
+model RegisterFolder {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId  String?   @map("parent_id") @db.Uuid
+  name      String
+  version   Int       @default(1)
+  createdBy String    @map("created_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  parent    RegisterFolder?  @relation("RegisterFolderTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  RegisterFolder[] @relation("RegisterFolderTree")
+  creator   User             @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  registers Register[]
+
+  @@index([parentId])
+  @@map("register_folders")
 }
 
 model RegisterField {
