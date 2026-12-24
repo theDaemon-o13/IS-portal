@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSeries, halfTitle, halves, keyAction, moveFocus, shiftSpan } from './logic';
+import { dayLong, defaultSeries, halfTitle, halves, keyAction, moveFocus, scrollToDay, shiftSpan, todayEdge } from './logic';
 
 const NIGHT = { id: 'n', code: 'night', letter: 'Н', name: 'Ночь', startsAt: '22:00', endsAt: '10:00', required: true };
 const DAY = { id: 'd', code: 'day', letter: 'Д', name: 'День', startsAt: '10:00', endsAt: '22:00', required: true };
@@ -10,6 +10,14 @@ describe('дежурство: логика сетки', () => {
     expect(halfTitle('Тестов А.', NIGHT, '2026-12-21')).toBe('Тестов А.: ночь 20 дек 22:00 → 21 дек 10:00');
     expect(halfTitle('Тестов А.', DAY, '2027-01-01')).toBe('Тестов А.: день 1 янв 10:00 → 1 янв 22:00');
     expect(shiftSpan(NIGHT, '2027-01-01').start.date).toBe('2026-12-31');
+  });
+
+  it('сегодня: подпись даты, рамка столбца по краям дня, прокрутка к дню за краем экрана', () => {
+    expect(dayLong('2026-12-24')).toBe('24 декабря, чт');
+    expect(dayLong('2027-01-03')).toBe('3 января, вс');
+    expect([todayEdge(true, 0, 2), todayEdge(true, 1, 2), todayEdge(true, 0, 1), todayEdge(false, 0, 2)]).toEqual([' today-l', ' today-r', ' today-l today-r', '']);
+    expect(scrollToDay({ left: 400, width: 44, view: 1000, sticky: 120 })).toBe(0);
+    expect(scrollToDay({ left: 1200, width: 44, view: 1000, sticky: 120 })).toBe(662);
   });
 
   it('половины: сначала ночь, потом день', () => {

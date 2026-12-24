@@ -1,11 +1,11 @@
 // Сетка графика (docs/specs/duty.md, п. 7): строка на дежурного, день делится на половины — «н» (ночь, которая
 // заканчивается в 10:00 этого числа, с хвостиком в предыдущий столбец) и «д» (10:00–22:00). Буква есть всегда,
 // цвет не единственный носитель смысла; подсказка — точное время смены. Клавиатура: стрелки по половинам, Н, Д, О,
-// Delete. Под сеткой — «Покрытие» по половинам, справа — «Смен», «Часов», «Ночных».
-import { useRef, useState, type KeyboardEvent } from 'react';
+// Delete. Столбец сегодняшнего дня обведён, при открытии сетка прокручена к нему. Под сеткой — «Покрытие» по половинам, справа — «Смен», «Часов», «Ночных».
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Schedule } from '../../api/duty';
 import {
-  absenceOn, cellIndex, cellKey, dayMonth, fmtHours, halfTitle, halves, keyAction, moveFocus, WEEKDAY_SHORT, type GridPos,
+  absenceOn, cellIndex, cellKey, dayMonth, fmtHours, halfTitle, halves, keyAction, moveFocus, scrollToDay, todayEdge, WEEKDAY_SHORT, type GridPos,
 } from './logic';
 
 export interface GridActions {
@@ -15,7 +15,7 @@ export interface GridActions {
   notice: (text: string) => void;
 }
 
-export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActions; busy: boolean }) {
+export function DutyGrid({ s, today, actions, busy }: { s: Schedule; today: string; actions: GridActions; busy: boolean }) {
   const hs = halves(s.shifts);
   const cells = cellIndex(s.cells);
   const totals = new Map(s.checks.totals.map((t) => [t.userId, t]));
@@ -23,6 +23,17 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
   const issuesAt = (date: string, shiftId: string) => s.checks.issues.filter((i) => i.date === date && i.shiftId === shiftId && i.blocking);
   const [pos, setPos] = useState<GridPos>({ row: 0, day: 0, half: 0 });
   const table = useRef<HTMLTableElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const edge = (date: string, half: number) => todayEdge(date === today, half, hs.length);
+
+  // Месяц шире экрана: сегодняшний столбец в конце месяца иначе не виден. Только при открытии — дальше прокрутка за пользователем.
+  useEffect(() => {
+    const box = wrap.current;
+    const day = box?.querySelector<HTMLElement>('.dg-day.today');
+    const name = box?.querySelector<HTMLElement>('thead .dg-name');
+    if (box && day) box.scrollLeft = scrollToDay({ left: day.offsetLeft, width: day.offsetWidth, view: box.clientWidth, sticky: name?.offsetWidth ?? 0 });
+  }, []);
+
   const size = { rows: s.members.length, days: s.days.length, halves: hs.length };
 
   const focusAt = (p: GridPos) => {
@@ -71,13 +82,13 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
   };
 
   return (
-    <div className="duty-grid-wrap">
+    <div className="duty-grid-wrap" ref={wrap}>
       <table className={`duty-grid${s.canEdit ? ' editable' : ''}`} ref={table} role="grid" aria-label={`График ${s.label}`} onKeyDown={onKey} aria-busy={busy}>
         <thead>
           <tr>
             <th scope="col" rowSpan={2} className="dg-name">Дежурный</th>
             {s.days.map((d) => (
-              <th scope="col" key={d.date} colSpan={hs.length} className={`dg-day${d.working ? '' : ' off'}${d.holiday ? ' hol' : ''}`} title={d.title ?? (d.working ? undefined : 'Выходной')}>
+              <th scope="col" key={d.date} colSpan={hs.length} className={`dg-day${d.working ? '' : ' off'}${d.holiday ? ' hol' : ''}${d.date === today ? ' today' : ''}`} aria-current={d.date === today ? 'date' : undefined} title={[d.date === today ? 'Сегодня' : '', d.title ?? (d.working ? '' : 'Выходной')].filter(Boolean).join(' · ') || undefined}>
                 <span className="dg-n">{Number(d.date.slice(8))}</span>
                 <span className="dg-w">{WEEKDAY_SHORT[d.weekday]}</span>
               </th>
@@ -87,8 +98,8 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
             <th scope="col" rowSpan={2} className="dg-tot">Ночных</th>
           </tr>
           <tr>
-            {s.days.flatMap((d) => hs.map((h) => (
-              <th scope="col" key={`${d.date}${h.id}`} className={`dg-half-h${d.working ? '' : ' off'}`} title={`${h.name}: ${h.startsAt}–${h.endsAt}`}>{h.letter.toLowerCase()}</th>
+            {s.days.flatMap((d) => hs.map((h, hi) => (
+              <th scope="col" key={`${d.date}${h.id}`} className={`dg-half-h${d.working ? '' : ' off'}${edge(d.date, hi)}`} title={`${h.name}: ${h.startsAt}–${h.endsAt}`}>{h.letter.toLowerCase()}</th>
             )))}
           </tr>
         </thead>
@@ -120,7 +131,7 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
                         data-testid={`cell-${d.date}-${m.userId}-${h.code}`}
                         className={[
                           'dg-half', night ? 'n' : 'd', d.working ? '' : 'off', on ? 'on' : '', absent ? 'abs' : '',
-                          on && c?.source === 'manual' ? 'manual' : '', hi === 0 ? 'first' : '',
+                          on && c?.source === 'manual' ? 'manual' : '', hi === 0 ? 'first' : '', edge(d.date, hi).trim(),
                         ].filter(Boolean).join(' ')}
                         title={label}
                         aria-label={label}
@@ -143,13 +154,13 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
         <tfoot>
           <tr>
             <th scope="row" className="dg-name">Покрытие</th>
-            {s.days.flatMap((d) => hs.map((h) => {
+            {s.days.flatMap((d) => hs.map((h, hi) => {
               const cov = coverage.get(d.date)?.shifts.find((x) => x.shiftId === h.id);
               const bad = issuesAt(d.date, h.id);
               const ok = h.required ? cov?.userIds.length === 1 : true;
               const title = bad.length ? bad.map((i) => i.message).join('; ') : ok ? `${h.name} ${dayMonth(d.date)}: закрыто` : '';
               return (
-                <td key={`${d.date}${h.id}`} className={`dg-cov${bad.length ? ' bad' : ''}${h.startsAt > h.endsAt ? ' n' : ' d'}`} title={title} aria-label={title}>
+                <td key={`${d.date}${h.id}`} className={`dg-cov${bad.length ? ' bad' : ''}${h.startsAt > h.endsAt ? ' n' : ' d'}${edge(d.date, hi)}`} title={title} aria-label={title}>
                   {bad.length ? '!' : h.required ? '✓' : ''}
                 </td>
               );
@@ -163,7 +174,7 @@ export function DutyGrid({ s, actions, busy }: { s: Schedule; actions: GridActio
 }
 
 /** «По дням»: дата → смены с дежурными. Для телефона и вторым видом на десктопе. */
-export function DutyByDays({ s }: { s: Schedule }) {
+export function DutyByDays({ s, today }: { s: Schedule; today: string }) {
   const hs = halves(s.shifts);
   const name = new Map(s.members.map((m) => [m.userId, m.shortName]));
   const cov = new Map(s.checks.coverage.map((c) => [c.date, c]));
@@ -173,8 +184,8 @@ export function DutyByDays({ s }: { s: Schedule }) {
         const row = cov.get(d.date);
         const away = s.absences.filter((a) => a.dateFrom <= d.date && d.date <= a.dateTo);
         return (
-          <li key={d.date} className={d.working ? '' : 'off'} data-testid={`day-${d.date}`}>
-            <div className="dd-date"><b>{dayMonth(d.date)}</b> <span className="hint">{WEEKDAY_SHORT[d.weekday]}{d.title ? ` · ${d.title}` : ''}</span></div>
+          <li key={d.date} className={[d.working ? '' : 'off', d.date === today ? 'today' : ''].filter(Boolean).join(' ')} aria-current={d.date === today ? 'date' : undefined} data-testid={`day-${d.date}`}>
+            <div className="dd-date"><b>{dayMonth(d.date)}</b> <span className="hint">{WEEKDAY_SHORT[d.weekday]}{d.title ? ` · ${d.title}` : ''}</span>{d.date === today && <span className="dd-today">Сегодня</span>}</div>
             <div className="dd-shifts">
               {hs.map((h) => {
                 const who = row?.shifts.find((x) => x.shiftId === h.id)?.userIds ?? [];

@@ -5,7 +5,7 @@
 //   npm run test:e2e -- e2e/duty.e2e.mjs
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { $, launchBrowser } from './browser.mjs';
+import { $, launchBrowser, portalToday } from './browser.mjs';
 import { tempFile, tinyPdf } from './files.mjs';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
@@ -119,6 +119,15 @@ describe('Дежурство SOC', () => {
     assert.equal(req.status, 201);
     await ui.waitFor(`document.querySelector('.duty-status')?.textContent.includes('Утверждён') && document.querySelector('.duty-status').textContent.includes('импортирован')`, 'утверждён, импортирован');
     await ui.waitFor(`[...document.querySelectorAll('.duty-tabs [role=tab]')].some((t) => t.textContent.includes('Декабрь 2026 (с 21)'))`, 'вкладка декабря');
+    // Сегодня: дата рядом с названием — всегда; столбец обведён, только если день входит в график (21–31 декабря).
+    const today = portalToday();
+    const inside = today >= '2026-12-21' && today <= '2026-12-31';
+    assert.match(await ui.text(`document.querySelector('[data-testid=duty-today]')`), new RegExp(`^Сегодня: ${Number(today.slice(8))} `));
+    assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.dg-day.today .dg-n')].map((x) => x.textContent)`), inside ? [String(Number(today.slice(8)))] : []);
+    await ui.click($.button('По дням'), 'по дням');
+    await ui.waitFor(`!!document.querySelector('.duty-days')`, 'вид по дням');
+    assert.deepEqual(await ui.evaluate(`[...document.querySelectorAll('.duty-days li[aria-current=date]')].map((x) => x.dataset.testid)`), inside ? [`day-${today}`] : []);
+    await ui.click($.button('Сетка'), 'сетка');
   });
 
   it('мастер: четыре дежурных, цикл «Н, Д, —, —», предпросмотр без пробелов, черновик', async () => {
