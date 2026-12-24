@@ -17,10 +17,10 @@
 .duty-tail,.duty-norm{margin:6px 16px 0}
 .duty-norm{margin-bottom:14px}
 
-.duty-grid-wrap{overflow-x:auto;padding:0 16px 4px;min-width:0}
+.duty-grid-wrap{overflow-x:auto;padding:0 16px 4px 0;min-width:0}
 .duty-grid{width:auto;border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
 .duty-grid th,.duty-grid td{padding:0;text-align:center;border-bottom:1px solid var(--line)}
-.duty-grid .dg-name{position:sticky;left:0;z-index:2;background:var(--card-bg);text-align:left;padding:4px 10px 4px 0;min-width:120px;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.duty-grid .dg-name{position:sticky;left:0;z-index:2;background:var(--card-bg);text-align:left;padding:4px 10px 4px 16px;min-width:136px;max-width:196px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .duty-grid thead .dg-name{font-weight:500;color:var(--muted)}
 .dg-person{min-width:0}
 .dg-day{padding:4px 0 0;min-width:44px;border-left:1px solid var(--line)}
@@ -42,6 +42,13 @@
 .dg-half.on.n::before{content:"";position:absolute;left:-6px;top:12px;bottom:12px;width:6px;border-radius:3px 0 0 3px;background:var(--blue);opacity:.45}
 .dg-half.on.manual{box-shadow:inset 0 0 0 2px var(--accent)}
 .dg-half.abs{background:var(--fill-2);color:var(--muted);font-weight:600}
+/* Сегодня: число в плашке акцента и рамка по краям столбца; ячейки не перекрашиваются — цвет смены и покрытия остаётся. */
+.dg-day.today{border-left:2px solid var(--accent);border-right:2px solid var(--accent);border-top:2px solid var(--accent);border-radius:6px 6px 0 0;padding-top:2px}
+.dg-day.today .dg-n{width:26px;margin:0 auto;border-radius:6px;background:var(--accent);color:var(--on-accent)}
+.duty-grid .today-l{border-left:2px solid var(--accent)}
+.duty-grid .today-r{border-right:2px solid var(--accent)}
+.duty-grid tfoot .today-l,.duty-grid tfoot .today-r{border-bottom:2px solid var(--accent)}
+.duty-today{display:inline-block;margin-left:6px;font-size:13px;font-weight:500;color:var(--accent-text);white-space:nowrap}
 .dg-tot{padding:0 8px;min-width:44px;color:var(--muted);font-weight:500}
 .dg-tot.num{color:var(--fg);font-weight:600}
 .duty-grid tfoot th,.duty-grid tfoot td{border-bottom:0;padding-top:4px}
@@ -51,6 +58,9 @@
 .duty-days{list-style:none;margin:0;padding:0 16px 8px;display:grid;gap:8px}
 .duty-days li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .duty-days li.off .dd-date b{color:var(--red-text)}
+.duty-days li.today{box-shadow:inset 3px 0 0 var(--accent);margin-left:-12px;padding-left:12px}
+.duty-days li.today .dd-date{display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start;gap:2px 6px}
+.dd-today{padding:1px 7px;border-radius:6px;background:var(--accent);color:var(--on-accent);font-size:11.5px;font-weight:600}
 .dd-shifts{display:grid;gap:4px;min-width:0}
 .dd-shift{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
 .dd-shift.bad .dd-who{color:var(--red-text);font-weight:600}

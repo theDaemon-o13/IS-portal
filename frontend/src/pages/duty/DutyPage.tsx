@@ -14,7 +14,7 @@ import { DutyByDays, DutyGrid } from './DutyGrid';
 import { ImportDialog } from './ImportDialog';
 import { NowCard } from './NowCard';
 import { StatusPanel } from './StatusPanel';
-import { dayMonth, ddmm, defaultSeries, fmtHours, plural, STATUS_LABEL } from './logic';
+import { dayLong, dayMonth, ddmm, defaultSeries, fmtHours, plural, STATUS_LABEL } from './logic';
 import '../../styles/duty.css';
 import { LoadError, SkeletonBlock } from '../../components/TableState';
 
@@ -24,7 +24,7 @@ export function DutyPage() {
   const me = useOutletContext<Me>();
   const manage = me.permissions.includes('duty.manage');
   const [params, setParams] = useSearchParams();
-  const series = useQuery({ queryKey: dkeys.series, queryFn: dutyApi.series });
+  const series = useQuery({ queryKey: dkeys.series, queryFn: dutyApi.series, refetchInterval: 5 * 60_000 }); // «сегодня» в открытой вкладке меняется после полуночи
   const my = useQuery({ queryKey: dkeys.my, queryFn: dutyApi.my });
   const picked = params.get('s');
   const fallback = series.data ? defaultSeries(series.data.items, series.data.today)?.defaultId : undefined;
@@ -179,7 +179,7 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
       <section className="panel duty-sheet" aria-label="График">
         <div className="panel-h duty-sheet-h">
           <div>
-            <h2>{s.label}{s.versionNo > 1 ? `, версия ${s.versionNo}` : ''}</h2>
+            <h2>{s.label}{s.versionNo > 1 ? `, версия ${s.versionNo}` : ''} <span className="duty-today" data-testid="duty-today">Сегодня: {dayLong(today)}</span></h2>
             <p className="hint duty-legend">
               Как читать день: <b>н</b> — ночь, которая заканчивается в 10:00 этого числа (началась в 22:00 накануне), <b>д</b> — день 10:00–22:00, <b>О</b> — отсутствие.
               {s.canEdit && ' Щелчок или клавиши Н, Д, О, Delete; стрелки — по половинам. Ручные правки обведены.'}
@@ -194,12 +194,12 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
           </div>
         </div>
         {view === 'grid'
-          ? <DutyGrid s={s} busy={cell.isPending} actions={{
+          ? <DutyGrid s={s} today={today} busy={cell.isPending} actions={{
             setCell: (date, userId, shiftId) => cell.mutate({ date, userId, shiftId }),
             absence: (date, userId) => setAbsenceFor({ date, userId }),
             notice: toast,
           }} />
-          : <DutyByDays s={s} />}
+          : <DutyByDays s={s} today={today} />}
         <p className="hint duty-tail">22:00–24:00 {dayMonth(s.periodEnd)} закрывает ночь на {dayMonth(nextDay(s.periodEnd))} — она в следующем графике.</p>
         <div className="duty-norm hint">
           Норма периода по производственному календарю — ориентир: {fmtHours(s.checks.normHours)} ч (рабочие дни × 8 ч минус 1 ч перед праздником). Для сменного графика точная норма — при суммированном учёте.

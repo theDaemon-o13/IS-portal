@@ -5,6 +5,7 @@ import type { DutyCell, DutyShift, ScheduleStatus, Series } from '../../api/duty
 
 export const WEEKDAY_SHORT = ['', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'] as const;
 const MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTH_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 export const STATUS_LABEL: Record<ScheduleStatus, string> = { draft: 'Черновик', pending: 'На утверждении', approved: 'Утверждён', superseded: 'Заменён' };
 
 /** Смена через полночь (ночь): в сетке — левая половина дня с хвостиком в предыдущий столбец. */
@@ -16,6 +17,8 @@ export function addDays(iso: string, n: number): string {
 
 /** «21 дек». */
 export const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH_SHORT[Number(iso.slice(5, 7)) - 1]}`;
+/** «24 декабря, чт». */
+export const dayLong = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH_GEN[Number(iso.slice(5, 7)) - 1]}, ${WEEKDAY_SHORT[new Date(`${iso}T00:00:00Z`).getUTCDay() || 7]}`;
 /** «14.01». */
 export const ddmm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
 /** «01.01.2027». */
@@ -95,4 +98,14 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (m10 === 1 && m100 !== 11) return one;
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
   return many;
+}
+
+/** Классы рамки сегодняшнего столбца: левый край — у первой половины дня, правый — у последней. */
+export const todayEdge = (isToday: boolean, half: number, halvesCount: number) =>
+  isToday ? `${half === 0 ? ' today-l' : ''}${half === halvesCount - 1 ? ' today-r' : ''}` : '';
+
+/** Прокрутка сетки, при которой день стоит посередине видимой части (справа от закреплённой колонки имён); виден без прокрутки — 0. */
+export function scrollToDay({ left, width, view, sticky }: { left: number; width: number; view: number; sticky: number }): number {
+  if (left + width <= view) return 0;
+  return Math.max(0, Math.round(left + width / 2 - sticky - (view - sticky) / 2));
 }
