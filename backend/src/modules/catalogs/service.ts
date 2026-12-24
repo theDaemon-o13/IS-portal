@@ -2,10 +2,11 @@
 // Сущности ссылаются на значения по id, поэтому переименование ничего не ломает.
 import type { Prisma } from '../../generated/prisma/client.js';
 import { workUsersWhere } from '../../lib/work-users.js';
-import { RECIPIENTS_CATALOG, SYSTEM_OWNER_KEY, SYSTEMS_CATALOG, systemItemWhy } from '../../lib/catalogs.js';
+import { EXTERNAL_STAFF_CATALOG, RECIPIENTS_CATALOG, staffLabel, SYSTEM_OWNER_KEY, SYSTEMS_CATALOG, systemItemWhy } from '../../lib/catalogs.js';
 import { withTx, type Db } from '../../lib/db.js';
 import { badRequest, conflict, notFound, versionConflict } from '../../lib/errors.js';
 import type { Tone } from '../../lib/tones.js';
+import { recomputeSearchForCatalogItem } from '../registers/definition.js';
 import { auditSettings, ensureVersioned, trimmed, type Actor } from '../settings/common.js';
 import '../settings/usage-counters.js';
 import { catalogItemUsage } from '../settings/usage.js';
@@ -31,6 +32,9 @@ export interface CatalogItemDto {
   /** «Получатели уведомлений»: участники метки и адреса вне портала. */
   members: { id: string; fullName: string; isActive: boolean }[];
   emails: string[];
+  /** «Сотрудники других структур»: структура и должность (ФИО — value). */
+  orgUnit: string | null;
+  position: string | null;
   sortOrder: number;
   /** «Статусы задач»: обязателен комментарий при переходе в колонку вперёд / при возврате в неё (ADR-0022). */
   commentForward: boolean;
@@ -53,6 +57,8 @@ function toDto(row: ItemRow, usage: number): CatalogItemDto {
     owner: row.owner,
     members: row.members.map((m) => m.user),
     emails: row.emails,
+    orgUnit: row.orgUnit,
+    position: row.position,
     sortOrder: row.sortOrder,
     commentForward: row.commentForward,
     commentReturn: row.commentReturn,
@@ -116,17 +122,19 @@ function normalizeKeywords(raw: readonly string[]): string[] {
   return out;
 }
 
-async function assertUnique(db: Db, code: string, value: string, exceptId?: string) {
+/** У сотрудников других структур однофамильцы допустимы: повтором считается пара «ФИО + структура». */
+async function assertUnique(db: Db, code: string, value: string, exceptId?: string, orgUnit?: string | null) {
   const clash = await db.catalogItem.findFirst({
     where: {
       catalogCode: code,
       deletedAt: null,
       value: { equals: value, mode: 'insensitive' },
+      ...(code === EXTERNAL_STAFF_CATALOG ? { orgUnit: orgUnit ? { equals: orgUnit, mode: 'insensitive' as const } : null } : {}),
       ...(exceptId ? { NOT: { id: exceptId } } : {}),
     },
     select: { id: true },
   });
-  if (clash) throw conflict('DUPLICATE', `«${value}» уже есть в справочнике`);
+  if (clash) throw conflict('DUPLICATE', `«${code === EXTERNAL_STAFF_CATALOG ? staffLabel(value, orgUnit ?? null) : value}» уже есть в справочнике`);
 }
 
 /** Участвующие в работе (ADR-0036): активные сотрудники ИБ, без служебных учётных записей. */
@@ -182,6 +190,9 @@ export interface ItemInput {
   ownerUserId?: string | null;
   memberIds?: string[];
   emails?: string[];
+  /** Только «Сотрудники других структур». */
+  orgUnit?: string;
+  position?: string | null;
   /** Только «Статусы задач». */
   commentForward?: boolean;
   commentReturn?: boolean;
@@ -199,6 +210,9 @@ function validateShape(catalog: { code: string; kind: string; hasColor: boolean 
   }
   if (catalog.code !== RECIPIENTS_CATALOG && (input.memberIds !== undefined || input.emails !== undefined)) {
     throw badRequest('NOT_RECIPIENTS', 'Участники и e-mail есть только у меток «Получатели уведомлений»');
+  }
+  if (catalog.code !== EXTERNAL_STAFF_CATALOG && (input.orgUnit !== undefined || input.position !== undefined)) {
+    throw badRequest('NOT_STAFF', 'Структура и должность есть только у сотрудников других структур');
   }
   if (catalog.kind !== 'statuses' && (input.commentForward !== undefined || input.commentReturn !== undefined || input.afterId !== undefined)) {
     throw badRequest('NOT_STATUSES', 'Признаки комментария и место есть только у колонок доски задач');
@@ -222,7 +236,11 @@ export async function createItem(db: Db, actor: Actor, code: string, input: Item
     validateShape(catalog, input);
     const value = trimmed(input.value);
     if (!value) throw badRequest('EMPTY_VALUE', 'Укажите значение');
-    await assertUnique(tx, code, value);
+    const staff = code === EXTERNAL_STAFF_CATALOG;
+    const orgUnit = staff ? trimmed(input.orgUnit ?? '') : null;
+    if (staff && !orgUnit) throw badRequest('EMPTY_ORG_UNIT', 'Укажите структуру');
+    const position = trimmed(input.position ?? '') || null;
+    await assertUnique(tx, code, value, undefined, orgUnit);
 
     const keywords = normalizeKeywords(input.keywords ?? []);
     if (catalog.kind === 'mail_rules' && keywords.length === 0) {
@@ -241,7 +259,10 @@ export async function createItem(db: Db, actor: Actor, code: string, input: Item
         keywords,
         ownerUserId: input.ownerUserId ?? null,
         emails,
-        sortOrder: (max._max.sortOrder ?? 0) + 1,
+        orgUnit,
+        position,
+        // Люди — по алфавиту: порядок одинаковый, дальше сортировка по ФИО.
+        sortOrder: staff ? 0 : (max._max.sortOrder ?? 0) + 1,
         commentForward: catalog.kind === 'statuses' ? input.commentForward ?? false : false,
         commentReturn: catalog.kind === 'statuses' ? input.commentReturn ?? false : false,
       },
@@ -252,9 +273,10 @@ export async function createItem(db: Db, actor: Actor, code: string, input: Item
       action: 'catalog.item.created',
       entity: 'catalog_item',
       entityId: row.id,
-      summary: `«${catalog.name}»: добавлено «${value}»`,
+      summary: `«${catalog.name}»: добавлено «${staff ? staffLabel(value, orgUnit) : value}»`,
       after: {
         value, color: row.color, keywords, ownerUserId: row.ownerUserId, memberIds, emails,
+        ...(staff ? { orgUnit, position } : {}),
         ...(catalog.kind === 'statuses' ? { commentForward: row.commentForward, commentReturn: row.commentReturn } : {}),
       },
     });
@@ -269,6 +291,9 @@ export async function updateItem(db: Db, actor: Actor, id: string, input: ItemIn
 
     const data: Prisma.CatalogItemUncheckedUpdateManyInput = {};
     const changes: string[] = [];
+    const staff = item.catalogCode === EXTERNAL_STAFF_CATALOG;
+    const orgUnit = input.orgUnit === undefined ? item.orgUnit : trimmed(input.orgUnit);
+    if (staff && input.orgUnit !== undefined && !orgUnit) throw badRequest('EMPTY_ORG_UNIT', 'Укажите структуру');
     if (input.value !== undefined) {
       const value = trimmed(input.value);
       if (!value) throw badRequest('EMPTY_VALUE', 'Укажите значение');
@@ -277,9 +302,21 @@ export async function updateItem(db: Db, actor: Actor, id: string, input: ItemIn
         if (item.isSystem && item.catalog.kind !== 'statuses') {
           throw conflict('SYSTEM_VALUE', 'Системное значение нельзя переименовать: на него опирается логика портала');
         }
-        await assertUnique(tx, item.catalogCode, value, id);
+        await assertUnique(tx, item.catalogCode, value, id, orgUnit);
         data.value = value;
         changes.push(`переименовано «${item.value}» → «${value}»`);
+      }
+    }
+    if (staff && orgUnit !== item.orgUnit) {
+      if (data.value === undefined) await assertUnique(tx, item.catalogCode, item.value, id, orgUnit);
+      data.orgUnit = orgUnit;
+      changes.push(`структура «${item.value}»: ${item.orgUnit ?? '—'} → ${orgUnit ?? '—'}`);
+    }
+    if (staff && input.position !== undefined) {
+      const position = trimmed(input.position ?? '') || null;
+      if (position !== item.position) {
+        data.position = position;
+        changes.push(`должность «${item.value}»`);
       }
     }
     if (input.color !== undefined && input.color !== item.color) {
@@ -336,6 +373,7 @@ export async function updateItem(db: Db, actor: Actor, id: string, input: ItemIn
       });
       await ensureVersioned(res.count, () => tx.catalogItem.findFirst({ where: { id, deletedAt: null } }), 'Значение справочника');
       if (memberIds) await setMembers(tx, id, memberIds);
+      if (staff && (data.value !== undefined || data.orgUnit !== undefined)) await recomputeSearchForCatalogItem(tx, item.catalogCode, id);
       if (moved) await placeAfter(tx, item.catalogCode, id, input.afterId ?? null);
       await auditSettings(tx, actor, {
         action: 'catalog.item.updated',
@@ -344,6 +382,7 @@ export async function updateItem(db: Db, actor: Actor, id: string, input: ItemIn
         summary: `«${item.catalog.name}»: ${changes.join(', ')}`,
         before: {
           value: item.value, color: item.color, keywords: item.keywords, ownerUserId: item.ownerUserId, memberIds: membersBefore, emails: item.emails,
+          ...(staff ? { orgUnit: item.orgUnit, position: item.position } : {}),
           ...(item.catalog.kind === 'statuses' ? { commentForward: item.commentForward, commentReturn: item.commentReturn, sortOrder: item.sortOrder } : {}),
         },
         after: { ...data, ...(memberIds ? { memberIds } : {}) },

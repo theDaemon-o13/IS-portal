@@ -12,6 +12,9 @@ export type RegisterDetail = Res<'/api/v1/registers/{id}', 'get'>;
 export type RegisterField = RegisterDetail['fields'][number];
 export type FieldOption = RegisterField['options'][number];
 export type FieldType = RegisterField['type'];
+export type TypeOptions = Res<'/api/v1/register-fields/{id}/type-options', 'get'>;
+/** Новый тип поля; catalogCode — только для «Значения справочника» и «Сотрудника другой структуры». */
+export type TypeTarget = { to: FieldType; catalogCode?: string };
 export type CalcRule = NonNullable<RegisterField['calcRule']>;
 /** Правило срока. Оценка уязвимости — только у системного поля. */
 export type DueRule = Exclude<CalcRule, { kind: 'vuln_score' } | { kind: 'link_basis' }>;
@@ -136,8 +139,10 @@ export const registersApi = {
   archiveField: (id: string, version: number) => request<RegisterDetail>('POST', `/api/v1/register-fields/${id}/archive`, { version }),
   restoreField: (id: string, version: number) => request<RegisterDetail>('POST', `/api/v1/register-fields/${id}/restore`, { version }),
   deleteField: (id: string, version: number) => request<RegisterDetail>('POST', `/api/v1/register-fields/${id}/delete`, { version }),
-  previewType: (id: string, to: FieldType) => request<TypePreview>('POST', `/api/v1/register-fields/${id}/type/preview`, { to }),
-  changeType: (id: string, version: number, to: FieldType) => request<RegisterDetail>('POST', `/api/v1/register-fields/${id}/type`, { version, to }),
+  /** Весь список типов для поля: доступные и причина недоступности остальных. */
+  typeOptions: (id: string) => request<TypeOptions>('GET', `/api/v1/register-fields/${id}/type-options`),
+  previewType: (id: string, target: TypeTarget) => request<TypePreview>('POST', `/api/v1/register-fields/${id}/type/preview`, target),
+  changeType: (id: string, version: number, target: TypeTarget) => request<RegisterDetail>('POST', `/api/v1/register-fields/${id}/type`, { version, ...target }),
 
   addOption: (fieldId: string, label: string) => request<RegisterDetail>('POST', `/api/v1/register-fields/${fieldId}/options`, { label }),
   updateOption: (id: string, body: Body<'/api/v1/register-field-options/{id}', 'patch'>) =>

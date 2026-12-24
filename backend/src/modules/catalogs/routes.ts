@@ -34,6 +34,9 @@ export const CatalogItem = z.object({
   /** «Получатели уведомлений»: участники (пользователи с ib.work) и адреса вне портала. */
   members: z.array(z.object({ id: z.string(), fullName: z.string(), isActive: z.boolean() })),
   emails: z.array(z.string()),
+  /** «Сотрудники других структур»: структура и должность (ФИО — value). */
+  orgUnit: z.string().nullable(),
+  position: z.string().nullable(),
   sortOrder: z.number().int(),
   /** «Статусы задач»: обязателен комментарий при переходе вперёд / при возврате (ADR-0022). */
   commentForward: z.boolean(),
@@ -86,6 +89,8 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
         ownerUserId: z.string().uuid().nullable().optional(),
         memberIds: Members.optional(),
         emails: Emails.optional(),
+        orgUnit: Value.optional(),
+        position: z.string().trim().max(200).nullable().optional(),
         commentForward: z.boolean().optional(),
         commentReturn: z.boolean().optional(),
         afterId: z.string().uuid().nullable().optional(),
@@ -110,6 +115,8 @@ export const catalogRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
         ownerUserId: z.string().uuid().nullable().optional(),
         memberIds: Members.optional(),
         emails: Emails.optional(),
+        orgUnit: Value.optional(),
+        position: z.string().trim().max(200).nullable().optional(),
         commentForward: z.boolean().optional(),
         commentReturn: z.boolean().optional(),
         afterId: z.string().uuid().nullable().optional(),

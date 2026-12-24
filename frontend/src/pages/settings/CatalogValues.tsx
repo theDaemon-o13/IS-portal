@@ -16,6 +16,9 @@ interface Draft {
   /** «Получатели уведомлений»: участники и e-mail. */
   members: { id: string; fullName: string }[];
   emails: string;
+  /** «Сотрудники других структур» (ADR-0060): ФИО — value. */
+  orgUnit: string;
+  position: string;
   /** «Статусы задач» (ADR-0022): обязателен комментарий при переходе вперёд / при возврате; место — после колонки afterId. */
   commentForward: boolean;
   commentReturn: boolean;
@@ -27,6 +30,7 @@ const sameDraft = (a: Draft, b: Draft) =>
   parseKeywords(a.keywords).join('|') === parseKeywords(b.keywords).join('|') &&
   a.members.map((m) => m.id).sort().join('|') === b.members.map((m) => m.id).sort().join('|') &&
   parseKeywords(a.emails).join('|') === parseKeywords(b.emails).join('|') &&
+  a.orgUnit.trim() === b.orgUnit.trim() && a.position.trim() === b.position.trim() &&
   a.commentForward === b.commentForward && a.commentReturn === b.commentReturn && a.afterId === b.afterId;
 
 const draftOf = (i?: CatalogItem, afterId = ''): Draft => ({
@@ -36,6 +40,8 @@ const draftOf = (i?: CatalogItem, afterId = ''): Draft => ({
   ownerUserId: i?.owner?.id ?? '',
   members: i?.members.map((m) => ({ id: m.id, fullName: m.fullName })) ?? [],
   emails: i?.emails.join(', ') ?? '',
+  orgUnit: i?.orgUnit ?? '',
+  position: i?.position ?? '',
   commentForward: i?.commentForward ?? false,
   commentReturn: i?.commentReturn ?? false,
   afterId,
@@ -91,6 +97,7 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
   const isStatuses = catalog.kind === 'statuses';
   const isSystems = catalog.code === 'systems';
   const isRecipients = catalog.code === 'notify_recipients';
+  const isStaff = catalog.code === 'external_staff';
   const items = useQuery({ queryKey: keys.items(catalog.code), queryFn: () => settingsApi.items(catalog.code, true) });
   const owners = useQuery({ queryKey: keys.userOptions, queryFn: settingsApi.userOptions, enabled: isMail });
   // Владелец системы — любой активный пользователь; участники меток проверяются по доступу к ИБ.
@@ -101,8 +108,8 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
   const [add, setAdd] = useState<Draft>(draftOf());
 
   const rows = items.data?.items ?? [];
-  const colCount = 3 + (isMail ? 2 : isRecipients ? 3 : isSystems ? 2 : isStatuses ? 2 : 1);
-  const invalidate = [keys.items(catalog.code), keys.catalogs, keys.journal, ['tasks']];
+  const colCount = 3 + (isMail ? 2 : isRecipients ? 3 : isSystems || isStaff ? 2 : isStatuses ? 2 : 1);
+  const invalidate = [keys.items(catalog.code), keys.catalogs, keys.journal, ['tasks'], ...(isStaff ? [['registers']] : [])];
   const commentChecks = (d: Draft, set: (d: Draft) => void, form?: string) => (
     <div className="grid-gap">
       <label className="chk"><input type="checkbox" form={form} checked={d.commentForward} onChange={(e) => set({ ...d, commentForward: e.target.checked })} /> при переходе вперёд</label>
@@ -123,6 +130,7 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
         ...(catalog.hasColor ? { color: d.color } : {}),
         ...(isMail ? { keywords: parseKeywords(d.keywords), ownerUserId: d.ownerUserId || null } : {}),
         ...(isSystems ? { ownerUserId: d.ownerUserId || null } : {}),
+        ...(isStaff ? { orgUnit: d.orgUnit, position: d.position.trim() || null } : {}),
         ...(isRecipients && item.systemKey !== SYSTEM_OWNER ? { memberIds: d.members.map((m) => m.id), emails: parseKeywords(d.emails) } : {}),
         ...(isStatuses ? { commentForward: d.commentForward, commentReturn: d.commentReturn } : {}),
         ...(isStatuses && !item.isSystem && d.afterId !== prevId(rows, item) ? { afterId: d.afterId || null } : {}),
@@ -136,6 +144,7 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
         ...(catalog.hasColor ? { color: d.color } : {}),
         ...(isMail ? { keywords: parseKeywords(d.keywords), ownerUserId: d.ownerUserId || null } : {}),
         ...(isSystems ? { ownerUserId: d.ownerUserId || null } : {}),
+        ...(isStaff ? { orgUnit: d.orgUnit, position: d.position.trim() || null } : {}),
         ...(isRecipients ? { memberIds: d.members.map((m) => m.id), emails: parseKeywords(d.emails) } : {}),
         ...(isStatuses ? { commentForward: d.commentForward, commentReturn: d.commentReturn, ...(d.afterId ? { afterId: d.afterId } : {}) } : {}),
       }),
@@ -211,7 +220,8 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
         <table className="cat-tbl">
           <thead>
             <tr>
-              <th scope="col">{isMail ? 'Категория письма' : isRecipients ? 'Метка' : 'Значение'}</th>
+              <th scope="col">{isMail ? 'Категория письма' : isRecipients ? 'Метка' : isStaff ? 'ФИО и должность' : 'Значение'}</th>
+              {isStaff && <th scope="col">Структура</th>}
               {isMail && <th scope="col">Ключевые слова</th>}
               {isSystems && <th scope="col">Владелец системы</th>}
               {isStatuses && <th scope="col" title="Без комментария переход не выполнится">Комментарий обязателен</th>}
@@ -239,15 +249,23 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
                         form={`ce-${i.id}`} className="inp" value={edit.value} required autoFocus
                         readOnly={i.isSystem && !isStatuses}
                         title={i.isSystem && !isStatuses ? 'Системное значение нельзя переименовать' : undefined}
-                        onChange={(e) => setEdit({ ...edit, value: e.target.value })} aria-label="Значение"
+                        onChange={(e) => setEdit({ ...edit, value: e.target.value })} aria-label={isStaff ? 'ФИО' : 'Значение'}
                       />
                     </div>
+                    {isStaff && (
+                      <input form={`ce-${i.id}`} className="inp mt6" value={edit.position} maxLength={200} placeholder="Должность" aria-label="Должность"
+                        onChange={(e) => setEdit({ ...edit, position: e.target.value })} />
+                    )}
                   </td>
                   {isMail && (
                     <td>
                       <input form={`ce-${i.id}`} className="inp" value={edit.keywords} placeholder="слова через запятую"
                         onChange={(e) => setEdit({ ...edit, keywords: e.target.value })} aria-label="Ключевые слова" />
                     </td>
+                  )}
+                  {isStaff && (
+                    <td><input form={`ce-${i.id}`} className="inp" value={edit.orgUnit} required maxLength={200} aria-label="Структура"
+                      onChange={(e) => setEdit({ ...edit, orgUnit: e.target.value })} /></td>
                   )}
                   {isSystems && <td>{systemOwnerSelect(edit, setEdit, `ce-sowner-${i.id}`)}</td>}
                   {isStatuses && (
@@ -284,8 +302,10 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
                       <b>{i.value}</b>
                       {i.isSystem && <span className="lock" title={`Системное значение: ${i.systemReason ?? ''}`}><LockIcon /></span>}
                     </div>
+                    {isStaff && i.position && <div className="hint">{i.position}</div>}
                     {i.isSystem && i.systemReason && <div className="hint">Системное: {i.systemReason}</div>}
                   </td>
+                  {isStaff && <td>{i.orgUnit ?? <span className="hint">не указана</span>}</td>}
                   {isMail && <td className="hint">{i.keywords.join(', ')}</td>}
                   {isSystems && (
                     <td>{i.owner ? <>{i.owner.fullName}{ownerNote(i)}</> : <span className="hint">не назначен</span>}</td>
@@ -350,9 +370,9 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
         </form>
       )}
       {canEdit && !isStatuses && (
-        <form className={`field-form cat-add${catalog.hasColor ? ' with-color' : ''}${isMail ? ' with-mail' : ''}${isSystems || isRecipients ? ' with-desc' : ''}`} onSubmit={submitAdd}>
+        <form className={`field-form cat-add${catalog.hasColor ? ' with-color' : ''}${isMail ? ' with-mail' : ''}${isSystems || isRecipients ? ' with-desc' : ''}${isStaff ? ' with-mail' : ''}`} onSubmit={submitAdd}>
           <label>
-            {isMail ? 'Новая категория письма' : isRecipients ? 'Новая метка' : 'Новое значение'}
+            {isMail ? 'Новая категория письма' : isRecipients ? 'Новая метка' : isStaff ? 'ФИО' : 'Новое значение'}
             <input className="inp" required value={add.value} onChange={(e) => setAdd({ ...add, value: e.target.value })} />
           </label>
           {catalog.hasColor && (
@@ -369,6 +389,16 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
             </label>
           )}
           {isMail && <label>Ответственный{ownerSelect(add, setAdd, 'ca-owner')}</label>}
+          {isStaff && (
+            <label>Структура
+              <input className="inp" required maxLength={200} placeholder="Например: Казначейство" value={add.orgUnit} onChange={(e) => setAdd({ ...add, orgUnit: e.target.value })} />
+            </label>
+          )}
+          {isStaff && (
+            <label>Должность
+              <input className="inp" maxLength={200} placeholder="необязательно" value={add.position} onChange={(e) => setAdd({ ...add, position: e.target.value })} />
+            </label>
+          )}
           {isSystems && <label>Владелец системы{systemOwnerSelect(add, setAdd, 'ca-sowner')}</label>}
           {isRecipients && (
             <label>
@@ -397,6 +427,14 @@ export function CatalogValues({ catalog, canEdit }: { catalog: Catalog; canEdit:
             их можно переименовать, порядок не меняется. Свою колонку можно добавить в любое место — в неё задачу переносит только пользователь
             с правом «Задачи: свободная смена статуса». «Вперёд» — переход из колонки левее, «возврат» — из колонки правее. Свою колонку можно
             отправить в архив, когда в ней нет задач, и удалить, если задачи через неё не проходили.
+          </div>
+        </div>
+      )}
+      {isStaff && (
+        <div className="panel-b">
+          <div className="hint">
+            Люди без входа в портал. В записях реестров видно «ФИО, структура»: так различаются однофамильцы.
+            Задачи и уведомления им не приходят. Пользователи портала заводятся в «Пользователи и роли», а в полях реестра это «Сотрудник ИБ».
           </div>
         </div>
       )}

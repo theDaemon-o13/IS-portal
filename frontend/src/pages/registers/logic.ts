@@ -1,18 +1,43 @@
 // Чистые функции конструктора реестров: без React, покрыты тестами.
-import { FILTER_PARAMS, type BasisRule, type CalcRule, type Deadline, type DueRule, type FieldOption, type FieldType, type RecordFilterParams, type RegisterDetail, type RegisterField, type RegisterRecord, type ScoreRule } from '../../api/registers';
+import { FILTER_PARAMS, type BasisRule, type CalcRule, type Deadline, type DueRule, type FieldOption, type FieldType, type RecordFilterParams, type RegisterDetail, type RegisterField, type RegisterRecord, type ScoreRule, type TypeOptions, type TypeTarget } from '../../api/registers';
 
 export const TYPE_NAMES: Record<FieldType, string> = {
   text: 'Текст',
   select: 'Список',
   number: 'Число',
   date: 'Дата',
-  user: 'Сотрудник',
+  user: 'Сотрудник ИБ',
   calc: 'Вычисляемое',
   decision: 'Решение другого отдела',
   catalog: 'Значение справочника',
   file: 'Файл',
   link: 'Связь с записью',
 };
+
+/** Справочник людей вне портала (ADR-0060). */
+export const EXTERNAL_STAFF = 'external_staff';
+
+/**
+ * Тип поля, как его выбирает человек. «Сотрудник другой структуры» хранится как «Значение справочника» со справочником
+ * external_staff. Один список и один порядок — и в форме нового поля, и в «Сменить тип» (порядок — как TYPE_ORDER на сервере).
+ */
+export type TypeChoice = FieldType | 'staff';
+export const TYPE_CHOICES: TypeChoice[] = ['text', 'select', 'number', 'date', 'user', 'staff', 'calc', 'decision', 'catalog', 'file', 'link'];
+export const choiceName = (c: TypeChoice): string => (c === 'staff' ? 'Сотрудник другой структуры' : TYPE_NAMES[c]);
+export const choiceOf = (type: FieldType, catalogCode: string | null | undefined): TypeChoice => (type === 'catalog' && catalogCode === EXTERNAL_STAFF ? 'staff' : type);
+export const typeName = (f: Pick<RegisterField, 'type' | 'catalogCode'>): string => choiceName(choiceOf(f.type, f.catalogCode));
+/** Вариант → тип и справочник для API; catalogCode — выбранный справочник «Значения справочника». */
+export function choiceTarget(c: TypeChoice, catalogCode = ''): TypeTarget {
+  if (c === 'staff') return { to: 'catalog', catalogCode: EXTERNAL_STAFF };
+  return c === 'catalog' ? { to: c, catalogCode } : { to: c };
+}
+
+type TypeReason = NonNullable<TypeOptions['targets'][number]['reason']>;
+export const TYPE_REASONS: Record<TypeReason, string> = { current: 'сейчас', has_data: 'поле заполнено', new_field: 'только новым полем' };
+
+/** Справочники для «Значения справочника»: без статусов, правил почты, меток, видов отсутствия и людей (для них свой тип). */
+const OWN_USE = ['notify_recipients', 'duty_absence_kinds', EXTERNAL_STAFF];
+export const fieldCatalogs = <T extends { code: string; kind: string }>(items: T[]): T[] => items.filter((c) => c.kind === 'values' && !OWN_USE.includes(c.code));
 
 export const ROLE_NAMES: Record<string, string> = {
   '': 'Не используется',
@@ -36,15 +61,6 @@ export const ALLOWED_ROLES: Record<FieldType, string[]> = {
   file: [],
   link: [],
 };
-
-/** Безопасные смены типа: куда можно перевести поле (окончательно решает сервер с предпросмотром). */
-export function typeTargets(type: FieldType): FieldType[] {
-  if (type === 'calc' || type === 'decision' || type === 'file' || type === 'link') return [];
-  // «Значение справочника» — только в текст; в него ничего не превращается.
-  if (type === 'catalog') return ['text'];
-  if (type === 'text') return ['number', 'date', 'select', 'user'];
-  return ['text', ...(['number', 'date', 'select', 'user'] as FieldType[]).filter((t) => t !== type)];
-}
 
 export function fieldName(reg: RegisterDetail, id: string | null | undefined): string {
   return reg.fields.find((f) => f.id === id)?.label ?? '?';

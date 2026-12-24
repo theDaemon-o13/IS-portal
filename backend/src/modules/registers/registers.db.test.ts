@@ -75,7 +75,7 @@ describe('поля', () => {
       await expectCode(structure.setFieldArchived(tx, x.actor, x.f.title, v(x.f.title), true), 'TITLE_FIELD');
       await expectCode(structure.setFieldArchived(tx, x.actor, x.f.status, v(x.f.status), true), 'STATUS_FIELD');
       await expectCode(structure.setFieldArchived(tx, x.actor, x.f.found, v(x.f.found), true), 'CALC_DEPENDENCY');
-      await expectCode(structure.previewTypeChange(tx, x.f.level, 'text'), 'CALC_DEPENDENCY');
+      await expectCode(structure.previewTypeChange(tx, x.f.level, { to: 'text' }), 'CALC_DEPENDENCY');
     }));
 
   it('правило вычисления и роль аналитики проверяются', () =>
@@ -136,7 +136,7 @@ describe('многострочный текст (релиз 1.1.0)', () => {
       expect(rec.values[note.id]).toBe(long.trim());
 
       await expectCode(structure.updateField(tx, x.actor, note.id, { version: note.version, settings: null }), 'TEXT_TOO_LONG');
-      await expectCode(structure.previewTypeChange(tx, note.id, 'number'), 'FIELD_SETTINGS');
+      await expectCode(structure.previewTypeChange(tx, note.id, { to: 'number' }), 'FIELD_SETTINGS');
 
       // Значение сокращено — флаг снимается, в журнале «было / стало».
       await records.updateRecord(tx, x.actor, rec.id, { version: rec.version, values: { [note.id]: 'Коротко' } });
@@ -152,7 +152,7 @@ describe('смена типа поля', () => {
   it('А: поле без данных — любой допустимый тип', () =>
     inTx(async (tx) => {
       const x = await makeRegister(tx);
-      const preview = await structure.previewTypeChange(tx, x.f.score, 'date');
+      const preview = await structure.previewTypeChange(tx, x.f.score, { to: 'date' });
       expect(preview).toMatchObject({ kind: 'empty', affected: 0 });
       const r = (await x.reload()).fields.find((f) => f.id === x.f.score);
       const after = await structure.applyTypeChange(tx, x.actor, x.f.score, { version: r?.version ?? 0, to: 'date' });
@@ -164,7 +164,7 @@ describe('смена типа поля', () => {
       const x = await makeRegister(tx);
       const rec = await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А', [x.f.score]: 12.5, [x.f.owner]: x.adminId } });
       await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'Б' } });
-      const p = await structure.previewTypeChange(tx, x.f.score, 'text');
+      const p = await structure.previewTypeChange(tx, x.f.score, { to: 'text' });
       expect(p).toMatchObject({ kind: 'to_text', affected: 1, errors: [] });
       expect(p.samples[0]).toMatchObject({ from: '12,5', to: '12,5' });
       const v = (await x.reload()).fields.find((f) => f.id === x.f.score)?.version ?? 0;
@@ -174,7 +174,7 @@ describe('смена типа поля', () => {
       const hist = await records.recordHistory(tx, rec.id);
       expect(hist[0]).toMatchObject({ via: 'type_change', changes: [{ label: 'Баллы', from: '12,5', to: '12,5' }] });
 
-      const pu = await structure.previewTypeChange(tx, x.f.owner, 'text');
+      const pu = await structure.previewTypeChange(tx, x.f.owner, { to: 'text' });
       expect(pu.affected).toBe(1);
     }));
 
@@ -188,14 +188,14 @@ describe('смена типа поля', () => {
       await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А', [qty]: '1 200,5', [src]: 'Сканер' } });
       const bad = await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'Б', [qty]: 'много', [src]: 'сканер' } });
 
-      const p = await structure.previewTypeChange(tx, qty, 'number');
+      const p = await structure.previewTypeChange(tx, qty, { to: 'number' });
       expect(p.errors).toEqual([{ number: bad.number, value: 'много' }]);
       const v = () => x.reload().then((r) => r.fields.find((f) => f.id === qty)?.version ?? 0);
       await expectCode(structure.applyTypeChange(tx, x.actor, qty, { version: await v(), to: 'number' }), 'TYPE_CHANGE_VALUES');
       // Ничего не изменилось.
       expect((await records.getRecord(tx, bad.id)).values[qty]).toBe('много');
 
-      const ps = await structure.previewTypeChange(tx, src, 'select');
+      const ps = await structure.previewTypeChange(tx, src, { to: 'select' });
       expect(ps).toMatchObject({ kind: 'from_text', affected: 2, newOptions: ['Сканер'] });
       const vs = (await x.reload()).fields.find((f) => f.id === src)?.version ?? 0;
       const after = await structure.applyTypeChange(tx, x.actor, src, { version: vs, to: 'select' });
@@ -207,10 +207,10 @@ describe('смена типа поля', () => {
     inTx(async (tx) => {
       const x = await makeRegister(tx);
       await records.createRecord(tx, x.actor, x.reg.id, { values: { [x.f.title]: 'А', [x.f.score]: 1 } });
-      await expectCode(structure.previewTypeChange(tx, x.f.score, 'date'), 'TYPE_CHANGE_FORBIDDEN');
-      await expectCode(structure.previewTypeChange(tx, x.f.score, 'calc'), 'TYPE_CHANGE_FORBIDDEN');
-      await expectCode(structure.previewTypeChange(tx, x.f.decision, 'select'), 'TYPE_CHANGE_FORBIDDEN');
-      await expectCode(structure.previewTypeChange(tx, x.f.title, 'number'), 'TITLE_FIELD');
+      await expectCode(structure.previewTypeChange(tx, x.f.score, { to: 'date' }), 'TYPE_CHANGE_FORBIDDEN');
+      await expectCode(structure.previewTypeChange(tx, x.f.score, { to: 'calc' }), 'TYPE_CHANGE_FORBIDDEN');
+      await expectCode(structure.previewTypeChange(tx, x.f.decision, { to: 'select' }), 'TYPE_CHANGE_FORBIDDEN');
+      await expectCode(structure.previewTypeChange(tx, x.f.title, { to: 'number' }), 'TITLE_FIELD');
     }));
 });
 

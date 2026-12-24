@@ -16,7 +16,7 @@ import {
   type UserRef,
 } from './register-values.js';
 
-const opt = (id: string, label: string, extra: Partial<{ archived: boolean; isClosed: boolean }> = {}) =>
+const opt = (id: string, label: string, extra: Partial<{ archived: boolean; isClosed: boolean; shortLabel: string }> = {}) =>
   ({ id, label, isClosed: false, archived: false, ...extra });
 const field = (type: FieldDef['type'], extra: Partial<FieldDef> = {}): FieldDef =>
   ({ id: `f-${type}`, label: type, type, options: [], calcRule: null, archived: false, ...extra });
@@ -199,9 +199,9 @@ describe('смена типа поля', () => {
     }
   });
 
-  it('В: текст → число, дата, список; остальное с данными запрещено', () => {
-    for (const to of ['number', 'date', 'select'] as const) expect(typeChangeKind('text', to, true)).toEqual({ ok: true, value: 'from_text' });
-    expect(typeChangeKind('text', 'user', true).ok).toBe(false);
+  it('В: текст → число, дата, список, сотрудник ИБ; остальное с данными запрещено', () => {
+    for (const to of ['number', 'date', 'select', 'user'] as const) expect(typeChangeKind('text', to, true)).toEqual({ ok: true, value: 'from_text' });
+    expect(typeChangeKind('user', 'select', true).ok).toBe(false);
     expect(typeChangeKind('number', 'date', true).ok).toBe(false);
   });
 
@@ -283,11 +283,28 @@ describe('поле «Значение справочника» (этап 5)', ()
     expect(parseCell(sys, 'Нет такой', { users })).toEqual({ ok: false, error: '«Нет такой» — нет такого значения в справочнике «catalog»' });
   });
 
-  it('смена типа: только «в текст»; в справочник ничего не превращается', () => {
+  it('смена типа: с данными — только «в текст»; без данных — любой, в том числе другой справочник', () => {
     expect(typeChangeKind('catalog', 'text', true)).toEqual({ ok: true, value: 'to_text' });
-    expect(typeChangeKind('catalog', 'select', false).ok).toBe(false);
-    expect(typeChangeKind('text', 'catalog', false).ok).toBe(false);
-    expect(typeChangeKind('select', 'catalog', true).ok).toBe(false);
+    expect(typeChangeKind('catalog', 'select', true).ok).toBe(false);
+    expect(typeChangeKind('select', 'catalog', true, { to: 'systems' }).ok).toBe(false);
+    expect(typeChangeKind('text', 'catalog', true, { to: 'systems' }).ok).toBe(false);
+    expect(typeChangeKind('catalog', 'select', false)).toEqual({ ok: true, value: 'empty' });
+    expect(typeChangeKind('text', 'catalog', false, { to: 'systems' })).toEqual({ ok: true, value: 'empty' });
+    expect(typeChangeKind('catalog', 'catalog', false, { from: 'systems', to: 'external_staff' })).toEqual({ ok: true, value: 'empty' });
+    expect(typeChangeKind('catalog', 'catalog', false, { from: 'systems', to: 'systems' }).ok).toBe(false);
+  });
+
+  it('сотрудник другой структуры (ADR-0060): по «ФИО, структура», по одному ФИО — только если человек один', () => {
+    const staff = field('catalog', { options: [
+      opt('p1', 'Петров Пётр, Казначейство', { shortLabel: 'Петров Пётр' }), opt('p2', 'Петров Пётр, Розница', { shortLabel: 'Петров Пётр' }),
+      opt('s1', 'Сидорова Анна, Казначейство', { shortLabel: 'Сидорова Анна' }), opt('z1', 'Зотов Олег, Розница', { shortLabel: 'Зотов Олег', archived: true }),
+    ] });
+    expect(parseCell(staff, 'петров  пётр, розница', { users })).toEqual({ ok: true, value: 'p2' });
+    expect(parseCell(staff, 'Сидорова Анна', { users })).toEqual({ ok: true, value: 's1' });
+    expect(parseCell(staff, 'Петров Пётр', { users })).toMatchObject({ ok: false, error: expect.stringContaining('укажите структуру') });
+    expect(parseCell(staff, 'Зотов Олег', { users }).ok).toBe(false);
+    expect(typeChangeKind('text', 'catalog', true, { to: 'external_staff' })).toEqual({ ok: true, value: 'from_text' });
+    expect(typeChangeKind('user', 'catalog', true, { to: 'external_staff' }).ok).toBe(false);
   });
 });
 

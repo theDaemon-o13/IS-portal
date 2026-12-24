@@ -33,7 +33,7 @@ describe('системный реестр уязвимостей', () => {
       const cvss = x.vf.cvss;
       await expectCode(structure.deleteField(tx, x.actor, cvss.id, cvss.version), 'SYSTEM_FIELD');
       await expectCode(structure.setFieldArchived(tx, x.actor, cvss.id, cvss.version, true), 'SYSTEM_FIELD');
-      await expectCode(structure.previewTypeChange(tx, cvss.id, 'text'), 'SYSTEM_FIELD');
+      await expectCode(structure.previewTypeChange(tx, cvss.id, { to: 'text' }), 'SYSTEM_FIELD');
       await expectCode(structure.applyTypeChange(tx, x.actor, cvss.id, { version: cvss.version, to: 'text' }), 'SYSTEM_FIELD');
       const due = x.vf.due;
       await expectCode(structure.updateField(tx, x.actor, due.id, {
