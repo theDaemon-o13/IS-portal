@@ -320,4 +320,29 @@ describe('Осведомлённость: оформление в редакто
       assert.doesNotMatch(content, /float:|class="|<div/, `${name}: содержимое без float, div и классов`);
     }
   });
+
+  it('таблица с длинным текстом не шире формы, блок «Внимание» светлый и в чёрной теме (1.18.2)', async () => {
+    const long = 'Использование анонимайзеров и промежуточных серверов для обхода ограничений запрещено всем сотрудникам без исключения. '.repeat(2).trim();
+    const htmlRu = `<table><tbody><tr><th><div data-callout="warn"><p>${long}</p></div></th></tr><tr><td><p>${long}</p></td></tr></tbody></table>`;
+    const t = (await api('POST', '/api/v1/awareness/templates', { title: `${RUN} широкая таблица`, subjectRu: 'Тема', subjectTj: '', htmlRu, htmlTj: '' })).template;
+    const doc = `[...document.querySelectorAll('.aw-editor')].find((e) => e.offsetParent)?.querySelector('.aw-doc')`;
+    try {
+      for (const width of [1440, 375]) {
+        await ui.viewport(width, 900);
+        await ui.goto(`/awareness/templates?template=${t.id}`);
+        await ui.waitFor(`!!${doc}?.querySelector('table')`, 'таблица в редакторе');
+        const size = await ui.evaluate(`(() => { const b = document.querySelector('[data-testid=template-panel] .dp-b'); const w = ${doc}.querySelector('.tableWrapper');
+          return { panel: b.scrollWidth - b.clientWidth, table: w.scrollWidth - w.clientWidth }; })()`);
+        assert.ok(size.panel <= 0, `${width} px: форма прокручивается вбок на ${size.panel} px`);
+        assert.ok(size.table <= 1, `${width} px: текст в таблице не переносится, лишних ${size.table} px`);
+      }
+      const block = `getComputedStyle(${doc}.querySelector('[data-callout=warn]')).backgroundColor`;
+      await ui.evaluate(`document.documentElement.setAttribute('data-theme', 'dark')`);
+      assert.equal(await ui.evaluate(block), 'rgb(254, 242, 242)', 'чёрная тема: фон блока — как в письме');
+    } finally {
+      await ui.viewport(1440, 900);
+      await ui.evaluate(`document.documentElement.removeAttribute('data-theme')`);
+      await api('POST', `/api/v1/awareness/templates/${t.id}/archive`, { version: t.version });
+    }
+  });
 });

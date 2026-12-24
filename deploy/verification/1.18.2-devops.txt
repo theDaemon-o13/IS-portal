@@ -1,0 +1,55 @@
+Портал ИБ 1.18.2 — исправление нехватки памяти и редактора писем. Обновление прода с 1.18.1 или с 1.18.0, порядок одинаковый.
+Меняются образы backend и frontend. Миграций нет, шаг migrate ОБЯЗАТЕЛЕН.
+Новых переменных .env и зависимостей нет. Подробно — RELEASE.md в архиве.
+Если на проде 1.17.0 или старше — сначала цепочка до 1.18.0, каждая версия по своему архиву и devops.txt.
+
+0. ПРОВЕРКА ИСТОЧНИКА
+   На сервер переносятся два файла: ibportal-1.18.2.tar.gz и ibportal-1.18.2.tar.gz.sha256 — в /srv/ibportal/releases.
+     sha256 ibportal-1.18.2.tar.gz = <ЗАПОЛНЯЕТСЯ ПРИ ВЫПУСКЕ>
+     cd /srv/ibportal/releases && sha256sum -c ibportal-1.18.2.tar.gz.sha256           → OK
+     tar -xzf ibportal-1.18.2.tar.gz && cd ibportal-1.18.2 && sha256sum -c SHA256SUMS → все OK
+     docker load -i ibportal-images-1.18.2.tar.gz
+   Не совпало — стоп, сообщить разработчику.
+
+1. ДО ВЫКЛАДКИ (на работающей версии)
+   cd /srv/ibportal/deploy && ./scripts/smoke.sh --before
+   Для сверки (числа записать):
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT (SELECT count(*) FROM tasks), (SELECT count(*) FROM register_records), (SELECT count(*) FROM files WHERE deleted_at IS NULL), (SELECT count(*) FROM catalog_items WHERE catalog_code = '"'"'task_categories'"'"' AND system_key = '"'"'none'"'"');"'
+     → четыре числа: задач | записей реестров | файлов | 1, если 1.18.1 уже ставили, иначе 0. Последнее больше 1 — стоп.
+   ./scripts/backup.sh  → «Копия создана: <N>»; копию вынести за пределы тома, как при прошлых выкладках.
+   Нет копии — стоп.
+
+2. ВЫКЛАДКА — migrate, затем backend и frontend
+   cp /srv/ibportal/releases/ibportal-1.18.2/docker-compose*.yml .
+   cp /srv/ibportal/releases/ibportal-1.18.2/scripts/*.sh scripts/
+   sed -i 's/^VERSION=.*/VERSION=1.18.2/' .env
+   docker compose --profile tools run --rm migrate
+     → «No pending migrations to apply», «Seed выполнен: …», без ошибок. Если 1.18.1 не ставили — ещё «Создано системное значение «Без категории»».
+       Ошибка — стоп, сообщить разработчику (не откатывать сразу, данные целы).
+   docker compose up -d backend frontend
+
+3. ПОСЛЕ
+   docker compose ps                → db и backend healthy, frontend Up
+   ./scripts/smoke.sh --after       → «Smoke-проверка пройдена»
+   docker compose run --rm -T --no-deps backend node dist/scripts/check-integrity.js → «Целостность в порядке»
+   SQL из шага 1                    → первые три числа не уменьшились, последнее — 1
+   Память: открыть «Дашборд» и «Уязвимости», оставить на 15 минут; docker stats --no-stream в начале и в конце
+                                    → память backend не растёт с каждой минутой. Растёт — сообщить разработчику.
+   Настенный монитор листает слайды. Открытые до выкладки вкладки портала — обновить (F5).
+   Если обновляли с 1.18.0 — администратору портала сообщить: права в матрице сохраняются кнопкой «Сохранить» внизу.
+
+4. ОТКАТ НА 1.18.0 — образы backend и frontend, база НЕ откатывается
+   На 1.18.1 НЕ откатываться: в ней ошибка с памятью.
+   ./scripts/backup.sh. Нет копии — стоп.
+   sed -i 's/^VERSION=.*/VERSION=1.18.0/' .env && docker compose up -d backend frontend
+        БЕЗ migrate и БЕЗ restore.sh.
+   ./scripts/smoke.sh --after
+   Проверено разработчиком на образах backend: с 1.18.1 на 1.18.2, откат на 1.18.0 и повторное обновление.
+   Откат на 1.17.0 и старше — только по инструкции 1.18.0: сначала закрыть настенный монитор.
+   Образы 1.18.0 не удалять минимум неделю.
+
+5. СТОП и сообщить разработчику: sha256 не совпал; копия не создалась; migrate с ошибкой; backend не стал healthy;
+   любой «✗» в smoke; «Целостность» с ошибками; задача без категории не сохраняется.
+
+6. В журнал выкладок: дата, версия 1.18.2 (и с какой), кто, имя копии и место хранения, результат migrate,
+   числа из шага 1 до и после.

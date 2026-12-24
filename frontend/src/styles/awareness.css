@@ -10,7 +10,8 @@
 .aw-hint{background:var(--low-soft)}
 
 /* Редактор писем (TipTap) */
-.aw-bilingual{display:grid;gap:10px;min-width:0}
+/* Колонка — minmax(0,1fr): иначе длинная строка или таблица растягивает редактор шире формы (1.18.2). */
+.aw-bilingual{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
 .aw-langs{gap:6px;align-items:center}
 .aw-lang{border:0;background:var(--fill-2);color:var(--fg);font:inherit;font-weight:600;font-size:12.5px;padding:4px 12px;border-radius:999px;cursor:pointer}
 .aw-lang.on{background:var(--accent);color:var(--accent-fg)}
@@ -46,8 +47,11 @@
 .aw-doc img{max-width:100%;height:auto}
 .aw-doc img.ProseMirror-selectednode{outline:2px solid var(--accent)}
 .aw-doc table{border-collapse:collapse;margin:0 0 10px;max-width:100%}
+.aw-doc .tableWrapper{overflow-x:auto}
 .aw-doc td,.aw-doc th{border:1px solid var(--line-2);padding:5px 8px;vertical-align:top;min-width:40px}
-.aw-doc th{background:var(--fill-2);text-align:left}
+/* Общий th портала — серый, мелкий и без переноса: в письме заголовок таблицы — обычный текст с переносом (1.18.2). */
+.aw-doc th{background:var(--fill-2);text-align:left;color:inherit;font-size:inherit;white-space:inherit}
+.aw-doc tr:last-child td{border-bottom:1px solid var(--line-2)}
 .aw-doc td p,.aw-doc th p{margin:0}
 .aw-doc .selectedCell{background:var(--accent-soft)}
 .aw-sig{position:relative;margin:10px 0;padding:18px 12px 8px;border:1px dashed var(--line-2);border-radius:var(--r-sm);background:var(--fill-2);color:var(--muted)}
@@ -60,7 +64,7 @@
 .aw-letters td{vertical-align:top}
 .aw-letters .wrap{flex-wrap:wrap}
 .aw-tabs{margin:0 0 12px}
-.aw-letter{display:grid;gap:12px;min-width:0}
+.aw-letter{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .aw-dialog{width:min(560px,calc(100vw - 32px))}
 .aw-dialog-b{display:grid;gap:10px;margin:0 0 12px}
 .aw-events{list-style:none;margin:0;padding:0;display:grid;gap:10px}
@@ -94,11 +98,13 @@
 .aw-print-body img{max-width:100%;height:auto}
 .aw-print-body table{border-collapse:collapse;margin:0 0 12px}
 .aw-print-body td,.aw-print-body th{border:1px solid var(--line-2);padding:5px 8px;vertical-align:top}
+.aw-print-body th{color:inherit;font-size:inherit;white-space:normal}
 .aw-print-body blockquote{margin:0 0 10px;padding:4px 12px;border-left:3px solid var(--line-2)}
 .aw-print-body a{color:var(--accent-ink)}
 @media print{
   html.aw-print-root,html.aw-print-root body{background:#FFFFFF !important;color:#000000 !important}
-  .aw-print{max-width:none;padding:0;color:#000000}
+  /* Бумага белая и в чёрной теме: выделенные блоки — светлые, как в письме (1.18.2). */
+  .aw-print{max-width:none;padding:0;color:#000000;--accent:#007AFF;--accent-soft:#DBEAFE;--crit:#DC2626;--crit-soft:#FEF2F2}
   .aw-print .no-print{display:none}
   .aw-print-body td,.aw-print-body th{border-color:#999999}
   .aw-print-body a{color:#0050A0}
@@ -142,9 +148,11 @@
 .aw-tpl-empty-l{flex:1 0 100%;font-size:13px;font-weight:500}
 
 /* Оформление в редакторе письма (1.13.11). Лист — всегда светлый, как письмо (и в «Чёрном океане»):
-   токены внутри листа переопределены светлыми значениями; панель и рамка — в теме портала. */
+   токены внутри листа переопределены светлыми значениями; панель и рамка — в теме портала.
+   Новый цветной токен в правилах .aw-doc — добавить и сюда (sheet-theme.test.ts). */
 .aw-doc{background:#FFFFFF;color:#0F172A;color-scheme:light;border-radius:0 0 var(--r-sm) var(--r-sm);
-  --fg:#0F172A;--muted:#64748B;--line-2:#CBD5E1;--fill-2:#F1F5F9;--accent:#007AFF;--accent-ink:#1D4ED8;--accent-soft:#DBEAFE;--high:#B45309;--high-soft:#FEF3C7}
+  --fg:#0F172A;--muted:#64748B;--line-2:#CBD5E1;--fill-2:#F1F5F9;--accent:#007AFF;--accent-ink:#1D4ED8;--accent-soft:#DBEAFE;--high:#B45309;--high-soft:#FEF3C7;
+  --crit:#DC2626;--crit-soft:#FEF2F2}
 .aw-doc::after{content:"";display:table;clear:both}
 .aw-doc img[data-align=left],.aw-doc img[data-align=center],.aw-doc img[data-align=right]{display:block}
 .aw-doc img[data-align=center]{margin:0 auto 8px}

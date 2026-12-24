@@ -7,10 +7,23 @@ export function appTimeZone(): string {
   return process.env.APP_TZ || DEFAULT_TIME_ZONE;
 }
 
+// Форматтер — один на часовой пояс (1.18.2): каждый new Intl.DateTimeFormat занимает память вне кучи Node, которую сборщик
+// мусора не торопится освобождать. Расчёт по тысячам записей с новым форматтером на каждую дату доводил backend до гигабайтов.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(tz: string): Intl.DateTimeFormat {
+  let f = formatters.get(tz);
+  if (!f) {
+    // en-CA форматирует как YYYY-MM-DD.
+    f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+    formatters.set(tz, f);
+  }
+  return f;
+}
+
 /** Дата YYYY-MM-DD в часовом поясе tz. */
 export function todayIso(now: Date = new Date(), tz: string = appTimeZone()): string {
-  // en-CA форматирует как YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  return formatterFor(tz).format(now);
 }
 
 /** Число календарных дней от a до b (b − a), даты YYYY-MM-DD. */
