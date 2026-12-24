@@ -1,4 +1,4 @@
-// Раздел «Другие» целиком или одна папка: карточки реестров по папкам (ADR-0060).
+// Раздел «Другие» целиком или одна папка: карточки реестров по папкам (ADR-0061).
 import { Link } from 'react-router-dom';
 import type { RegisterFolder, RegisterListItem } from '../../api/registers';
 import { folderChain, folderHref, sectionsOf } from './folders';

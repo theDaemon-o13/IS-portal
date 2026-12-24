@@ -289,6 +289,9 @@ model CatalogItem {
   ownerUserId    String?   @map("owner_user_id") @db.Uuid
   /// Только для меток «Получатели уведомлений»: адреса вне портала — для справки, письма портал не отправляет.
   emails         String[]  @default([])
+  /// Только «Сотрудники других структур» (ADR-0060): структура (обязательна в API) и должность; ФИО — в value.
+  orgUnit        String?   @map("org_unit")
+  position       String?
   sortOrder      Int       @default(0) @map("sort_order")
   /// Только «Статусы задач» (релиз 1.2.0, ADR-0022): при переходе в эту колонку вперёд (из колонки левее) обязателен комментарий.
   commentForward Boolean   @default(false) @map("comment_forward")
@@ -412,7 +415,7 @@ model Register {
   /// Мягкое удаление (1.6.1, ADR-0033): событие в deletions; системный реестр не удаляется (CHECK).
   deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(3)
   deletionId           String?   @map("deletion_id") @db.Uuid
-  /// Папка раздела «Другие» (ADR-0060); NULL — прямо в разделе. У системного реестра всегда NULL (CHECK).
+  /// Папка раздела «Другие» (ADR-0061); NULL — прямо в разделе. У системного реестра всегда NULL (CHECK).
   folderId             String?   @map("folder_id") @db.Uuid
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -436,7 +439,7 @@ model Register {
   @@map("registers")
 }
 
-/// Папка реестров раздела «Другие» (ADR-0060): только порядок, доступ не ограничивает. Удаление мягкое,
+/// Папка реестров раздела «Другие» (ADR-0061): только порядок, доступ не ограничивает. Удаление мягкое,
 /// содержимое переходит на уровень выше. Название уникально среди соседей без учёта регистра (индекс в SQL миграции).
 model RegisterFolder {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

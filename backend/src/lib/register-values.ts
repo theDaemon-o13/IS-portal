@@ -8,6 +8,7 @@
 //   Вычисляемое поле (calc), решение другого отдела (decision) и файлы (file — таблица register_record_files)
 //   в values не хранятся никогда.
 
+import { EXTERNAL_STAFF_CATALOG } from './catalogs.js';
 import { TEXT_MAX, textLimit, type FieldSettings } from './field-settings.js';
 import { basisOf, isBasisRule, BASIS_STATE_NAMES, type BasisRule, type SourceRecord } from './link-basis.js';
 import { vulnScore } from './vuln-score.js';
@@ -46,6 +47,8 @@ export interface OptionDef {
   archived: boolean;
   /** Системное значение (множитель формулы, закрытый статус системного реестра). */
   systemKey?: string | null;
+  /** Сотрудник другой структуры: ФИО без структуры — по нему ищут, если такой человек один. */
+  shortLabel?: string;
 }
 
 /**
@@ -114,6 +117,8 @@ export interface FieldDef {
   systemKey?: string | null;
   /** Настройки поля; для текста — многострочность и лимит (lib/field-settings.ts). */
   settings?: FieldSettings;
+  /** Поле «Значение справочника»: код справочника. */
+  catalogCode?: string | null;
 }
 
 export interface UserRef {
@@ -333,25 +338,25 @@ export type TypeChangeKind = 'empty' | 'to_text' | 'from_text';
 
 /**
  * Безопасные смены типа (решение владельца проекта):
- *  А — поле без данных: любой тип, кроме вычисляемого и решения;
- *  Б — число, дата, список, сотрудник → текст (отображаемое значение);
- *  В — текст → число, дата, список, если каждое непустое значение распознаётся.
+ *  А — поле без данных: любой тип, кроме вычисляемого, решения, файла и связи;
+ *  Б — число, дата, список, сотрудник, значение справочника → текст (отображаемое значение);
+ *  В — текст → число, дата, список, сотрудник ИБ или другой структуры, если каждое непустое значение распознаётся.
+ * Для «Значения справочника» важен и справочник: «Сотрудник другой структуры» — это справочник external_staff (ADR-0060).
  */
-export function typeChangeKind(from: FieldType, to: FieldType, hasData: boolean): Result<TypeChangeKind> {
-  if (from === to) return fail('Тип поля не меняется');
+export function typeChangeKind(
+  from: FieldType, to: FieldType, hasData: boolean, catalogs: { from?: string | null; to?: string | null } = {},
+): Result<TypeChangeKind> {
+  if (from === to && (from !== 'catalog' || catalogs.from === catalogs.to)) return fail('Тип поля не меняется');
   if (from === 'calc' || to === 'calc' || from === 'decision' || to === 'decision') {
     return fail('Вычисляемое поле и решение другого отдела нельзя превратить в другой тип и наоборот');
   }
   if (from === 'file' || to === 'file' || from === 'link' || to === 'link') {
     return fail('Поля «Файл» и «Связь с записью» не меняют тип — добавьте новое поле');
   }
-  // Справочник выбирается при создании поля: превратить в «Значение справочника» другое поле нельзя.
-  if (to === 'catalog') return fail('Поле «Значение справочника» нельзя получить сменой типа — добавьте новое поле');
-  if (from === 'catalog' && to !== 'text') return fail('Поле «Значение справочника» можно перевести только в текст');
   if (!hasData) return ok('empty');
   if (to === 'text' && ['number', 'date', 'select', 'user', 'catalog'].includes(from)) return ok('to_text');
-  if (from === 'text' && ['number', 'date', 'select'].includes(to)) return ok('from_text');
-  return fail('Поле с данными можно перевести только в текст или из текста в число, дату или список');
+  if (from === 'text' && (['number', 'date', 'select', 'user'].includes(to) || (to === 'catalog' && catalogs.to === EXTERNAL_STAFF_CATALOG))) return ok('from_text');
+  return fail('Поле с данными можно перевести только в текст или из текста в число, дату, список или сотрудника');
 }
 
 /** Значение при переводе в текст (Б). */
@@ -365,6 +370,23 @@ export function fromText(to: 'number' | 'date' | 'select', v: StoredValue): numb
   if (to === 'number') return parseNumberText(s);
   if (to === 'date') return parseDateText(s);
   return s === '' ? null : s;
+}
+
+/**
+ * Значение справочника по тексту: точная подпись; у сотрудников других структур — ещё и одно ФИО,
+ * только если такой человек в справочнике один. Архивные не предлагаются.
+ */
+export function findOption(field: Pick<FieldDef, 'type' | 'label' | 'options'>, text: string): Result<OptionDef> {
+  const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  const t = norm(text);
+  const live = field.options.filter((o) => !o.archived);
+  const exact = live.find((o) => norm(o.label) === t);
+  if (exact) return ok(exact);
+  const same = live.filter((o) => o.shortLabel !== undefined && norm(o.shortLabel) === t);
+  const [only] = same;
+  if (same.length === 1 && only) return ok(only);
+  if (same.length > 1) return fail(`Найдено несколько сотрудников «${text}» — укажите структуру: «${same[0]?.label ?? ''}»`);
+  return fail(`«${text}» — нет такого значения в ${field.type === 'catalog' ? 'справочнике' : 'списке'} «${field.label}»`);
 }
 
 // ---------- ячейки Excel ----------
@@ -449,9 +471,8 @@ export function parseCell(field: FieldDef, cell: unknown, ctx: ImportContext): R
     }
     case 'select':
     case 'catalog': {
-      const s = String(v).trim().toLowerCase();
-      const opt = field.options.find((o) => !o.archived && o.label.trim().toLowerCase() === s);
-      return opt ? ok(opt.id) : fail(`«${String(v)}» — нет такого значения в ${field.type === 'catalog' ? 'справочнике' : 'списке'} «${field.label}»`);
+      const r = findOption(field, String(v));
+      return r.ok ? ok(r.value.id) : r;
     }
     case 'user': {
       const r = findUser(String(v), ctx.users);

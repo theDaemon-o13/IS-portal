@@ -90,7 +90,7 @@ a.plan-i:hover{background:var(--hover)}
 .dp-f > .form-error{flex:1 0 100%}
 .modal .form-error{margin:8px 0}
 
-/* «Другие» (ADR-0060): дерево папок поверх стилей дерева «Уязвимостей» (vulns.css). */
+/* «Другие» (ADR-0061): дерево папок поверх стилей дерева «Уязвимостей» (vulns.css). */
 .v-crumbs a{color:var(--accent-text);text-decoration:none}
 .v-crumbs a:hover{text-decoration:underline}
 .reg-root:has(> .reg-show){grid-template-columns:minmax(0,1fr)}

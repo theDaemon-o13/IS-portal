@@ -11,7 +11,7 @@ import * as structure from './structure.service.js';
 
 const N = `П${Date.now().toString(36)}`;
 
-describe('папки реестров (ADR-0060)', () => {
+describe('папки реестров (ADR-0061)', () => {
   it('реестр создаётся в папке и без неё, перемещается; журнал пишет путь', () =>
     inTx(async (tx) => {
       const x = await makeRegister(tx);

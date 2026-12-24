@@ -1,4 +1,4 @@
-// Дерево раздела «Другие» (ADR-0060): папки, реестры в них, реестры без папки и свёрнутая ветка «Системные».
+// Дерево раздела «Другие» (ADR-0061): папки, реестры в них, реестры без папки и свёрнутая ветка «Системные».
 import { useEffect, useState } from 'react';
 import type { Me } from '../../api/client';
 import type { RegisterDetail, RegisterFolder, RegisterListItem } from '../../api/registers';

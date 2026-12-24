@@ -734,6 +734,77 @@ describe('Excel', () => {
   });
 });
 
+describe('Сотрудник ИБ и сотрудник другой структуры (ADR-0060)', () => {
+  it('справочник → поле → запись; «Новый тип» — весь список с причинами; многострочное — причина сразу; текст → сотрудник', async () => {
+    const who = `Петров Пётр ${RUN}`;
+    await ui.goto('/settings/catalogs?c=external_staff');
+    const staffForm = `document.querySelector('form.cat-add')`;
+    await ui.waitFor(`!!${staffForm}`, 'форма справочника');
+    await ui.type($.field('ФИО', staffForm), who);
+    await ui.type($.field('Структура', staffForm), 'Казначейство');
+    await ui.type($.field('Должность', staffForm), 'Аналитик');
+    await act('Добавить', staffForm, 'POST', '/catalogs/external_staff/items', 201);
+    await ui.waitFor(`document.querySelector('table.cat-tbl tbody')?.textContent.includes(${JSON.stringify(who)})`, 'сотрудник в справочнике');
+
+    const reg = await makeRegister('сотрудники', [{ label: 'Источник', type: 'text' }, { label: 'Пустое', type: 'text' }, { label: 'Длинное', type: 'text', settings: { text: { multiline: true } } }]);
+    await openReg(reg, 'fields');
+    const names = (expr) => ui.evaluate(`[...${expr}.options].map((o) => o.textContent.split(' — ')[0])`);
+    const inAdd = await names($.field('Тип', addForm));
+    await addField('Заявитель', 'staff');
+    await ui.waitFor(`${addForm}.querySelector('[data-testid=staff-hint]')?.textContent.includes('Сотрудники других структур')`, 'подсказка о справочнике');
+    const sent = await submitField('Заявитель');
+    assert.deepEqual([JSON.parse(sent.body).type, JSON.parse(sent.body).catalogCode], ['catalog', 'external_staff']);
+    assert.match(await ui.text(fieldRow('Заявитель')), /Сотрудник другой структуры/);
+
+    const staff = (await api('GET', '/api/v1/catalogs/external_staff/items')).items.find((i) => i.value === who);
+    const full = await api('GET', `/api/v1/registers/${reg.id}`);
+    await makeRecord(full, { Наименование: 'Заявка', Источник: who });
+    await openReg(reg, 'records');
+    await ui.click(recRow('Заявка'));
+    await ui.waitFor(`!!${drawer}`, 'карточка');
+    await ui.select(cardInput('Заявитель'), staff.id);
+    await act('Сохранить', drawer, 'PATCH', '/register-records/');
+    await ui.waitFor(`${recRow('Заявка')}?.textContent.includes(${JSON.stringify(`${who}, Казначейство`)})`, '«ФИО, структура» в таблице');
+
+    // Один список в обоих местах; недоступные видны с причиной.
+    await openReg(reg, 'fields');
+    await openField('Источник');
+    await ui.click($.button('Сменить тип', fieldDrawer));
+    const typeSel = `${fieldDrawer}.querySelector('.type-change select')`;
+    await ui.waitFor(`!!${fieldDrawer}.querySelector('.type-change select')`, 'список типов');
+    assert.deepEqual(await names(typeSel), inAdd);
+    assert.deepEqual(await ui.evaluate(`[...${typeSel}.options].filter((o) => o.disabled).map((o) => o.textContent)`), [
+      'Текст — сейчас', 'Вычисляемое — только новым полем', 'Решение другого отдела — только новым полем', 'Значение справочника — поле заполнено', 'Файл — только новым полем', 'Связь с записью — только новым полем',
+    ]);
+    await ui.select(typeSel, 'staff');
+    await ui.waitFor(`${fieldDrawer}.querySelector('.type-change table')?.textContent.includes(${JSON.stringify(`${who}, Казначейство`)})`, 'предпросмотр «было → станет»');
+    const m = ui.mark();
+    await ui.click(`[...${fieldDrawer}.querySelectorAll('.type-change button')].find((b) => b.textContent.startsWith('Сменить тип'))`);
+    assert.equal((await ui.request(m, 'POST', '/type')).status, 200);
+    await ui.waitFor(`${fieldRow('Источник')}?.textContent.includes('Сотрудник другой структуры')`, 'тип изменён');
+    await closeField();
+
+    await openField('Длинное');
+    await ui.click($.button('Сменить тип', fieldDrawer));
+    await ui.waitFor(`${fieldDrawer}.querySelector('.type-change [role=alert]')?.textContent.includes('Многострочный текст')`, 'причина видна сразу');
+    await ui.click($.button('Отмена', fieldDrawer));
+    await closeField();
+
+    // Пустое поле — можно и в «Значение справочника», с выбором справочника.
+    await openField('Пустое');
+    await ui.click($.button('Сменить тип', fieldDrawer));
+    await ui.waitFor(`!!${fieldDrawer}.querySelector('.type-change select')`, 'список типов');
+    await ui.select(typeSel, 'catalog');
+    await ui.select(`${fieldDrawer}.querySelectorAll('.type-change select')[1]`, 'systems');
+    await ui.waitFor(`${fieldDrawer}.querySelector('.type-change .note')?.textContent.includes('Изменится записей: 0')`, 'предпросмотр');
+    const m2 = ui.mark();
+    await ui.click(`[...${fieldDrawer}.querySelectorAll('.type-change button')].find((b) => b.textContent.startsWith('Сменить тип'))`);
+    assert.equal((await ui.request(m2, 'POST', '/type')).status, 200);
+    await ui.waitFor(`${fieldRow('Пустое')}?.textContent.includes('Значение справочника')`, 'тип изменён');
+    await closeField();
+  });
+});
+
 describe('Смена типа и архив поля', () => {
   it('панель поля: число → текст с предпросмотром; архив поля с данными; удаление поля без данных; архив реестра', async () => {
     const reg = await makeRegister('тип', [{ label: 'Баллы', type: 'number' }, { label: 'Комментарий ДИКТ', type: 'text' }]);

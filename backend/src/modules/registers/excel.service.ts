@@ -7,6 +7,7 @@ import ExcelJS from 'exceljs';
 import { createManyChunked, updateRecordValues, type RecordValuesUpdate } from '../../lib/bulk.js';
 import { BULK_TX, withTx, type Db } from '../../lib/db.js';
 import { AppError, badRequest, conflict, notFound } from '../../lib/errors.js';
+import { EXTERNAL_STAFF_CATALOG } from '../../lib/catalogs.js';
 import { textLimit } from '../../lib/field-settings.js';
 import {
   cellPrimitive,
@@ -62,9 +63,11 @@ const TYPE_HELP: Record<string, string> = {
   link: 'Записи связанного реестра через «;»: по ключу импорта или заголовку (например, имя хоста) либо «#номер».',
 };
 const TYPE_NAME: Record<string, string> = {
-  text: 'Текст', number: 'Число', date: 'Дата', select: 'Список', user: 'Сотрудник', calc: 'Вычисляемое', decision: 'Решение другого отдела',
+  text: 'Текст', number: 'Число', date: 'Дата', select: 'Список', user: 'Сотрудник ИБ', calc: 'Вычисляемое', decision: 'Решение другого отдела',
   catalog: 'Значение справочника', file: 'Файл', link: 'Связь с записью',
 };
+/** «Сотрудник другой структуры» (ADR-0060). */
+const staff = (f: FieldMeta) => f.type === 'catalog' && f.catalogCode === EXTERNAL_STAFF_CATALOG;
 
 /**
  * Записи реестров, на которые ссылаются поля «Связь с записью»: ключ → id. Ключи — «#номер», заголовок
@@ -235,8 +238,8 @@ export async function exportRegister(db: Db, registerId: string, opts: ExportOpt
   for (const f of fields) {
     help.addRow([
       f.label,
-      TYPE_NAME[f.type] ?? f.type,
-      TYPE_HELP[f.type] ?? '',
+      staff(f) ? 'Сотрудник другой структуры' : TYPE_NAME[f.type] ?? f.type,
+      staff(f) ? 'Сотрудник из справочника «Сотрудники других структур» в виде «ФИО, структура». Можно указать только ФИО, если такой человек в справочнике один.' : TYPE_HELP[f.type] ?? '',
       f.type === 'select' || f.type === 'catalog'
         ? f.options.filter((o) => !o.archived).map((o) => o.label).join('; ')
         : f.type === 'text' ? `До ${textLimit(f.settings)} символов${f.settings.text?.multiline ? ', можно с переносами строк' : ''}` : '',
@@ -248,7 +251,7 @@ export async function exportRegister(db: Db, registerId: string, opts: ExportOpt
     '1. Строки обновляют записи по колонке ID; пустой ID — новая запись.',
     '2. Пустая ячейка не меняет значение. Очистить поле можно в карточке записи на портале.',
     '3. Серые колонки — только для чтения: вычисляемые сроки, решения другого отдела и файлы при импорте не меняются.',
-    '4. Сотрудник: «ФИО (логин)». Только ФИО — если такое имя у единственного сотрудника, иначе ошибка.',
+    '4. Сотрудник ИБ: «ФИО (логин)». Только ФИО — если такое имя у единственного сотрудника, иначе ошибка.',
     '5. Перед применением портал показывает предпросмотр: что добавится, что изменится, строки с ошибками.',
   ]) help.addRow([line]);
   const key = importKeyField(reg);

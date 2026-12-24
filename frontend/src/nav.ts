@@ -43,7 +43,7 @@ export const NAV: NavItem[] = [
   { path: '/tasks', title: 'Задачи', icon: 'tasks', perm: 'ib.work', group: 'work' },
   { path: '/vulns', title: 'Уязвимости', icon: 'bug', perm: 'ib.work', group: 'registers' },
   { path: '/assets', title: 'Активы', icon: 'assets', perm: 'ib.work', group: 'registers' },
-  // Свои разделы (1.18.0): те же записи системных реестров. Остальные реестры — в «Других», по папкам (ADR-0060).
+  // Свои разделы (1.18.0): те же записи системных реестров. Остальные реестры — в «Других», по папкам (ADR-0061).
   { path: '/incidents', title: 'Инциденты', icon: 'incident', perm: 'ib.work', group: 'registers' },
   { path: '/risks', title: 'Реестр рисков', icon: 'risk', perm: 'ib.work', group: 'registers' },
   { path: '/registers', title: 'Другие реестры', short: 'Другие', icon: 'builder', perm: 'ib.work', group: 'registers' },

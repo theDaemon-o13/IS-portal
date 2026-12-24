@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RegisterDetail, RegisterRecord } from '../../api/registers';
 import { cellDraft, cellError, inlineEditable, monthLabel, nextCell, parseHidden } from './logic';
-import { changedValues, deadlineChip, deadlineFieldOf, describeFilter, describeRule, filterFromParams, draftOf, formatCalc, optionTone, pinOffsets, toApiValue, typeTargets, visibleColumns } from './logic';
+import { changedValues, deadlineChip, deadlineFieldOf, describeFilter, describeRule, filterFromParams, draftOf, formatCalc, optionTone, pinOffsets, toApiValue, TYPE_CHOICES, TYPE_NAMES, choiceName, choiceOf, choiceTarget, fieldCatalogs, visibleColumns } from './logic';
 
 const field = (id: string, label: string, type: RegisterDetail['fields'][number]['type'], extra: Partial<RegisterDetail['fields'][number]> = {}) => ({
   id, label, type, sortOrder: 0, analyticsRole: null, isTitle: false, isStatus: false, isImportKey: false, calcRule: null, archived: false, version: 1, systemKey: null, catalogCode: null, linkRegisterId: null, settings: {}, options: [], ...extra,
@@ -55,10 +55,15 @@ describe('логика реестров', () => {
     expect(optionTone({ ...o, systemKey: null })).toBeNull();
   });
 
-  it('безопасные смены типа', () => {
-    expect(typeTargets('number')).toEqual(['text', 'date', 'select', 'user']);
-    expect(typeTargets('text')).toEqual(['number', 'date', 'select', 'user']);
-    expect(typeTargets('calc')).toEqual([]);
+  it('список типов: все типы и «Сотрудник другой структуры», который хранится как справочник', () => {
+    expect([...TYPE_CHOICES].sort()).toEqual([...Object.keys(TYPE_NAMES), 'staff'].sort());
+    expect(TYPE_CHOICES.map(choiceName).slice(4, 6)).toEqual(['Сотрудник ИБ', 'Сотрудник другой структуры']);
+    expect(choiceOf('catalog', 'external_staff')).toBe('staff');
+    expect(choiceOf('catalog', 'systems')).toBe('catalog');
+    expect(choiceTarget('staff')).toEqual({ to: 'catalog', catalogCode: 'external_staff' });
+    expect(choiceTarget('catalog', 'systems')).toEqual({ to: 'catalog', catalogCode: 'systems' });
+    expect(choiceTarget('user', 'systems')).toEqual({ to: 'user' });
+    expect(fieldCatalogs([{ code: 'systems', kind: 'values' }, { code: 'external_staff', kind: 'values' }, { code: 'mail_rules', kind: 'mail_rules' }]).map((c) => c.code)).toEqual(['systems']);
   });
 
   it('в PATCH уходят только изменённые неархивные поля; пустое — очистить', () => {

@@ -7,11 +7,10 @@ import { useAction } from '../settings/useAction';
 import { CompareSettings } from './CompareSettings';
 import { FieldDrawer } from './FieldDrawer';
 import { BasisRuleEditor, CalcRuleEditor } from './FieldEditors';
-import { ALLOWED_ROLES, describeRule, ROLE_NAMES, TYPE_NAMES } from './logic';
+import { ALLOWED_ROLES, choiceName, choiceOf, choiceTarget, describeRule, EXTERNAL_STAFF, fieldCatalogs as catalogsForFields, ROLE_NAMES, TYPE_CHOICES, typeName, type TypeChoice } from './logic';
+import { StaffHint } from './StaffHint';
 import { rkeys } from './keys';
 import { Select } from '../../components/Select';
-
-const ALL_TYPES = Object.keys(TYPE_NAMES) as FieldType[];
 
 /** Щелчок по списку или стрелкам не открывает панель поля. */
 const stop = (e: MouseEvent) => e.stopPropagation();
@@ -26,8 +25,7 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
   const regName = (id: string | null) => regs.data?.items.find((r) => r.id === id)?.name ?? 'реестр';
   // Для «Значения справочника» — обычные справочники значений (не статусы, правила почты и метки получателей).
   const catalogs = useQuery({ queryKey: ['settings', 'catalogs'], queryFn: settingsApi.catalogs });
-  // «Виды отсутствия» (1.15.0) — только для графика дежурств, полю реестра не нужны.
-  const fieldCatalogs = (catalogs.data?.items ?? []).filter((c) => c.kind === 'values' && c.code !== 'notify_recipients' && c.code !== 'duty_absence_kinds');
+  const fieldCatalogs = catalogsForFields(catalogs.data?.items ?? []);
   const catalogName = (code: string | null) => catalogs.data?.items.find((c) => c.code === code)?.name ?? code ?? '';
 
   const invalidate = [rkeys.detail(reg.id), rkeys.records(reg.id), rkeys.list, rkeys.analytics(reg.id)];
@@ -58,7 +56,8 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
     if (f.type === 'calc') return describeRule(reg, f);
     if (f.type === 'file') return 'Файлы по правилам хранения портала · sha256 и дата загрузки в карточке';
     if (f.type === 'link') return `Записи реестра «${regName(f.linkRegisterId)}»`;
-    if (f.type === 'user') return 'Справочник сотрудников';
+    if (f.type === 'user') return 'Пользователи портала с доступом к разделам ИБ';
+    if (f.type === 'catalog' && f.catalogCode === EXTERNAL_STAFF) return 'Справочник «Сотрудники других структур»: ФИО и структура';
     if (f.type === 'catalog') return `Справочник «${catalogName(f.catalogCode)}» · значения правятся в настройках`;
     if (f.type === 'select' || f.type === 'decision') {
       const live = f.options.filter((o) => !o.archived);
@@ -95,7 +94,7 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
                     </div>
                   </td>
                   <td>
-                    <span className="type">{TYPE_NAMES[f.type]}</span>
+                    <span className="type">{typeName(f)}</span>
                     {(f.type === 'calc' || f.type === 'decision') && <span className="lock" title="Только для чтения в форме и при импорте"> <LockIcon /></span>}
                     {f.settings.lock && <span className="chip" title={f.settings.lock.mode === 'reason' ? 'При фиксирующих статусах меняется только с причиной' : 'При фиксирующих статусах не меняется'}>{f.settings.lock.mode === 'reason' ? 'с причиной' : 'фиксируется'}</span>}
                     {f.settings.text?.multiline && <span className="chip" title="Многострочный текст: в карточке от 6 строк, до 20 000 символов">многострочный</span>}
@@ -127,11 +126,11 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
         <form className="field-form add-field" onSubmit={submitAdd}>
           <label>Название поля<input className="inp" required placeholder="Например: Источник выявления" value={add.label} onChange={(e) => setAdd({ ...add, label: e.target.value })} /></label>
           <label>Тип
-            <Select className="inp" value={add.type} onChange={(e) => {
-              const type = e.target.value as FieldType;
-              setAdd({ ...add, type, role: '', rule: null, catalogCode: type === 'catalog' ? (add.catalogCode || fieldCatalogs.find((c) => c.code === 'systems')?.code || '') : '' });
+            <Select className="inp" value={choiceOf(add.type, add.catalogCode)} onChange={(e) => {
+              const t = choiceTarget(e.target.value as TypeChoice, fieldCatalogs.find((c) => c.code === 'systems')?.code);
+              setAdd({ ...add, type: t.to, role: '', rule: null, catalogCode: t.catalogCode ?? '' });
             }}>
-              {ALL_TYPES.map((t) => <option key={t} value={t}>{TYPE_NAMES[t]}</option>)}
+              {TYPE_CHOICES.map((t) => <option key={t} value={t}>{choiceName(t)}</option>)}
             </Select>
           </label>
           {add.type === 'link' ? (
@@ -148,6 +147,8 @@ export function FieldsTab({ reg, canManage }: { reg: RegisterDetail; canManage: 
                 <option value="basis">Статус основания (сверка с разрешениями)</option>
               </Select>
             </label>
+          ) : add.type === 'user' || add.catalogCode === EXTERNAL_STAFF ? (
+            <StaffHint external={add.type !== 'user'} />
           ) : add.type === 'catalog' ? (
             <label>Справочник
               <Select className="inp" required value={add.catalogCode} onChange={(e) => setAdd({ ...add, catalogCode: e.target.value })}>

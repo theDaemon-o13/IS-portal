@@ -1,4 +1,4 @@
-// Дерево папок раздела «Другие» (ADR-0060): без компонентов — для страницы, окон и тестов.
+// Дерево папок раздела «Другие» (ADR-0061): без компонентов — для страницы, окон и тестов.
 import type { RegisterFolder, RegisterListItem } from '../../api/registers';
 import { isSectionKey } from './sections';
 

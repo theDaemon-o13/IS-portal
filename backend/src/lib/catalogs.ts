@@ -21,6 +21,7 @@ export const CATALOGS = [
   { code: 'document_types', name: 'Типы документов', description: 'Реестр внутренних документов ИБ', kind: 'values', hasColor: false },
   { code: 'notify_recipients', name: 'Получатели уведомлений', description: 'Метки получателей событий автоматизаций: пользователи портала и e-mail', kind: 'values', hasColor: false },
   { code: 'duty_absence_kinds', name: 'Виды отсутствия', description: 'Дежурство SOC: отпуск, командировка, больничный — дата отсутствия закрыта для смен', kind: 'values', hasColor: false },
+  { code: 'external_staff', name: 'Сотрудники других структур', description: 'Поля реестров «Сотрудник другой структуры»: люди без входа в портал — ФИО, структура, должность', kind: 'values', hasColor: false },
 ] as const satisfies readonly CatalogDef[];
 
 export type CatalogCode = (typeof CATALOGS)[number]['code'];
@@ -33,6 +34,10 @@ export const SYSTEMS_CATALOG = 'systems';
 export const DOCUMENT_TYPES_CATALOG = 'document_types';
 /** Виды отсутствия дежурных (1.15.0): отсутствие ссылается на значение по id. */
 export const DUTY_ABSENCE_CATALOG = 'duty_absence_kinds';
+/** Люди вне портала (ADR-0060): тип поля «Сотрудник другой структуры» — поле «Значение справочника» с этим справочником. */
+export const EXTERNAL_STAFF_CATALOG = 'external_staff';
+/** Подпись сотрудника другой структуры: «ФИО, структура». Структуры нет только у заведённых версией до ADR-0060 после отката. */
+export const staffLabel = (fullName: string, orgUnit: string | null) => (orgUnit ? `${fullName}, ${orgUnit}` : fullName);
 /** Метка «Владелец системы»: участников нет, получатель — владелец системы записи. */
 export const SYSTEM_OWNER_KEY = 'system_owner';
 

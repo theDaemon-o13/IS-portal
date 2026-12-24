@@ -18,6 +18,7 @@ import {
   type UserRef,
   type Values,
 } from '../../lib/register-values.js';
+import { EXTERNAL_STAFF_CATALOG, staffLabel } from '../../lib/catalogs.js';
 import { lockedFields, readSettings, type FieldSettings, type LockMode } from '../../lib/field-settings.js';
 import { basisOf, basisText, isBasisRule, type BasisResult } from '../../lib/link-basis.js';
 import { daysBetween, todayIso } from '../../lib/today.js';
@@ -70,7 +71,7 @@ export interface RegisterDef {
   version: number;
   /** Системный реестр: vulns — реестр уязвимостей. */
   systemKey: string | null;
-  /** Папка раздела «Другие»; null — прямо в разделе (ADR-0060). */
+  /** Папка раздела «Другие»; null — прямо в разделе (ADR-0061). */
   folderId: string | null;
   /** Все неудалённые поля, включая архивные, по порядку. */
   fields: FieldMeta[];
@@ -126,7 +127,9 @@ export async function loadRegister(db: Db, id: string): Promise<RegisterDef> {
       // У поля «Значение справочника» варианты — значения справочника (правятся в настройках).
       options: f.catalog
         ? f.catalog.items.map((i) => ({
-          id: i.id, label: i.value, isClosed: false, archived: i.archivedAt !== null, sortOrder: i.sortOrder, version: i.version, systemKey: null,
+          id: i.id, label: f.catalogCode === EXTERNAL_STAFF_CATALOG ? staffLabel(i.value, i.orgUnit) : i.value,
+          ...(f.catalogCode === EXTERNAL_STAFF_CATALOG ? { shortLabel: i.value } : {}),
+          isClosed: false, archived: i.archivedAt !== null, sortOrder: i.sortOrder, version: i.version, systemKey: null,
         }))
         : f.options.map((o) => ({
           id: o.id, label: o.label, isClosed: o.isClosed, archived: o.archivedAt !== null, sortOrder: o.sortOrder, version: o.version,
@@ -253,6 +256,16 @@ export async function loadUsers(db: Db, ids?: Iterable<string>): Promise<Map<str
     select: { id: true, login: true, fullName: true, isActive: true },
   });
   return new Map(rows.map((u) => [u.id, u]));
+}
+
+/** Подпись значения справочника изменилась — обновить поиск у записей, где оно выбрано. */
+export async function recomputeSearchForCatalogItem(db: Db, catalogCode: string, itemId: string): Promise<void> {
+  const fields = await db.registerField.findMany({ where: { type: 'catalog', catalogCode, deletedAt: null, register: { deletedAt: null } }, select: { id: true, registerId: true } });
+  const byRegister = new Map<string, string[]>();
+  for (const f of fields) byRegister.set(f.registerId, [...(byRegister.get(f.registerId) ?? []), f.id]);
+  for (const [registerId, fieldIds] of byRegister) {
+    await recomputeSearch(db, await loadRegister(db, registerId), { OR: fieldIds.map((id) => ({ values: { path: [id], equals: itemId } })) });
+  }
 }
 
 /** Кому можно назначить запись: активные сотрудники ИБ. */

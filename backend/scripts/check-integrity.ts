@@ -479,7 +479,7 @@ async function main() {
   }
   console.log(`ℹ ответственные лица: дублей в одной версии документа — ${dupDocs.size ? `в документах ${[...dupDocs].sort((x, y) => x - y).map((n) => `#${n}`).join(', ')} (добавлены до 1.6.7, не исправляются)` : 'нет'}`);
 
-  // Папки реестров (ADR-0060): каждая доходит до корня без цикла и не лежит в удалённой; реестры — только в живых папках.
+  // Папки реестров (ADR-0061): каждая доходит до корня без цикла и не лежит в удалённой; реестры — только в живых папках.
   const folderPrivs = await prisma.$queryRaw<{ ok: boolean }[]>`
     SELECT bool_and(has_table_privilege('ibportal_app', 'public.register_folders', p)) AS ok FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE']) AS p`;
   check(folderPrivs[0]?.ok === true, 'ibportal_app: SELECT, INSERT, UPDATE на register_folders');
