@@ -8,6 +8,7 @@ type Res<P extends keyof paths, M extends keyof paths[P], S extends number = 200
 type Body<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extends { requestBody?: infer B } ? JsonOf<NonNullable<B>> : never;
 
 export type RegisterListItem = Res<'/api/v1/registers', 'get'>['items'][number];
+export type RegisterFolder = Res<'/api/v1/register-folders', 'get'>['items'][number];
 export type RegisterDetail = Res<'/api/v1/registers/{id}', 'get'>;
 export type RegisterField = RegisterDetail['fields'][number];
 export type FieldOption = RegisterField['options'][number];
@@ -129,6 +130,12 @@ export const registersApi = {
   update: (id: string, body: Body<'/api/v1/registers/{id}', 'patch'>) => request<RegisterDetail>('PATCH', `/api/v1/registers/${id}`, body),
   archive: (id: string, version: number) => request<RegisterDetail>('POST', `/api/v1/registers/${id}/archive`, { version }),
   restore: (id: string, version: number) => request<RegisterDetail>('POST', `/api/v1/registers/${id}/restore`, { version }),
+
+  folders: () => request<Res<'/api/v1/register-folders', 'get'>>('GET', '/api/v1/register-folders'),
+  createFolder: (body: Body<'/api/v1/register-folders', 'post'>) => request<RegisterFolder>('POST', '/api/v1/register-folders', body),
+  updateFolder: (id: string, body: Body<'/api/v1/register-folders/{id}', 'patch'>) => request<RegisterFolder>('PATCH', `/api/v1/register-folders/${id}`, body),
+  deleteFolder: (id: string, version: number) =>
+    request<Res<'/api/v1/register-folders/{id}/delete', 'post'>>('POST', `/api/v1/register-folders/${id}/delete`, { version }),
 
   addField: (registerId: string, body: NewField) => request<RegisterDetail>('POST', `/api/v1/registers/${registerId}/fields`, body),
   updateField: (id: string, body: FieldPatch) => request<RegisterDetail>('PATCH', `/api/v1/register-fields/${id}`, body),

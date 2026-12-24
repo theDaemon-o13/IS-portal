@@ -9,7 +9,7 @@ export type SectionKey = keyof typeof SECTION_REGISTERS;
 
 export const isSectionKey = (k: string | null | undefined): k is SectionKey => k === 'incidents' || k === 'risks';
 
-/** Новый адрес вместо «Конструктора»; null — реестр остаётся в нём. */
+/** Новый адрес вместо «Других»; null — реестр остаётся там. */
 export function sectionPath(systemKey: string | null | undefined, tab: RegTab = 'records'): string | null {
   return isSectionKey(systemKey) ? `${SECTION_REGISTERS[systemKey].path}${tab === 'records' ? '' : `/${tab}`}` : null;
 }

@@ -176,7 +176,7 @@ export interface TasksPlace {
   nodeName?: (id: string) => string | undefined;
 }
 
-/** Параметры адреса без потери хеша: выбранный реестр «Конструктора» — в хеше. */
+/** Параметры адреса без потери хеша: выбранный реестр раздела «Другие» — в хеше. */
 function useParamsKeepHash() {
   const [params] = useSearchParams();
   const navigate = useNavigate();

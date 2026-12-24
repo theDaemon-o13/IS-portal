@@ -331,7 +331,7 @@ describe('Раздел «Уязвимости»', () => {
       await ui.click(button('Импорт скана'));
       await ui.waitFor(`!!${dialog('Импорт скана')}`, 'окно импорта');
       await ui.setFiles('[role=dialog] input[type=file]', [websiteFile]);
-      await ui.waitFor(`document.querySelector('[role=dialog] .note[role=alert]')?.textContent.includes('Добавить тип Website в группу может сотрудник с правом «Конструктор реестров»')`, 'сообщение без права');
+      await ui.waitFor(`document.querySelector('[role=dialog] .note[role=alert]')?.textContent.includes('Добавить тип Website в группу может сотрудник с правом «Реестры: создание и настройка полей»')`, 'сообщение без права');
       assert.ok(!(await ui.evaluate(`!!${startsWith('Добавить тип', "document.querySelector('[role=dialog]')")}`)), 'без права кнопки нет');
       assert.equal(await ui.evaluate(`${button('Продолжить', "document.querySelector('[role=dialog]')")}.disabled`), true, 'узел не выбран');
       await ui.select(q('[role=dialog] select[aria-label="Узел"]'), win.id);

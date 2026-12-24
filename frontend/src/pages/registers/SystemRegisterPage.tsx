@@ -1,5 +1,5 @@
 // «Инциденты» и «Реестр рисков» (1.18.0): свои разделы над записями системных реестров. Записи, номера, решения ОУР и
-// история — те же, что были в «Конструкторе»; новых данных раздел не заводит.
+// история — те же, что были в «Конструкторе реестров»; новых данных раздел не заводит.
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import type { Me } from '../../api/client';
