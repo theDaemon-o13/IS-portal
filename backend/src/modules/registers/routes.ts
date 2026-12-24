@@ -32,6 +32,8 @@ const IdParams = z.object({ id: z.string().uuid() });
 const Version = z.object({ version: z.number().int().positive() });
 const Direction = z.object({ direction: z.enum(['up', 'down']) });
 const FieldType = z.enum(FIELD_TYPES);
+/** Новый тип; catalogCode — только для «Значения справочника» («Сотрудник другой структуры» — external_staff). */
+const TypeTarget = { to: FieldType, catalogCode: z.string().max(64).optional() };
 const Role = z.enum(ANALYTICS_ROLES);
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const IMPORT_BODY_LIMIT = 25 * 1024 * 1024;
@@ -406,19 +408,33 @@ export const registerRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }>
     schema: { tags: ['register-fields'], summary: 'Удалить поле без данных', params: IdParams, body: Version, response: { 200: RegisterDetail, ...errors } },
   }, async (request) => asDetail(await structure.deleteField(db, actorOf(request), request.params.id, request.body.version)));
 
+  app.get('/register-fields/:id/type-options', {
+    preHandler: manage,
+    schema: {
+      tags: ['register-fields'], summary: 'Весь список типов для поля: доступные и причина недоступности остальных', params: IdParams,
+      response: {
+        200: z.object({
+          filled: z.number().int(), blocked: z.string().nullable(),
+          targets: z.array(z.object({ to: FieldType, catalogCode: z.string().nullable(), reason: z.enum(['current', 'has_data', 'new_field']).nullable() })),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => structure.typeOptions(db, request.params.id));
+
   app.post('/register-fields/:id/type/preview', {
     preHandler: manage,
     schema: {
       tags: ['register-fields'], summary: 'Предпросмотр смены типа: сколько записей изменится', params: IdParams,
-      body: z.object({ to: FieldType }), response: { 200: TypePreview, ...errors },
+      body: z.object(TypeTarget), response: { 200: TypePreview, ...errors },
     },
-  }, async (request) => structure.previewTypeChange(db, request.params.id, request.body.to));
+  }, async (request) => structure.previewTypeChange(db, request.params.id, request.body));
 
   app.post('/register-fields/:id/type', {
     preHandler: manage,
     schema: {
       tags: ['register-fields'], summary: 'Сменить тип поля (после предпросмотра)', params: IdParams,
-      body: Version.extend({ to: FieldType }), response: { 200: RegisterDetail, ...errors },
+      body: Version.extend(TypeTarget), response: { 200: RegisterDetail, ...errors },
     },
   }, async (request) => asDetail(await structure.applyTypeChange(db, actorOf(request), request.params.id, request.body)));
 

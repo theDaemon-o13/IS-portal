@@ -187,7 +187,7 @@ describe('события автоматизаций → задачи', () => {
       await x.reload();
       await vuln(tx, x, 'S', { [x.vf.system.id]: sys.id });
       await expectCode(catalogs.deleteItem(tx, x.actor, sys.id, sys.version), 'IN_USE');
-      // Поле «Значение справочника»: справочник обязателен и не любой; в него не превратить другое поле.
+      // Поле «Значение справочника»: справочник обязателен и не любой, при смене типа — тоже.
       await expectCode(structure.addField(tx, x.actor, x.reg.id, { label: 'Ещё система', type: 'catalog' }), 'NO_CATALOG');
       await expectCode(structure.addField(tx, x.actor, x.reg.id, { label: 'Метка', type: 'catalog', catalogCode: RECIPIENTS_CATALOG }), 'NO_CATALOG');
       const reg = await structure.addField(tx, x.actor, x.reg.id, { label: 'Тип документа', type: 'catalog', catalogCode: 'document_types' });
@@ -195,9 +195,10 @@ describe('события автоматизаций → задачи', () => {
       expect(docField.options.map((o) => o.label)).toContain('Политика');
       await expectCode(structure.addOption(tx, x.actor, docField.id, { label: 'Своё' }), 'NO_OPTIONS');
       const own = must((await structure.addField(tx, x.actor, x.reg.id, { label: 'Заметка', type: 'text' })).fields.find((f) => f.label === 'Заметка'));
-      await expectCode(structure.previewTypeChange(tx, own.id, 'catalog'), 'TYPE_CHANGE_FORBIDDEN');
+      await expectCode(structure.previewTypeChange(tx, own.id, { to: 'catalog' }), 'NO_CATALOG');
+      await expectCode(structure.previewTypeChange(tx, own.id, { to: 'catalog', catalogCode: RECIPIENTS_CATALOG }), 'NO_CATALOG');
       // «Значение справочника» → текст можно (подпись значения).
-      expect((await structure.previewTypeChange(tx, docField.id, 'text')).kind).toBe('empty');
+      expect((await structure.previewTypeChange(tx, docField.id, { to: 'text' })).kind).toBe('empty');
     }));
 });
 

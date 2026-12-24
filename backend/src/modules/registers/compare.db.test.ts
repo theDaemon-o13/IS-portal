@@ -47,7 +47,7 @@ describe('настройки сравнения', () => {
       expect([reg.compareKeyFieldIds, reg.compareScopeFieldIds]).toEqual([[x.f.title, x.f.score], [x.f.level]]);
       const score = must(reg.fields.find((f) => f.id === x.f.score));
       await expectCode(structure.setFieldArchived(tx, x.actor, x.f.score, score.version, true), 'COMPARE_FIELD');
-      await expectCode(structure.previewTypeChange(tx, x.f.score, 'text'), 'COMPARE_FIELD');
+      await expectCode(structure.previewTypeChange(tx, x.f.score, { to: 'text' }), 'COMPARE_FIELD');
     }));
 });
 

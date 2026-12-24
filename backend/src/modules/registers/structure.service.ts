@@ -1,13 +1,15 @@
 // Структура реестров (право registers.manage): реестры, поля, варианты списков, смена типа поля.
 import { renameSystemChain } from '../tasks/system-chains.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import { RECIPIENTS_CATALOG } from '../../lib/catalogs.js';
+import { EXTERNAL_STAFF_CATALOG, RECIPIENTS_CATALOG, staffLabel } from '../../lib/catalogs.js';
 import { withTx, type Db } from '../../lib/db.js';
 import { AppError, badRequest, conflict, notFound, versionConflict } from '../../lib/errors.js';
 import { checkConfirmName, checkTextReason, createDeletion } from '../trash/service.js';
 import {
   ALLOWED_ROLES,
   displayValue,
+  findOption,
+  findUser,
   fromText,
   toText,
   isDueRule,
@@ -25,6 +27,7 @@ import { isBasisRule, type BasisRule } from '../../lib/link-basis.js';
 import { auditSettings, ensureVersioned, trimmed, type Actor } from '../settings/common.js';
 import {
   assertNotArchived,
+  assignableUsers,
   calcDependents,
   fieldHasData,
   loadRegister,
@@ -38,9 +41,11 @@ import {
 } from './definition.js';
 
 const TYPE_NAMES: Record<FieldType, string> = {
-  text: 'Текст', select: 'Список', number: 'Число', date: 'Дата', user: 'Сотрудник', calc: 'Вычисляемое', decision: 'Решение другого отдела',
+  text: 'Текст', select: 'Список', number: 'Число', date: 'Дата', user: 'Сотрудник ИБ', calc: 'Вычисляемое', decision: 'Решение другого отдела',
   catalog: 'Значение справочника', file: 'Файл', link: 'Связь с записью',
 };
+/** «Сотрудник другой структуры» — «Значение справочника» со справочником external_staff (ADR-0060). */
+const typeName = (type: FieldType, catalogCode?: string | null) => (type === 'catalog' && catalogCode === EXTERNAL_STAFF_CATALOG ? 'Сотрудник другой структуры' : TYPE_NAMES[type]);
 
 /** Справочники для поля «Значение справочника»: обычные списки значений (не статусы, правила почты и метки). */
 async function assertFieldCatalog(db: Db, code: string | undefined) {
@@ -132,7 +137,7 @@ function checkCompareFields(reg: RegisterDef, ids: string[], types: readonly Fie
   for (const id of uniq) {
     const f = reg.fields.find((x) => x.id === id);
     if (!f || f.archived) throw badRequest('BAD_COMPARE', `${what}: поле не найдено или в архиве. Обновите страницу`);
-    if (!types.includes(f.type)) throw badRequest('BAD_COMPARE', `${what}: поле «${f.label}» (${TYPE_NAMES[f.type]}) не подходит`);
+    if (!types.includes(f.type)) throw badRequest('BAD_COMPARE', `${what}: поле «${f.label}» (${typeName(f.type, f.catalogCode)}) не подходит`);
   }
   return uniq;
 }
@@ -478,7 +483,7 @@ export async function addField(db: Db, actor: Actor, registerId: string, input: 
     });
     await auditSettings(tx, actor, {
       action: 'register.field.created', entity: 'register_field', entityId: f.id,
-      summary: `Реестр «${reg.name}»: добавлено поле «${label}» (${TYPE_NAMES[input.type]}${catalog ? ` «${catalog.name}»` : ''}${linkRegister ? ` → «${linkRegister.name}»` : ''})${calcRule ? `, ${describeRule(await loadRegister(tx, registerId), calcRule)}` : ''}${settings ? `; ${describeSettings(reg, settings)}` : ''}`,
+      summary: `Реестр «${reg.name}»: добавлено поле «${label}» (${typeName(input.type, catalog?.code)}${catalog && catalog.code !== EXTERNAL_STAFF_CATALOG ? ` «${catalog.name}»` : ''}${linkRegister ? ` → «${linkRegister.name}»` : ''})${calcRule ? `, ${describeRule(await loadRegister(tx, registerId), calcRule)}` : ''}${settings ? `; ${describeSettings(reg, settings)}` : ''}`,
       after: { label, type: input.type, options, analyticsRole: input.analyticsRole ?? null, catalogCode: catalog?.code ?? null, linkRegisterId: linkRegister?.id ?? null, settings },
     });
     return loadRegister(tx, registerId);
@@ -692,7 +697,8 @@ export interface TypeChangePreview {
   samples: { number: number; from: string; to: string }[];
 }
 
-async function planTypeChange(tx: Db, reg: RegisterDef, field: FieldMeta, to: FieldType) {
+/** Что мешает сменить тип при любом новом типе: системное поле, заголовок, статус, ключ, настройки, зависимости. */
+async function assertTypeChangeable(tx: Db, reg: RegisterDef, field: FieldMeta) {
   assertNotSystemField(field, 'менять тип');
   if (field.isTitle) throw conflict('TITLE_FIELD', 'Тип поля-заголовка не меняется: заголовок всегда текстовый');
   if (field.isStatus) throw conflict('STATUS_FIELD', 'Тип поля статуса не меняется: сначала снимите признак статуса');
@@ -705,53 +711,128 @@ async function planTypeChange(tx: Db, reg: RegisterDef, field: FieldMeta, to: Fi
   if (calcDependents(reg, field.id).some((d) => d.id !== field.id)) {
     throw conflict('CALC_DEPENDENCY', 'Поле используется в правиле вычисляемого поля — сначала измените правило');
   }
+}
+
+/** Почему вариант недоступен: уже выбран; поле заполнено; значения такого типа хранятся иначе — нужно новое поле. */
+export type TypeReason = 'current' | 'has_data' | 'new_field';
+export interface TypeOptions {
+  /** Записей, где поле заполнено. */
+  filled: number;
+  /** Причина, по которой тип не сменить ни на какой. */
+  blocked: string | null;
+  /** Весь список типов в порядке экрана; reason null — доступен. */
+  targets: { to: FieldType; catalogCode: string | null; reason: TypeReason | null }[];
+}
+
+/** Тот же список и порядок, что в форме нового поля (frontend — TYPE_CHOICES). */
+const TYPE_ORDER: { to: FieldType; catalogCode: string | null }[] = [
+  ...(['text', 'select', 'number', 'date', 'user'] as const).map((to) => ({ to, catalogCode: null })),
+  { to: 'catalog', catalogCode: EXTERNAL_STAFF_CATALOG },
+  ...(['calc', 'decision', 'catalog', 'file', 'link'] as const).map((to) => ({ to, catalogCode: null })),
+];
+
+/** Варианты смены типа для экрана — по тем же правилам, что предпросмотр и применение. */
+export async function typeOptions(db: Db, fieldId: string): Promise<TypeOptions> {
+  const { reg, field } = await getField(db, fieldId);
+  let blocked: string | null = null;
+  try {
+    assertNotArchived(reg);
+    await assertTypeChangeable(db, reg, field);
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    blocked = e.message;
+  }
+  const filled = await fieldHasData(db, field);
+  const staff = (code: string | null) => code === EXTERNAL_STAFF_CATALOG;
+  const OWN_STORAGE: readonly FieldType[] = ['calc', 'decision', 'file', 'link'];
+  const targets = TYPE_ORDER.map((t) => {
+    const same = t.to === field.type && (t.to !== 'catalog' || staff(t.catalogCode) === staff(field.catalogCode));
+    let reason: TypeReason | null = null;
+    if (same) reason = 'current';
+    else if (OWN_STORAGE.includes(t.to) || OWN_STORAGE.includes(field.type)) reason = 'new_field';
+    else if (!typeChangeKind(field.type, t.to, filled > 0, { from: field.catalogCode, to: t.catalogCode }).ok) reason = 'has_data';
+    return { ...t, reason };
+  });
+  return { filled, blocked, targets };
+}
+
+export interface TypeTarget { to: FieldType; catalogCode?: string }
+
+async function planTypeChange(tx: Db, reg: RegisterDef, field: FieldMeta, target: TypeTarget) {
+  const { to } = target;
+  const catalog = to === 'catalog' ? await assertFieldCatalog(tx, target.catalogCode) : null;
+  if (!catalog && target.catalogCode) throw badRequest('NO_CATALOG', 'Справочник выбирается только у поля «Значение справочника»');
+  await assertTypeChangeable(tx, reg, field);
   // Записи, где у поля есть значение (ключ есть в values).
   const withData = await tx.$queryRaw<{ id: string; number: number; values: Values; version: number }[]>`
     SELECT id, number, "values", version FROM register_records
     WHERE register_id = ${reg.id}::uuid AND deleted_at IS NULL AND "values" ? ${field.id}
     ORDER BY number`;
-  const kind = typeChangeKind(field.type, to, withData.length > 0);
+  const kind = typeChangeKind(field.type, to, withData.length > 0, { from: field.catalogCode, to: catalog?.code });
   if (!kind.ok) throw conflict('TYPE_CHANGE_FORBIDDEN', kind.error);
+  // Текст → сотрудник: каждое значение должно однозначно найтись среди пользователей портала или в справочнике.
+  const people = kind.value === 'from_text' ? await personFinder(tx, to, catalog) : null;
   const users = await loadUsers(tx, userIdsIn(reg, withData.map((r) => r.values as Values)));
   const converted = new Map<string, StoredValue>();
   const errors: TypeChangePreview['errors'] = [];
   const samples: TypeChangePreview['samples'] = [];
   const labels: string[] = [];
+  /** Подпись найденного сотрудника — для предпросмотра и истории. */
+  const shown = new Map<string, string>();
   for (const r of withData) {
     const v = (r.values as Values)[field.id] as StoredValue;
     const before = displayValue(field, v, { users });
     if (kind.value === 'to_text') {
       converted.set(r.id, toText(field, v, { users }));
     } else if (kind.value === 'from_text') {
-      const x = fromText(to as 'number' | 'date' | 'select', v);
+      const person = people && String(v).trim() ? people(String(v)) : null;
+      const x = people ? person?.id ?? null : fromText(to as 'number' | 'date' | 'select', v);
       if (x === null) {
         errors.push({ number: r.number, value: String(v) });
         continue;
       }
+      if (person) shown.set(r.id, person.label);
       if (to === 'select' && typeof x === 'string' && !labels.some((l) => l.toLowerCase() === x.toLowerCase())) labels.push(x);
       converted.set(r.id, x);
     }
     if (samples.length < 5 && converted.has(r.id)) {
       const after = converted.get(r.id);
-      samples.push({ number: r.number, from: before, to: to === 'date' && typeof after === 'string' ? after.split('-').reverse().join('.') : String(after) });
+      samples.push({ number: r.number, from: before, to: shown.get(r.id) ?? (to === 'date' && typeof after === 'string' ? after.split('-').reverse().join('.') : String(after)) });
     }
   }
-  return { kind: kind.value, records: withData, converted, errors, newOptions: labels, samples };
+  return { kind: kind.value, records: withData, converted, errors, newOptions: labels, samples, catalog, shown };
 }
 
-export async function previewTypeChange(db: Db, fieldId: string, to: FieldType): Promise<TypeChangePreview> {
+async function personFinder(tx: Db, to: FieldType, catalog: { code: string; name: string } | null) {
+  if (to === 'user') {
+    const users = [...(await assignableUsers(tx)).values()];
+    return (text: string) => {
+      const r = findUser(text, users);
+      return r.ok ? { id: r.value.id, label: r.value.fullName } : null;
+    };
+  }
+  if (!catalog) return null;
+  const items = await tx.catalogItem.findMany({ where: { catalogCode: catalog.code, deletedAt: null, archivedAt: null } });
+  const options = items.map((i) => ({ id: i.id, label: staffLabel(i.value, i.orgUnit), shortLabel: i.value, isClosed: false, archived: false }));
+  return (text: string) => {
+    const r = findOption({ type: 'catalog', label: catalog.name, options }, text);
+    return r.ok ? { id: r.value.id, label: r.value.label } : null;
+  };
+}
+
+export async function previewTypeChange(db: Db, fieldId: string, target: TypeTarget): Promise<TypeChangePreview> {
   const { reg, field } = await getField(db, fieldId);
   assertNotArchived(reg);
-  const plan = await planTypeChange(db, reg, field, to);
+  const plan = await planTypeChange(db, reg, field, target);
   return { kind: plan.kind, affected: plan.converted.size, errors: plan.errors, newOptions: plan.newOptions, samples: plan.samples };
 }
 
-export async function applyTypeChange(db: Db, actor: Actor, fieldId: string, input: { version: number; to: FieldType }) {
+export async function applyTypeChange(db: Db, actor: Actor, fieldId: string, input: { version: number } & TypeTarget) {
   return withTx(db, async (tx) => {
     const { reg, field } = await getField(tx, fieldId);
     assertNotArchived(reg);
     if (field.version !== input.version) throw versionConflict();
-    const plan = await planTypeChange(tx, reg, field, input.to);
+    const plan = await planTypeChange(tx, reg, field, input);
     if (plan.errors.length) {
       throw conflict('TYPE_CHANGE_VALUES', `Не распознаны значения в ${plan.errors.length} записях — смена типа невозможна. Исправьте их и повторите`);
     }
@@ -771,7 +852,7 @@ export async function applyTypeChange(db: Db, actor: Actor, fieldId: string, inp
     const keepRole = field.analyticsRole && (ALLOWED_ROLES[to] as readonly string[]).includes(field.analyticsRole);
     const res = await tx.registerField.updateMany({
       where: { id: fieldId, version: input.version },
-      data: { type: to, analyticsRole: keepRole ? field.analyticsRole : null, isStatus: false, catalogCode: null, version: { increment: 1 } },
+      data: { type: to, analyticsRole: keepRole ? field.analyticsRole : null, isStatus: false, catalogCode: plan.catalog?.code ?? null, version: { increment: 1 } },
     });
     await ensureVersioned(res.count, () => tx.registerField.findFirst({ where: { id: fieldId, deletedAt: null } }), 'Поле');
     const after = await loadRegister(tx, reg.id);
@@ -785,9 +866,9 @@ export async function applyTypeChange(db: Db, actor: Actor, fieldId: string, inp
       const before = displayValue(field, (r.values as Values)[fieldId], { users: await loadUsers(tx, userIdsIn(reg, [r.values as Values])) });
       await auditSettings(tx, actor, {
         action: 'register_record.updated', entity: 'register_record', entityId: r.id,
-        summary: `Тип поля «${field.label}» изменён: ${TYPE_NAMES[field.type]} → ${TYPE_NAMES[to]}`,
+        summary: `Тип поля «${field.label}» изменён: ${typeName(field.type, field.catalogCode)} → ${typeName(to, plan.catalog?.code)}`,
         after: {
-          changes: [{ fieldId, label: field.label, from: before, to: newField ? displayValue(newField, v, { users: new Map() }) || String(v) : String(v) }],
+          changes: [{ fieldId, label: field.label, from: before, to: newField ? plan.shown.get(r.id) ?? (displayValue(newField, v, { users: new Map() }) || String(v)) : String(v) }],
           via: 'type_change',
         },
       });
@@ -795,8 +876,9 @@ export async function applyTypeChange(db: Db, actor: Actor, fieldId: string, inp
     await recomputeSearch(tx, after);
     await auditSettings(tx, actor, {
       action: 'register.field.type_changed', entity: 'register_field', entityId: fieldId,
-      summary: `Реестр «${reg.name}», поле «${field.label}»: тип ${TYPE_NAMES[field.type]} → ${TYPE_NAMES[to]}, изменено записей: ${plan.converted.size}`,
-      before: { type: field.type }, after: { type: to, affected: plan.converted.size, newOptions: plan.newOptions },
+      summary: `Реестр «${reg.name}», поле «${field.label}»: тип ${typeName(field.type, field.catalogCode)} → ${typeName(to, plan.catalog?.code)}, изменено записей: ${plan.converted.size}`,
+      before: { type: field.type, ...(field.catalogCode ? { catalogCode: field.catalogCode } : {}) },
+      after: { type: to, ...(plan.catalog ? { catalogCode: plan.catalog.code } : {}), affected: plan.converted.size, newOptions: plan.newOptions },
     });
     return after;
   });

@@ -288,6 +288,9 @@ model CatalogItem {
   ownerUserId    String?   @map("owner_user_id") @db.Uuid
   /// Только для меток «Получатели уведомлений»: адреса вне портала — для справки, письма портал не отправляет.
   emails         String[]  @default([])
+  /// Только «Сотрудники других структур» (ADR-0060): структура (обязательна в API) и должность; ФИО — в value.
+  orgUnit        String?   @map("org_unit")
+  position       String?
   sortOrder      Int       @default(0) @map("sort_order")
   /// Только «Статусы задач» (релиз 1.2.0, ADR-0022): при переходе в эту колонку вперёд (из колонки левее) обязателен комментарий.
   commentForward Boolean   @default(false) @map("comment_forward")

@@ -21,13 +21,15 @@ afterEach(() => {
 });
 
 describe('справочники после seed', () => {
-  it('девять справочников, системные и стартовые значения', () =>
+  it('десять справочников, системные и стартовые значения', () =>
     inTx(async (tx) => {
       const cats = await svc.listCatalogs(tx);
       expect(cats.map((c) => c.code)).toEqual([
         'task_categories', 'task_statuses', 'task_priorities', 'mail_rules', 'systems', 'system_types', 'document_types', 'notify_recipients',
-        'duty_absence_kinds',
+        'duty_absence_kinds', 'external_staff',
       ]);
+      // ADR-0060: люди вне портала — справочник создаётся пустым.
+      expect(await svc.listItems(tx, 'external_staff', { includeArchived: true })).toEqual([]);
       // 1.15.0: виды отсутствия дежурных.
       expect((await svc.listItems(tx, 'duty_absence_kinds', { includeArchived: false })).map((i) => i.value)).toEqual(['Отпуск', 'Командировка', 'Больничный', 'Другое']);
       const categories = await svc.listItems(tx, 'task_categories', { includeArchived: false });

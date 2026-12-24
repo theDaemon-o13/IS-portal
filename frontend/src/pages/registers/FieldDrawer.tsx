@@ -1,11 +1,18 @@
 import { DetailPanel } from '../../components/DetailPanel';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { registersApi, type BasisRule, type DueRule, type FieldType, type RegisterDetail, type RegisterField, type TypePreview } from '../../api/registers';
+import { registersApi, type BasisRule, type DueRule, type RegisterDetail, type RegisterField, type TypePreview } from '../../api/registers';
 import { useAction } from '../settings/useAction';
 import { BasisRuleEditor, CalcRuleEditor, OptionsEditor, SettingsEditor } from './FieldEditors';
-import { ALLOWED_ROLES, describeRule, dueRuleOf, isBasisRule, ROLE_NAMES, TYPE_NAMES, typeTargets } from './logic';
+import { ALLOWED_ROLES, choiceName, choiceOf, choiceTarget, describeRule, dueRuleOf, EXTERNAL_STAFF, fieldCatalogs, isBasisRule, ROLE_NAMES, TYPE_REASONS, typeName, type TypeChoice } from './logic';
 import { rkeys } from './keys';
+import { StaffHint } from './StaffHint';
+import { settingsApi } from '../../api/settings';
+import { SkeletonBlock } from '../../components/TableState';
 import { Select } from '../../components/Select';
+
+/** Значения этих типов хранятся иначе: тип не меняется, нужно новое поле. */
+const OWN_STORAGE: readonly RegisterField['type'][] = ['calc', 'decision', 'file', 'link'];
 
 const KIND_TEXT: Record<TypePreview['kind'], string> = {
   empty: 'В поле нет данных — тип меняется без изменения записей.',
@@ -13,35 +20,63 @@ const KIND_TEXT: Record<TypePreview['kind'], string> = {
   from_text: 'Каждое значение должно распознаваться. Если хоть одно не подходит — тип не меняется.',
 };
 
-/** Смена типа поля внутри панели: всегда с предпросмотром «изменится N записей». */
+/** Смена типа поля внутри панели: тот же список типов, что у нового поля; всегда с предпросмотром «изменится N записей». */
 function TypeChange({ reg, field, onDone }: { reg: RegisterDetail; field: RegisterField; onDone: () => void }) {
-  const targets = typeTargets(field.type);
-  const [to, setTo] = useState<FieldType>(targets[0] ?? 'text');
+  // Какие типы доступны и почему нет остальных, решает сервер: у него же предпросмотр и применение.
+  const options = useQuery({ queryKey: [...rkeys.detail(reg.id), 'type-options', field.id, field.version], queryFn: () => registersApi.typeOptions(field.id), gcTime: 0 });
+  const catalogs = useQuery({ queryKey: ['settings', 'catalogs'], queryFn: settingsApi.catalogs });
+  const [picked, setPicked] = useState<TypeChoice | null>(null);
+  const [catalogCode, setCatalogCode] = useState('');
   const [preview, setPreview] = useState<TypePreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const rows = (options.data?.targets ?? []).map((t) => ({ choice: choiceOf(t.to, t.catalogCode), reason: t.reason }));
+  const choice = picked ?? rows.find((r) => r.reason === null)?.choice ?? null;
+  const blocked = options.data?.blocked ?? null;
+  const ready = !!choice && !blocked && (choice !== 'catalog' || catalogCode !== '');
   useEffect(() => {
+    setPreview(null);
+    setError(null);
+    if (!ready || !choice) { setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
-    setError(null);
-    registersApi.previewType(field.id, to)
+    registersApi.previewType(field.id, choiceTarget(choice, catalogCode))
       .then((p) => { if (!cancelled) setPreview(p); })
-      .catch((e: unknown) => { if (!cancelled) { setPreview(null); setError(e instanceof Error ? e.message : 'Не удалось'); } })
+      .catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Не удалось'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [field.id, to]);
-  const apply = useAction(() => registersApi.changeType(field.id, field.version, to), {
+  }, [field.id, choice, catalogCode, ready]);
+  const apply = useAction((c: TypeChoice) => registersApi.changeType(field.id, field.version, choiceTarget(c, catalogCode)), {
     invalidate: [rkeys.detail(reg.id), rkeys.records(reg.id), rkeys.analytics(reg.id)],
-    success: () => `Тип поля «${field.label}» изменён: ${TYPE_NAMES[field.type]} → ${TYPE_NAMES[to]}`,
+    success: (_, c) => `Тип поля «${field.label}» изменён: ${typeName(field)} → ${choiceName(c)}`,
     onDone,
   });
+  const cancel = <button className="btn sm" type="button" onClick={onDone}>Отмена</button>;
+  if (options.isPending) return <SkeletonBlock rows={2} />;
+  if (options.isError || blocked) {
+    return (
+      <div className="type-change grid-gap">
+        <p className="form-error" role="alert">{blocked ?? options.error?.message}</p>
+        <div className="row">{cancel}</div>
+      </div>
+    );
+  }
   return (
     <div className="type-change grid-gap">
       <label className="fd-label">Новый тип
-        <Select className="inp" value={to} onChange={(e) => setTo(e.target.value as FieldType)} aria-label="Новый тип">
-          {targets.map((t) => <option key={t} value={t}>{TYPE_NAMES[t]}</option>)}
+        <Select className="inp" value={choice ?? ''} onChange={(e) => setPicked(e.target.value as TypeChoice)} aria-label="Новый тип">
+          {rows.map((r) => <option key={r.choice} value={r.choice} disabled={r.reason !== null}>{choiceName(r.choice)}{r.reason && ` — ${TYPE_REASONS[r.reason]}`}</option>)}
         </Select>
       </label>
+      {choice === 'catalog' && (
+        <label className="fd-label">Справочник
+          <Select className="inp" value={catalogCode} onChange={(e) => setCatalogCode(e.target.value)} aria-label="Справочник">
+            <option value="">— выберите</option>
+            {fieldCatalogs(catalogs.data?.items ?? []).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </Select>
+        </label>
+      )}
+      {(choice === 'user' || choice === 'staff') && <StaffHint external={choice === 'staff'} />}
       {loading && <div className="hint">Считаем…</div>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {preview && !loading && (
@@ -63,10 +98,10 @@ function TypeChange({ reg, field, onDone }: { reg: RegisterDetail; field: Regist
         </>
       )}
       <div className="row">
-        <button className="btn primary sm" type="button" disabled={!preview || preview.errors.length > 0 || loading || apply.isPending} onClick={() => apply.mutate(undefined)}>
+        <button className="btn primary sm" type="button" disabled={!choice || !preview || preview.errors.length > 0 || loading || apply.isPending} onClick={() => choice && apply.mutate(choice)}>
           Сменить тип{preview ? ` (${preview.affected})` : ''}
         </button>
-        <button className="btn sm" type="button" onClick={onDone}>Отмена</button>
+        {cancel}
       </div>
     </div>
   );
@@ -103,7 +138,7 @@ export function FieldDrawer({ reg, fieldId, onClose }: { reg: RegisterDetail; fi
       eyebrow={<>Поле реестра «{reg.name}»</>}
       title={field.label}
       badges={<>
-        <span className="type">{TYPE_NAMES[field.type]}</span>
+        <span className="type">{typeName(field)}</span>
         {field.isTitle && <span className="chip acc">Заголовок</span>}
         {field.isStatus && <span className="chip info">Статус</span>}
         {field.isImportKey && <span className="chip acc" title="Импорт Excel без колонки ID сопоставляет строки по этому полю">Ключ импорта</span>}
@@ -128,12 +163,12 @@ export function FieldDrawer({ reg, fieldId, onClose }: { reg: RegisterDetail; fi
               <TypeChange reg={reg} field={field} onDone={() => setChangingType(false)} />
             ) : (
               <div className="row">
-                <span>{TYPE_NAMES[field.type]}</span>
-                {typeTargets(field.type).length > 0 && canDetach && !field.archived ? (
+                <span>{typeName(field)}</span>
+                {!OWN_STORAGE.includes(field.type) && canDetach && !field.archived ? (
                   <button className="btn sm" type="button" onClick={() => setChangingType(true)}>Сменить тип</button>
                 ) : (
                   <span className="hint">
-                    {system ? 'Тип системного поля не меняется' : ['calc', 'decision', 'file', 'link'].includes(field.type) ? 'Тип этого поля не меняется' : field.isTitle ? 'Заголовок всегда текстовый' : field.isStatus ? 'Сначала снимите признак статуса' : ''}
+                    {system ? 'Тип системного поля не меняется' : OWN_STORAGE.includes(field.type) ? 'Тип этого поля не меняется' : field.isTitle ? 'Заголовок всегда текстовый' : field.isStatus ? 'Сначала снимите признак статуса' : ''}
                   </span>
                 )}
               </div>
@@ -143,7 +178,9 @@ export function FieldDrawer({ reg, fieldId, onClose }: { reg: RegisterDetail; fi
           {field.type === 'catalog' && (
             <section className="fd-section">
               <div className="eyebrow">Значения</div>
-              <div className="hint">Значения берутся из справочника и правятся в «Настройки → Справочники». Переименование значения ничего не ломает: записи ссылаются на него по id.</div>
+              {field.catalogCode === EXTERNAL_STAFF
+                ? <StaffHint external />
+                : <div className="hint">Значения берутся из справочника и правятся в «Настройки → Справочники». Переименование значения ничего не ломает: записи ссылаются на него по id.</div>}
               <div className="cover">{field.options.filter((o) => !o.archived).map((o) => <span key={o.id} className="chip">{o.label}</span>)}</div>
             </section>
           )}
