@@ -255,7 +255,7 @@ function DutyBand({ d }: { d: NonNullable<MonitorData['duty']> }) {
     <div className="mon-duty" data-testid="monitor-duty" aria-label="Дежурный SOC">
       <span className="mon-duty-l">Дежурный SOC</span>
       {d.current.length ? (
-        d.current.map((x) => <span key={x.userId + x.start} className="mon-duty-who"><b>{x.name}</b> {x.shift.name.toLowerCase()} до {x.endLocal.time}</span>)
+        d.current.map((x) => <span key={x.userId + x.start} className="mon-duty-who"><b>{x.name}</b> {x.shift.name.toLowerCase()} до {x.endLocal.time}{x.replaces ? ` (в графике ${x.replaces.name})` : ''}</span>)
       ) : (
         <span className="mon-duty-who">{d.hasSchedule ? 'сейчас смены нет' : 'Нет утверждённого графика на сегодня'}</span>
       )}

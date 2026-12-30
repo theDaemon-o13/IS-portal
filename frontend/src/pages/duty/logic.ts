@@ -1,7 +1,7 @@
 // Чистая логика раздела «Дежурство SOC»: подписи времени, половины дня в сетке, клавиатура, выбор вкладки.
 // Время смены считает backend (lib/duty-time.ts); здесь — только подписи по тем же правилам: смена относится к дате,
 // в которую заканчивается, ночная начинается накануне.
-import type { DutyCell, DutyShift, ScheduleStatus, Series } from '../../api/duty';
+import type { DutyCell, DutyShift, ScheduleStatus, Series, Substitution } from '../../api/duty';
 
 export const WEEKDAY_SHORT = ['', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'] as const;
 const MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -47,6 +47,21 @@ export function cellIndex(cells: readonly DutyCell[]) {
 
 export function absenceOn<T extends { userId: string; dateFrom: string; dateTo: string }>(absences: readonly T[], userId: string, date: string): T | undefined {
   return absences.find((a) => a.userId === userId && a.dateFrom <= date && date <= a.dateTo);
+}
+
+const slotKey = (date: string, shiftId: string, userId: string) => `${date}|${shiftId}|${userId}`;
+/** Действующие замены: по смене того, кто в графике, и по смене того, кто заменяет. */
+export function substitutionIndex(items: readonly Substitution[]) {
+  const active = items.filter((x) => !x.cancelledAt);
+  const out = new Map(active.map((x) => [slotKey(x.date, x.shiftId, x.fromUserId), x]));
+  const into = new Map(active.map((x) => [slotKey(x.date, x.shiftId, x.toUserId), x]));
+  return {
+    /** Смену этого человека несёт другой. */
+    out: (date: string, shiftId: string, userId: string) => out.get(slotKey(date, shiftId, userId)),
+    /** Человек дежурит в этой смене за другого. */
+    into: (date: string, shiftId: string, userId: string) => into.get(slotKey(date, shiftId, userId)),
+    size: active.length,
+  };
 }
 
 export interface GridPos {

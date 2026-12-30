@@ -8,6 +8,7 @@ import { AppError, badRequest, conflict, forbidden, notFound, versionConflict } 
 import type { FileStore } from '../../lib/file-store.js';
 import { workUsersWhere } from '../../lib/work-users.js';
 import { isDocUrl } from '../documents/status.js';
+import { factDuty } from '../duty/substitutions.js';
 import { deleteIfUnreferenced, fileDto, withUploader } from '../files/links.js';
 import { uploadFile } from '../files/service.js';
 import { auditSettings, trimmed, type Actor } from '../settings/common.js';
@@ -212,12 +213,11 @@ async function checkShift(db: Db, date: string, shiftTypeId: string, exceptSerie
   return s;
 }
 
-/** Дежурный по действующему графику. Дата смены — по правилу графика: ночь относится к дате окончания. */
+/** Фактический дежурный: действующий график с учётом замен. Дата смены — по правилу графика: ночь относится к дате окончания. */
 export async function dutyOf(db: Db, date: string, shiftTypeId: string) {
-  const rows = await db.dutyAssignment.findMany({
-    where: { date: dateOf(date), shiftTypeId, schedule: { team: 'soc', status: 'approved' } }, select: { user: person }, orderBy: { user: { fullName: 'asc' } },
-  });
-  return rows[0]?.user ?? null;
+  const rows = (await factDuty(db, { from: date, to: date, shiftTypeId })).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ru'));
+  const r = rows[0];
+  return r ? { id: r.userId, fullName: r.fullName } : null;
 }
 
 export async function reportOptions(db: Db, actor: ReportActor) {

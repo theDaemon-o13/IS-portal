@@ -5,15 +5,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ApiError, type Me } from '../../api/client';
-import { dkeys, dutyApi, type DutyIssue, type Schedule } from '../../api/duty';
+import { dkeys, dutyApi, type DutyIssue, type Schedule, type Substitution } from '../../api/duty';
 import { settingsApi } from '../../api/settings';
 import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../vulns/Dialogs';
-import { DutyByDays, DutyGrid } from './DutyGrid';
+import { DutyByDays, DutyGrid, type DutySlot } from './DutyGrid';
 import { ImportDialog } from './ImportDialog';
 import { NowCard } from './NowCard';
 import { StatusPanel } from './StatusPanel';
+import { CancelSubstitutionDialog, SubstituteDialog, SubstitutionsPanel } from './Substitutions';
 import { dayLong, dayMonth, ddmm, defaultSeries, fmtHours, plural, STATUS_LABEL } from './logic';
 import '../../styles/duty.css';
 import { LoadError, SkeletonBlock } from '../../components/TableState';
@@ -104,6 +105,7 @@ function MyDuties({ data }: { data: Awaited<ReturnType<typeof dutyApi.my>> | und
           <li key={`${u.scheduleId}${u.start}`}>
             <span className={`dd-l ${u.shift.letter === 'Н' ? 'n' : 'd'}`} aria-hidden="true">{u.shift.letter}</span>
             <b>{u.shift.name}</b> {dayMonth(u.startLocal.date)} {u.startLocal.time} → {dayMonth(u.endLocal.date)} {u.endLocal.time}
+            {u.replaces && <span className="hint">замена, в графике {u.replaces.name}</span>}
           </li>
         ))}
       </ul>
@@ -119,6 +121,8 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
   const [absenceFor, setAbsenceFor] = useState<{ date: string; userId: string } | null>(null);
   const [replace, setReplace] = useState<DutyIssue | null>(null);
   const [refill, setRefill] = useState(false);
+  const [substitute, setSubstitute] = useState<{ slot: DutySlot | null } | null>(null);
+  const [cancelSub, setCancelSub] = useState<Substitution | null>(null);
 
   const apply = (s: Schedule) => {
     qc.setQueryData(dkeys.schedule(s.id), s);
@@ -127,6 +131,13 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
   const onError = (e: Error) => {
     if (e instanceof ApiError && e.status === 409 && e.code === 'VERSION_CONFLICT') setConflict(true);
     else toast(e.message);
+  };
+  const substituted = (s: Schedule, text: string) => {
+    apply(s);
+    for (const queryKey of [dkeys.now, dkeys.my, ['duty', 'substitutes']]) void qc.invalidateQueries({ queryKey });
+    setSubstitute(null);
+    setCancelSub(null);
+    toast(text);
   };
   const cell = useMutation({
     mutationFn: (v: { date: string; userId: string; shiftId: string | null }) => dutyApi.setCell(id, { ...v, version: q.data?.version ?? 0 }),
@@ -183,6 +194,8 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
             <p className="hint duty-legend">
               Как читать день: <b>н</b> — ночь, которая заканчивается в 10:00 этого числа (началась в 22:00 накануне), <b>д</b> — день 10:00–22:00, <b>О</b> — отсутствие.
               {s.canEdit && ' Щелчок или клавиши Н, Д, О, Delete; стрелки — по половинам. Ручные правки обведены.'}
+              {s.canSubstitute && ' Щелчок по смене — поставить замену.'}
+              {s.substitutions.some((x) => !x.cancelledAt) && <> Зачёркнутая буква — смену отдал, буква с <span className="dg-mark" aria-hidden="true">⇄</span> — заменяет, → — итог по факту.</>}
             </p>
           </div>
           <div className="row">
@@ -197,14 +210,17 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
           ? <DutyGrid s={s} today={today} busy={cell.isPending} actions={{
             setCell: (date, userId, shiftId) => cell.mutate({ date, userId, shiftId }),
             absence: (date, userId) => setAbsenceFor({ date, userId }),
+            substitute: (slot) => setSubstitute({ slot }),
             notice: toast,
           }} />
-          : <DutyByDays s={s} today={today} />}
+          : <DutyByDays s={s} today={today} onSubstitute={(slot) => setSubstitute({ slot })} />}
         <p className="hint duty-tail">22:00–24:00 {dayMonth(s.periodEnd)} закрывает ночь на {dayMonth(nextDay(s.periodEnd))} — она в следующем графике.</p>
         <div className="duty-norm hint">
           Норма периода по производственному календарю — ориентир: {fmtHours(s.checks.normHours)} ч (рабочие дни × 8 ч минус 1 ч перед праздником). Для сменного графика точная норма — при суммированном учёте.
         </div>
       </section>
+
+      <SubstitutionsPanel s={s} onAdd={() => setSubstitute({ slot: null })} onCancel={setCancelSub} />
 
       <section className="panel duty-issues" aria-label="Что исправить">
         <h2>Что исправить{s.status === 'draft' ? ' перед утверждением' : ''}</h2>
@@ -249,6 +265,8 @@ function ScheduleView({ id, today, view, setView, onOpen }: { id: string; today:
         </ul>
       </section>
 
+      {substitute && !cancelSub && <SubstituteDialog s={s} today={today} initial={substitute.slot} onClose={() => setSubstitute(null)} onDone={substituted} onCancel={setCancelSub} />}
+      {cancelSub && <CancelSubstitutionDialog x={cancelSub} onClose={() => setCancelSub(null)} onDone={(x) => substituted(x, 'Замена отменена')} />}
       {refill && <RefillDialog s={s} onClose={() => setRefill(false)} onDone={(x) => { apply(x); setRefill(false); }} onConflict={() => { setRefill(false); setConflict(true); }} />}
       {absenceFor && <AbsenceDialog s={s} initial={absenceFor} onClose={() => setAbsenceFor(null)} onDone={(x) => { apply(x); setAbsenceFor(null); }} onConflict={() => { setAbsenceFor(null); setConflict(true); }} />}
       {replace && <ReplaceDialog s={s} issue={replace} onClose={() => setReplace(null)} onPick={(userId) => {

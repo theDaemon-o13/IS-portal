@@ -492,6 +492,19 @@ async function main() {
   const inDeletedFolder = await prisma.register.count({ where: { folder: { deletedAt: { not: null } } } });
   check(inDeletedFolder === 0, 'реестры не лежат в удалённых папках', `реестров: ${inDeletedFolder}`);
 
+  // Замены в графике дежурств (1.20.0, ADR-0062): не правятся и не удаляются; действующая — на смену из действующей версии.
+  const [subPrivs] = await prisma.$queryRaw<{ ok: boolean; del: boolean; guard: boolean }[]>`
+    SELECT has_table_privilege('ibportal_app', 'public.duty_substitutions', 'SELECT') AND has_table_privilege('ibportal_app', 'public.duty_substitutions', 'INSERT')
+             AND has_table_privilege('ibportal_app', 'public.duty_substitutions', 'UPDATE') AS ok,
+           has_table_privilege('ibportal_app', 'public.duty_substitutions', 'DELETE') AS del,
+           EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'duty_substitutions_guard') AS guard`;
+  check(subPrivs?.ok === true && subPrivs.del === false && subPrivs.guard === true, 'замены дежурств: без DELETE, отмена — один раз (триггер)');
+  const [lostSubs] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n FROM duty_substitutions x JOIN duty_schedules s ON s.series_id = x.series_id AND s.status = 'approved'
+    WHERE x.cancelled_at IS NULL AND NOT EXISTS (
+      SELECT 1 FROM duty_assignments a WHERE a.schedule_id = s.id AND a.date = x.date AND a.shift_type_id = x.shift_type_id AND a.user_id = x.from_user_id)`;
+  if (Number(lostSubs?.n ?? 0) > 0) console.log(`! замены дежурств без смены в действующем графике: ${lostSubs?.n} — не учитываются; отмените их в блоке «Замены»`);
+
   // Цепочки задач (1.7.0, ADR-0035): права роли приложения, ключ по названию, удалённая цепочка без задач.
   const chainPrivs = await prisma.$queryRaw<{ ok: boolean; seq: boolean }[]>`
     SELECT bool_and(has_table_privilege('ibportal_app', 'public.task_chains', p)) AS ok,

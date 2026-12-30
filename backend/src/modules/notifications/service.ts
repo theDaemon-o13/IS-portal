@@ -24,6 +24,8 @@ export const NOTIFICATION_KINDS = [
   'awareness_unclaimed',
   // Автозадача реестра снята порталом (1.17.0, ADR-0057): запись закрыта, в архиве — исполнителю.
   'task_auto_archived',
+  // Замена в утверждённом графике дежурств поставлена или отменена (1.20.0, ADR-0062) — обоим дежурным.
+  'duty_substitution',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -303,6 +305,7 @@ export async function listNotifications(db: Db, userId: string, q: { unread?: bo
       link: n.kind === 'task_overdue_summary' ? OVERDUE_BOARD_LINK
         : n.kind === 'assessment_reminder' ? ASSESSMENT_LINK
         : n.kind === 'service_admin_action' ? (n.actorId ? `/audit?userId=${n.actorId}` : '/audit')
+        : n.kind === 'duty_substitution' ? '/duty'
         : n.task && !n.task.deletedAt ? `/tasks?task=${n.task.id}`
           : n.document && !n.document.deletedAt ? `/documents?doc=${n.document.id}` : null,
     })),

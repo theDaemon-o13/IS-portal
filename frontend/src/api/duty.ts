@@ -19,6 +19,8 @@ export type DutyIssue = Schedule['checks']['issues'][number];
 export type DutyNow = Res<'/api/v1/duty/now', 'get'>;
 export type OnDuty = DutyNow['current'][number];
 export type MyDuty = Res<'/api/v1/duty/my', 'get'>;
+export type Substitution = Schedule['substitutions'][number];
+export type Substitutes = Res<'/api/v1/duty/schedules/{id}/substitutes', 'get'>;
 export type Candidates = Res<'/api/v1/duty/schedules/{id}/candidates', 'get'>;
 export type ScheduleDiff = Res<'/api/v1/duty/schedules/{id}/diff', 'get'>;
 export type Wizard = Res<'/api/v1/duty/wizard', 'get'>;
@@ -41,6 +43,7 @@ export const dkeys = {
   my: ['duty', 'my'] as const,
   diff: (id: string) => ['duty', 'diff', id] as const,
   candidates: (id: string, date: string, shiftId: string) => ['duty', 'candidates', id, date, shiftId] as const,
+  substitutes: (id: string, date: string, shiftId: string, from: string) => ['duty', 'substitutes', id, date, shiftId, from] as const,
   wizard: (start: string) => ['duty', 'wizard', start] as const,
   settings: ['duty', 'settings'] as const,
   templates: (archived: boolean) => ['duty', 'templates', archived] as const,
@@ -66,6 +69,10 @@ export const dutyApi = {
   updateHeader: (id: string, body: Body<'/api/v1/duty/schedules/{id}', 'patch'>) => request<Schedule>('PATCH', `${base}/schedules/${id}`, body),
   refill: (id: string, apply: boolean, version: number) => request<RefillResult>('POST', `${base}/schedules/${id}/refill`, { apply, version }),
   candidates: (id: string, date: string, shiftId: string) => request<Candidates>('GET', `${base}/schedules/${id}/candidates?date=${date}&shiftId=${shiftId}`),
+  substitutes: (id: string, date: string, shiftId: string, fromUserId: string) =>
+    request<Substitutes>('GET', `${base}/schedules/${id}/substitutes?date=${date}&shiftId=${shiftId}&fromUserId=${fromUserId}`),
+  substitute: (id: string, body: Body<'/api/v1/duty/schedules/{id}/substitutions', 'post'>) => request<Schedule>('POST', `${base}/schedules/${id}/substitutions`, body),
+  cancelSubstitution: (id: string, reason: string) => request<Schedule>('POST', `${base}/substitutions/${id}/cancel`, { reason }),
   archive: (id: string, version: number) => request<{ ok: boolean }>('POST', `${base}/schedules/${id}/archive`, { version }),
   submit: (id: string, version: number, comment: string) => request<Schedule>('POST', `${base}/schedules/${id}/submit`, { version, comment }),
   returnToDraft: (id: string, version: number, comment: string) => request<Schedule>('POST', `${base}/schedules/${id}/return`, { version, comment }),
