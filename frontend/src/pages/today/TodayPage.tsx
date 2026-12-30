@@ -184,7 +184,7 @@ export function TodayPage() {
             <div className="l">Дежурный SOC</div>
             {duty.data?.current.length ? (
               <ul className="today-duty">
-                {duty.data.current.map((p) => <li key={`${p.userId}-${p.shift.id}`}><b>{p.name}</b> <span className="hint">{p.shift.name}, до {p.endLocal.time}</span></li>)}
+                {duty.data.current.map((p) => <li key={`${p.userId}-${p.shift.id}`}><b>{p.name}</b> <span className="hint">{p.shift.name}, до {p.endLocal.time}{p.replaces ? ` · в графике ${p.replaces.name}` : ''}</span></li>)}
               </ul>
             ) : <div className="hint">{duty.data?.hasSchedule === false ? 'Нет утверждённого графика' : 'Сейчас на смене никого'}</div>}
             {myDuty.data?.upcoming[0] && (

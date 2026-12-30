@@ -41,6 +41,14 @@
 /* Ночь началась в 22:00 накануне: хвостик в предыдущий столбец. */
 .dg-half.on.n::before{content:"";position:absolute;left:-6px;top:12px;bottom:12px;width:6px;border-radius:3px 0 0 3px;background:var(--blue);opacity:.45}
 .dg-half.on.manual{box-shadow:inset 0 0 0 2px var(--accent)}
+.duty-grid.subst .dg-half.on,.duty-grid.subst .dg-half.sub-out{cursor:pointer}
+.duty-grid.subst .dg-half.on:hover,.duty-grid.subst .dg-half.sub-out:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+/* Замены: у заменённого — зачёркнутая буква без заливки, у заменяющего — рамка и значок. */
+.dg-half.sub-out{color:var(--muted);text-decoration:line-through;text-decoration-thickness:2px}
+.dg-half.sub-in{box-shadow:inset 0 0 0 2px var(--green)}
+.dg-half.sub-in::after{content:"⇄";position:absolute;right:1px;top:0;font-size:9px;line-height:11px;color:var(--fg)}
+.dg-mark{font-weight:700;color:var(--fg)}
+.dg-fact{display:block;font-size:10.5px;font-weight:500;color:var(--muted);white-space:nowrap}
 .dg-half.abs{background:var(--fill-2);color:var(--muted);font-weight:600}
 /* Сегодня: число в плашке акцента и рамка по краям столбца; ячейки не перекрашиваются — цвет смены и покрытия остаётся. */
 .dg-day.today{border-left:2px solid var(--accent);border-right:2px solid var(--accent);border-top:2px solid var(--accent);border-radius:6px 6px 0 0;padding-top:2px}
@@ -68,6 +76,7 @@
 .dd-l.n{background:var(--blue-bg);color:var(--blue-text)}
 .dd-l.d{background:var(--amber-bg);color:var(--amber-text)}
 .dd-who{min-width:0;overflow-wrap:anywhere}
+.dd-one{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dd-gap{color:var(--red-text)}
 
 .duty-issues,.duty-abs,.duty-status,.duty-my{padding:14px 16px;margin-bottom:14px}
@@ -79,6 +88,17 @@
 .duty-issue-list li.bad{background:var(--red-bg);color:var(--red-text)}
 .duty-issue-list li.warn{background:var(--amber-bg);color:var(--amber-text)}
 .duty-abs-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.duty-subs li{justify-content:space-between;flex-wrap:nowrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.ds-sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;overflow-wrap:anywhere}
+.duty-subs-old{margin-top:10px;font-size:13px}
+.duty-subs-old ul{margin-top:6px}
+.duty-sub-slot{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px}
+.duty-sub-slot > *{min-width:0}
+.duty-sub-who{border:0;margin:0;padding:0;display:grid;gap:6px}
+.duty-sub-who legend{font-size:13px;color:var(--muted);margin-bottom:6px;padding:0}
+.duty-sub-who .chk{align-items:center;white-space:normal}
+.duty-sub-who .chip{margin-left:6px}
+.duty-sub-who .chk.off{opacity:.65}
 .duty-cand li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .duty-my li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .duty-st.draft{background:var(--fill-2);color:var(--muted)}
@@ -90,6 +110,7 @@
 @media (max-width:700px){.kpis.duty-cards{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){
   .duty-sheet-h{flex-direction:column}
+  .duty-sub-slot{grid-template-columns:minmax(0,1fr)}
   .duty-days li{grid-template-columns:minmax(0,1fr)}
   .dd-shift{grid-template-columns:22px minmax(0,1fr)}
   .dd-shift .dd-who{grid-column:2}

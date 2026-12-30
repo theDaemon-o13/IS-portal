@@ -14,6 +14,7 @@ import * as imp from './import.service.js';
 import { dutyNow, mySchedule } from './now.js';
 import * as svc from './service.js';
 import * as settings from './settings.js';
+import * as subst from './substitutions.js';
 import * as wf from './workflow.js';
 
 const tags = ['duty'];
@@ -65,6 +66,14 @@ export const Schedule = z.object({
   previous: z.object({ id: z.string(), label: z.string(), versionNo: z.number().int() }).nullable(),
   newer: z.object({ id: z.string(), versionNo: z.number().int(), status: z.string() }).nullable(),
   effective: z.object({ id: z.string(), versionNo: z.number().int() }).nullable(),
+  /** Замены (1.20.0): только у действующей версии; отменённые — в конце. */
+  substitutions: z.array(z.object({
+    id: z.string(), date: z.string(), shiftId: z.string(), label: z.string(), fromUserId: z.string(), fromName: z.string(), toUserId: z.string(), toName: z.string(),
+    comment: z.string(), restHours: z.number().nullable(), createdBy: z.string(), createdAt: z.string(), late: z.boolean(),
+    cancelledAt: z.string().nullable(), cancelledBy: z.string().nullable(), cancelReason: z.string().nullable(),
+  })),
+  factTotals: z.array(z.object({ userId: z.string(), shifts: z.number().int(), hours: z.number(), nightHours: z.number() })).nullable(),
+  canSubstitute: z.boolean(),
   canEdit: z.boolean(), canManage: z.boolean(),
   /** Дежурному действующей версии: когда ознакомился (null — ждём). */
   myAck: z.object({ at: z.string().nullable() }).nullable(),
@@ -74,6 +83,8 @@ const OnDuty = z.object({
   userId: z.string(), name: z.string(), shift: z.object({ id: z.string(), name: z.string(), letter: z.string() }),
   start: z.string(), end: z.string(), startLocal: z.object({ date: z.string(), time: z.string() }), endLocal: z.object({ date: z.string(), time: z.string() }),
   scheduleId: z.string(),
+  /** Кого заменяет; null — дежурит по графику. */
+  replaces: z.object({ userId: z.string(), name: z.string() }).nullable(),
 });
 export const DutyNow = z.object({
   now: z.string(), hasSchedule: z.boolean(), schedule: z.object({ id: z.string(), label: z.string() }).nullable(),
@@ -345,6 +356,38 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }> = a
       },
     },
   }, async (request) => svc.candidates(db, request.params.id, request.query.date, request.query.shiftId));
+
+  const Slot = { date: IsoDate, shiftId: z.string().uuid(), fromUserId: z.string().uuid() };
+  app.get('/duty/schedules/:id/substitutes', {
+    preHandler: manage,
+    schema: {
+      tags, summary: 'Кто может заменить в смене утверждённого графика: отдых и причина, если нельзя', params: IdParams, querystring: z.object(Slot),
+      response: {
+        200: z.object({
+          label: z.string(), minRestHours: z.number(),
+          items: z.array(z.object({ userId: z.string(), shortName: z.string(), restHours: z.number().nullable(), shortRest: z.boolean(), blocked: z.string().nullable() })),
+        }),
+        ...errors,
+      },
+    },
+  }, async (request) => subst.substituteCandidates(db, request.params.id, request.query));
+
+  app.post('/duty/schedules/:id/substitutions', {
+    preHandler: manage,
+    schema: {
+      tags, summary: 'Поставить замену в утверждённом графике; график и выгрузки не меняются. Короткий отдых — 409 SHORT_REST без подтверждения', params: IdParams,
+      body: z.object({ ...Slot, toUserId: z.string().uuid(), comment: z.string().max(500), confirmShortRest: z.boolean() }),
+      response: { 201: Schedule, ...errors },
+    },
+  }, async (request, reply) => {
+    await subst.createSubstitution(db, actor(request), request.params.id, request.body);
+    return reply.code(201).send(await svc.scheduleDetail(db, actor(request), request.params.id));
+  });
+
+  app.post('/duty/substitutions/:id/cancel', {
+    preHandler: manage,
+    schema: { tags, summary: 'Отменить замену: в смене снова тот, кто в графике', params: IdParams, body: z.object({ reason: z.string().max(500) }), response: { 200: Schedule, ...errors } },
+  }, async (request) => svc.scheduleDetail(db, actor(request), await subst.cancelSubstitution(db, actor(request), request.params.id, request.body.reason)));
 
   app.post('/duty/schedules/:id/archive', {
     preHandler: manage,

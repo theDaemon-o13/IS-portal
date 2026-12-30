@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLong, defaultSeries, halfTitle, halves, keyAction, moveFocus, scrollToDay, shiftSpan, todayEdge } from './logic';
+import { dayLong, defaultSeries, halfTitle, halves, keyAction, moveFocus, scrollToDay, shiftSpan, substitutionIndex, todayEdge } from './logic';
 
 const NIGHT = { id: 'n', code: 'night', letter: 'Н', name: 'Ночь', startsAt: '22:00', endsAt: '10:00', required: true };
 const DAY = { id: 'd', code: 'day', letter: 'Д', name: 'День', startsAt: '10:00', endsAt: '22:00', required: true };
@@ -18,6 +18,16 @@ describe('дежурство: логика сетки', () => {
     expect([todayEdge(true, 0, 2), todayEdge(true, 1, 2), todayEdge(true, 0, 1), todayEdge(false, 0, 2)]).toEqual([' today-l', ' today-r', ' today-l today-r', '']);
     expect(scrollToDay({ left: 400, width: 44, view: 1000, sticky: 120 })).toBe(0);
     expect(scrollToDay({ left: 1200, width: 44, view: 1000, sticky: 120 })).toBe(662);
+  });
+
+  it('замены: действующая видна у обоих, отменённая — ни у кого', () => {
+    const x = {
+      id: '1', date: '2026-12-24', shiftId: 'd', label: '«День» 24.12', fromUserId: 'a', fromName: 'А', toUserId: 'b', toName: 'Б', comment: '', restHours: null,
+      createdBy: 'В', createdAt: '', late: false, cancelledAt: null, cancelledBy: null, cancelReason: null,
+    };
+    const i = substitutionIndex([x, { ...x, id: '2', date: '2026-12-25', cancelledAt: '2026-12-24T00:00:00Z' }]);
+    expect([i.out('2026-12-24', 'd', 'a')?.id, i.into('2026-12-24', 'd', 'b')?.id, i.out('2026-12-24', 'd', 'b'), i.into('2026-12-24', 'n', 'b')]).toEqual(['1', '1', undefined, undefined]);
+    expect([i.out('2026-12-25', 'd', 'a'), i.size]).toEqual([undefined, 1]);
   });
 
   it('половины: сначала ночь, потом день', () => {

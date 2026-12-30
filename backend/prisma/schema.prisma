@@ -62,6 +62,10 @@ model User {
   dutyAssignments            DutyAssignment[]
   dutyAbsences               DutyAbsence[]
   dutyAcknowledgements       DutyAcknowledgement[]
+  dutySubstitutedOut         DutySubstitution[]          @relation("DutySubstitutionFrom")
+  dutySubstitutedIn          DutySubstitution[]          @relation("DutySubstitutionTo")
+  dutySubstitutionsCreated   DutySubstitution[]          @relation("DutySubstitutionCreator")
+  dutySubstitutionsCancelled DutySubstitution[]          @relation("DutySubstitutionCanceller")
   taskComments               TaskComment[]
   taskTransitions            TaskTransition[]            @relation("TransitionActor")
   reviewTasks                Task[]                      @relation("TaskReviewer")
@@ -2335,8 +2339,9 @@ model DutyShiftType {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  assignments DutyAssignment[]
-  reports     Report[]
+  assignments   DutyAssignment[]
+  substitutions DutySubstitution[]
+  reports       Report[]
 
   @@map("duty_shift_types")
 }
@@ -2402,6 +2407,7 @@ model DutySchedule {
   assignments      DutyAssignment[]
   absences         DutyAbsence[]
   acknowledgements DutyAcknowledgement[]
+  substitutions    DutySubstitution[]
 
   /// Частичные уникальные индексы (одна утверждённая и одна открытая версия в серии) — в SQL миграции.
   @@unique([seriesId, versionNo], map: "duty_schedules_series_version_key")
@@ -2473,6 +2479,40 @@ model DutyAcknowledgement {
 
   @@id([scheduleId, userId])
   @@map("duty_acknowledgements")
+}
+
+/// Замена поверх утверждённого графика (1.20.0, ADR-0062): смена «дата × тип» человека из графика фактически у другого.
+/// Сам график, скан и выгрузки не меняются. Строку можно только отменить, один раз (триггер); действующая замена
+/// на смену человека одна — частичный уникальный индекс duty_substitutions_active_uq в SQL миграции.
+model DutySubstitution {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// График целиком: замена переживает новую версию, если человек по-прежнему стоит в этой смене.
+  seriesId     String    @map("series_id") @db.Uuid
+  /// Версия, при которой замена внесена.
+  scheduleId   String    @map("schedule_id") @db.Uuid
+  date         DateTime  @db.Date
+  shiftTypeId  String    @map("shift_type_id") @db.Uuid
+  fromUserId   String    @map("from_user_id") @db.Uuid
+  toUserId     String    @map("to_user_id") @db.Uuid
+  comment      String    @default("")
+  /// Отдых заменяющего, часы, — только если он меньше порога и это подтвердили.
+  restHours    Decimal?  @map("rest_hours") @db.Decimal(5, 1)
+  createdBy    String    @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy  String?   @map("cancelled_by") @db.Uuid
+  cancelReason String?   @map("cancel_reason")
+
+  schedule  DutySchedule  @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  shiftType DutyShiftType @relation(fields: [shiftTypeId], references: [id], onDelete: Restrict)
+  fromUser  User          @relation("DutySubstitutionFrom", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser    User          @relation("DutySubstitutionTo", fields: [toUserId], references: [id], onDelete: Restrict)
+  creator   User          @relation("DutySubstitutionCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  canceller User?         @relation("DutySubstitutionCanceller", fields: [cancelledBy], references: [id], onDelete: Restrict)
+
+  @@index([seriesId, date], map: "duty_substitutions_series_date_idx")
+  @@index([date], map: "duty_substitutions_date_idx")
+  @@map("duty_substitutions")
 }
 
 /// Отчёты отдела (1.18.0, ADR-0059). Строка — версия отчёта; серия — id первой версии. Готовый отчёт не меняется

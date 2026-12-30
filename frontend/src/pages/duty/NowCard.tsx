@@ -19,11 +19,11 @@ export function NowCard() {
       {!d && <span className="hint">{q.isError ? q.error.message : 'Загрузка…'}</span>}
       {d && !d.hasSchedule && !d.current.length && <span className="duty-now-empty">Нет утверждённого графика на сегодня</span>}
       {d && d.current.map((x) => (
-        <span key={x.userId + x.start} className="duty-now-who"><b>{x.name}</b> <span className="hint">{x.shift.name.toLowerCase()} до {x.endLocal.time}</span></span>
+        <span key={x.userId + x.start} className="duty-now-who"><b>{x.name}</b> <span className="hint">{x.shift.name.toLowerCase()} до {x.endLocal.time}{x.replaces ? ` · в графике ${x.replaces.name}` : ''}</span></span>
       ))}
       {d && d.hasSchedule && !d.current.length && <span className="hint">Сейчас смены нет</span>}
       {d && d.next[0] && (
-        <span className="src">Ближайшая: {d.next.map((x) => x.name).join(', ')} — {d.next[0].shift.name.toLowerCase()} с {d.next[0].startLocal.time}{d.next[0].startLocal.date !== d.now.slice(0, 10) ? `, ${dayMonth(d.next[0].startLocal.date)}` : ''}</span>
+        <span className="src">Ближайшая: {d.next.map((x) => (x.replaces ? `${x.name} (в графике ${x.replaces.name})` : x.name)).join(', ')} — {d.next[0].shift.name.toLowerCase()} с {d.next[0].startLocal.time}{d.next[0].startLocal.date !== d.now.slice(0, 10) ? `, ${dayMonth(d.next[0].startLocal.date)}` : ''}</span>
       )}
     </div>
   );

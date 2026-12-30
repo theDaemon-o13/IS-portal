@@ -15,6 +15,7 @@ import { loadWorkCalendar } from '../calendar/service.js';
 import { auditSettings, auditSettingsMany, type Actor, type SettingsAuditEntry } from '../settings/common.js';
 import { checkSchedule, normHours, replacementCandidates, shiftAt, type CheckInput, type CheckResult } from './checks.js';
 import { defaultPhase, generate, inferPhase, refillPlan, templateRests, type GenMember } from './generator.js';
+import { listSubstitutions } from './substitutions.js';
 import { cellKey, isAbsent, periodDates, type Absence, type Cell, type Shift, type Step } from './model.js';
 
 export const TEAM = 'soc';
@@ -166,6 +167,10 @@ export async function scheduleDetail(db: Db, actor: DutyActor, id: string) {
   const manage = actor.perms.has('duty.manage');
   const ack = new Map(s.acknowledgements.map((a) => [a.userId, a.at]));
   const isMember = s.members.some((m) => m.userId === actor.id);
+  // Замены показывает только действующая версия: у черновика и заменённой их нет в сетке.
+  const substitutions = s.status === 'approved' ? await listSubstitutions(db, s.seriesId, new Map(snap.shifts.map((x) => [x.id, x]))) : [];
+  const active = new Map(substitutions.filter((x) => !x.cancelledAt).map((x) => [`${x.date}|${x.shiftId}|${x.fromUserId}`, x.toUserId]));
+  const factCells = snap.cells.map((c) => ({ ...c, userId: active.get(`${c.date}|${c.shiftId}|${c.userId}`) ?? c.userId }));
   return {
     id: s.id, seriesId: s.seriesId, team: s.team,
     periodStart: start, periodEnd: end, label: periodLabel(start, end), monthLabel: monthLabel(start),
@@ -194,6 +199,10 @@ export async function scheduleDetail(db: Db, actor: DutyActor, id: string) {
     previous: prev ? { id: prev.id, label: periodLabel(iso(prev.periodStart), iso(prev.periodEnd)), versionNo: prev.versionNo } : null,
     newer,
     effective: effective ? { id: effective.id, versionNo: effective.versionNo } : null,
+    substitutions,
+    /** Смены и часы по факту — только когда есть действующие замены. */
+    factTotals: active.size ? checkSchedule({ ...snap.input, cells: factCells, prevCells: [] }).totals : null,
+    canSubstitute: manage && s.status === 'approved',
     canEdit: manage && s.status === 'draft',
     canManage: manage,
     myAck: s.status === 'approved' && isMember ? { at: ack.get(actor.id)?.toISOString() ?? null } : null,

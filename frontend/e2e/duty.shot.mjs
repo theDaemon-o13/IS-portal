@@ -83,6 +83,41 @@ before(async () => {
 
 after(() => ui?.close());
 
+it('замены в утверждённом графике: сетка, «По дням», окно, дашборд, монитор', async () => {
+  const s = await api('GET', `/api/v1/duty/schedules/${ids.cur}`);
+  const today = await ui.evaluate(`new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)`);
+  const slots = [today, `${today.slice(0, 8)}05`, `${today.slice(0, 8)}20`];
+  for (const [i, date] of slots.entries()) {
+    const shift = s.shifts.find((x) => x.code === (i === 1 ? 'night' : 'day'));
+    const c = s.cells.find((x) => x.date === date && x.shiftId === shift.id);
+    const { items } = await api('GET', `/api/v1/duty/schedules/${ids.cur}/substitutes?date=${date}&shiftId=${shift.id}&fromUserId=${c.userId}`);
+    const r = await api('POST', `/api/v1/duty/schedules/${ids.cur}/substitutions`, {
+      date, shiftId: shift.id, fromUserId: c.userId, toUserId: items[0].userId, comment: i === 0 ? 'по просьбе' : '', confirmShortRest: true,
+    });
+    if (i === 2) await api('POST', `/api/v1/duty/substitutions/${r.substitutions.find((x) => x.date === date).id}/cancel`, { reason: 'вышел сам' });
+  }
+  for (const [th, width] of [['light', 1440], ['dark', 1440], ['light', 375]]) {
+    await ui.viewport(width, width < 500 ? 812 : 1000);
+    await theme(th);
+    await open(`/duty?s=${ids.cur}`, `!!document.querySelector('section[aria-label="Замены"] li')`, 'график с заменами');
+    await ui.evaluate(`document.querySelector('.duty-sheet').scrollIntoView()`);
+    await sleep(300);
+    await shot('substitutions', th, width);
+    await ui.click(`[...document.querySelectorAll('section[aria-label="Замены"] button')].find((b) => b.textContent === 'Поставить замену')`, 'окно замены');
+    await ui.waitFor(`document.querySelectorAll('.duty-sub-who input').length > 0`, 'кандидаты');
+    await sleep(300);
+    await shot('substitute-dialog', th, width);
+  }
+  await ui.viewport(1440, 900);
+  await theme('light');
+  await open('/dashboard', `!!document.querySelector('[data-testid=duty-now-widget]')`, 'дашборд');
+  await ui.evaluate(`document.querySelector('[data-testid=duty-now-widget]').scrollIntoView({ block: 'center' })`);
+  await shot('substitutions-dashboard', 'light', 1440);
+  await open('/monitor', `!!document.querySelector('[data-testid=monitor-duty]')`, 'монитор');
+  await shot('substitutions-monitor', 'dark', 1440);
+  await theme('light');
+});
+
 it('раздел «Дежурство SOC»: обе темы, 1440 и 375 px', async () => {
   for (const th of ['light', 'dark']) {
     for (const width of [1440, 375]) {
@@ -102,7 +137,7 @@ it('раздел «Дежурство SOC»: обе темы, 1440 и 375 px', a
       await shot('wizard', th, width);
       await open('/duty/settings', `!!document.querySelector('.ds-templates li')`, 'настройки');
       await shot('settings', th, width);
-      await open('/', `!!document.querySelector('[data-testid=duty-now-widget]')`, 'дашборд');
+      await open('/dashboard', `!!document.querySelector('[data-testid=duty-now-widget]')`, 'дашборд');
       await ui.evaluate(`document.querySelector('[data-testid=duty-now-widget]').closest('section')?.scrollIntoView({ block: 'center' })`);
       await sleep(400);
       await shot('dashboard-widget', th, width);

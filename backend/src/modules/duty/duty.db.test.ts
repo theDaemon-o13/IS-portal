@@ -284,6 +284,15 @@ describe('Дежурство SOC по HTTP: права', () => {
       expect((await app.inject({ method: 'PUT', url: `/api/v1/duty/schedules/${d.id}/cells`, headers: S, payload: cell })).statusCode).toBe(403);
       expect((await app.inject({ method: 'POST', url: `/api/v1/duty/schedules/${d.id}/submit`, headers: S, payload: { version: d.version } })).statusCode).toBe(403);
       expect((await app.inject({ url: '/api/v1/duty/wizard', headers: S })).statusCode).toBe(403);
+      // Замены ставит и отменяет только ведущий график; у черновика замен нет.
+      const slot = { date: '2027-03-05', shiftId: c5.shiftId, fromUserId: c5.userId };
+      const body = { ...slot, toUserId: must(c.people.find((p) => p.id !== c5.userId)).id, comment: '', confirmShortRest: true };
+      const post = (url: string, headers: { cookie: string }, payload: object) => app.inject({ method: 'POST', url, headers, payload });
+      expect((await post(`/api/v1/duty/schedules/${d.id}/substitutions`, S, body)).statusCode).toBe(403);
+      expect((await post(`/api/v1/duty/substitutions/${d.id}/cancel`, S, { reason: '' })).statusCode).toBe(403);
+      expect((await app.inject({ url: `/api/v1/duty/schedules/${d.id}/substitutes?${new URLSearchParams(slot).toString()}`, headers: S })).statusCode).toBe(403);
+      const early = await post(`/api/v1/duty/schedules/${d.id}/substitutions`, H, body);
+      expect([early.statusCode, early.json().error.code]).toEqual([409, 'SCHEDULE_STATE']);
       // Черновик выгружает только ведущий график; xlsx отдаётся вложением с именем по шаблону.
       expect((await app.inject({ url: `/api/v1/duty/schedules/${d.id}/export/form.xlsx`, headers: S })).statusCode).toBe(403);
       const xl = await app.inject({ url: `/api/v1/duty/schedules/${d.id}/export/form.xlsx`, headers: H });

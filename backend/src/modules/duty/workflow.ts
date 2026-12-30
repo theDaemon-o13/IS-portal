@@ -7,6 +7,7 @@ import { todayIso } from '../../lib/today.js';
 import { auditSettings } from '../settings/common.js';
 import { checkSchedule } from './checks.js';
 import { cellKey } from './model.js';
+import { reconcileSubstitutions } from './substitutions.js';
 import {
   dateOf, iso, loadSchedule, periodLabel, scheduleDetail, scheduleLocked, shortName, snapshotOf, TEAM, type DutyActor,
 } from './service.js';
@@ -100,6 +101,8 @@ export async function approve(db: Db, actor: DutyActor, id: string, input: { ver
       where: { id },
       data: { status: 'approved', approvedOn: dateOf(input.approvedOn), approvedMarkedBy: actor.id, scanFileId: scan?.id ?? null, version: { increment: 1 }, updatedBy: actor.id },
     });
+    const dropped = await reconcileSubstitutions(tx, actor, id);
+    if (dropped.length) warnings.push(`Отменены замены, которых нет в новой версии: ${dropped.join('; ')}`);
     await auditSettings(tx, actor, {
       action: 'duty.schedule.approved', entity, entityId: id,
       summary: `График ${periodLabel(iso(s.periodStart), iso(s.periodEnd))}, версия ${s.versionNo}: утверждён ${input.approvedOn.split('-').reverse().join('.')}${scan ? `, скан «${scan.originalName}»` : ', без скана'}`,

@@ -130,6 +130,47 @@ describe('Дежурство SOC', () => {
     await ui.click($.button('Сетка'), 'сетка');
   });
 
+  it('замена в утверждённом графике: щелчок по смене → кто заменяет → видна в сетке и «По дням», график прежний; отмена', async () => {
+    const dec = await ui.evaluate(`new URLSearchParams(location.search).get('s')`);
+    const path = `/api/v1/duty/schedules/${dec}`;
+    const before = await api('GET', path);
+    const day = before.shifts.find((x) => x.code === 'day');
+    const slot = before.cells.find((c) => c.date === '2026-12-24' && c.shiftId === day.id);
+    const cell = (u) => `document.querySelector('[data-testid="cell-2026-12-24-${u}-day"]')`;
+    const modal = `document.querySelector('.modal')`;
+    await ui.evaluate(`${cell(slot.userId)}.scrollIntoView({ block: 'center', inline: 'center' })`);
+    await ui.click(cell(slot.userId), 'смена 24-го');
+    await ui.waitFor(`document.querySelectorAll('.duty-sub-who input').length === 3`, 'кто заменяет');
+    // Короткий отдых — кнопка открывается только после согласования.
+    const { items } = await api('GET', `${path}/substitutes?date=2026-12-24&shiftId=${day.id}&fromUserId=${slot.userId}`);
+    const short = items.find((i) => i.shortRest);
+    assert.ok(short, 'есть кандидат с коротким отдыхом');
+    await ui.click(`document.querySelector('.duty-sub-who input[value="${short.userId}"]')`, 'кандидат');
+    await ui.waitFor(`!!document.querySelector('.modal input[type=checkbox]')`, 'согласование отдыха');
+    const save = $.button('Поставить замену', modal);
+    assert.equal(await ui.evaluate(`document.querySelector('.modal .btn.primary').disabled`), true, 'без согласования нельзя');
+    await ui.click(`document.querySelector('.modal input[type=checkbox]')`, 'согласовано');
+    await ui.type(`document.querySelector('[aria-label="Комментарий к замене"]')`, 'по просьбе');
+    let mark = ui.mark();
+    await ui.click(save, 'поставить замену');
+    assert.equal((await ui.request(mark, 'POST', `${path}/substitutions`)).status, 201);
+    await ui.waitFor(`${cell(slot.userId)}.classList.contains('sub-out') && ${cell(short.userId)}.classList.contains('sub-in')`, 'замена в сетке');
+    const panel = `document.querySelector('section[aria-label="Замены"]')`;
+    await ui.waitFor(`${panel}.textContent.includes('«День» 24.12') && ${panel}.textContent.includes('по просьбе')`, 'блок «Замены»');
+    await ui.click($.button('По дням'), 'по дням');
+    await ui.waitFor(`document.querySelector('[data-testid="day-2026-12-24"]').textContent.includes('в графике')`, 'замена по дням');
+    await ui.click($.button('Сетка'), 'сетка');
+    const during = await api('GET', path);
+    assert.deepEqual([during.cells, during.version, during.status], [before.cells, before.version, 'approved'], 'график не изменился');
+
+    await ui.click($.button('Отменить', panel), 'отменить замену');
+    await ui.type(`document.querySelector('[aria-label="Причина отмены"]')`, 'передумали');
+    mark = ui.mark();
+    await ui.click($.button('Отменить замену', modal), 'подтвердить отмену');
+    assert.equal((await ui.request(mark, 'POST', '/cancel')).status, 200);
+    await ui.waitFor(`!document.querySelector('.sub-in, .sub-out') && ${panel}.textContent.includes('Отменённые: 1')`, 'замена отменена');
+  });
+
   it('мастер: четыре дежурных, цикл «Н, Д, —, —», предпросмотр без пробелов, черновик', async () => {
     await ui.goto(`/duty?n=${++navSeq}`);
     await ui.waitFor(`[...document.querySelectorAll('nav a')].some((a) => a.textContent.includes('Дежурство SOC'))`, 'пункт меню');
