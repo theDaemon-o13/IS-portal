@@ -1,0 +1,52 @@
+Портал ИБ 1.20.0 — «Дежурство SOC»: замены в утверждённом графике и правка графика без новой подписи.
+Обновление прода с 1.19.0. Если на проде версия старше — сначала 1.19.0 по своему архиву и devops.txt.
+Меняются образы backend и frontend. Две миграции, шаг migrate ОБЯЗАТЕЛЕН.
+Новых переменных .env и зависимостей нет. Подробно — RELEASE.md в архиве.
+
+0. ПРОВЕРКА ИСТОЧНИКА
+   На сервер переносятся два файла: ibportal-1.20.0.tar.gz и ibportal-1.20.0.tar.gz.sha256 — в /srv/ibportal/releases.
+     sha256 ibportal-1.20.0.tar.gz = <ЗАПОЛНЯЕТСЯ ПРИ ВЫПУСКЕ>
+     cd /srv/ibportal/releases && sha256sum -c ibportal-1.20.0.tar.gz.sha256           → OK
+     tar -xzf ibportal-1.20.0.tar.gz && cd ibportal-1.20.0 && sha256sum -c SHA256SUMS → все OK
+     docker load -i ibportal-images-1.20.0.tar.gz
+   Не совпало — стоп, сообщить разработчику.
+
+1. ДО ВЫКЛАДКИ (на работающей версии)
+   cd /srv/ibportal/deploy && grep '^VERSION=' .env   → 1.19.0. Другая — стоп.
+   ./scripts/smoke.sh --before
+   Для сверки (числа записать):
+     docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d ibportal -Atc "SELECT (SELECT count(*) FROM tasks), (SELECT count(*) FROM register_records), (SELECT count(*) FROM files WHERE deleted_at IS NULL), (SELECT count(*) FROM duty_schedules), (SELECT count(*) FROM duty_assignments), (SELECT count(*) FROM duty_acknowledgements);"'
+     → шесть чисел: задач | записей реестров | файлов | графиков | смен в графиках | ознакомлений.
+   ./scripts/backup.sh  → «Копия создана: <N>»; копию вынести за пределы тома, как при прошлых выкладках.
+   Нет копии — стоп.
+
+2. ВЫКЛАДКА — migrate, затем backend и frontend
+   cp /srv/ibportal/releases/ibportal-1.20.0/docker-compose*.yml .
+   cp /srv/ibportal/releases/ibportal-1.20.0/scripts/*.sh scripts/
+   sed -i 's/^VERSION=.*/VERSION=1.20.0/' .env
+   docker compose --profile tools run --rm migrate
+     → применены 20261230120536_duty_substitutions и 20261231062000_duty_amend, «Seed выполнен: …», без ошибок.
+       Ошибка — стоп, сообщить разработчику (не откатывать сразу, данные целы).
+   docker compose up -d backend frontend
+
+3. ПОСЛЕ
+   docker compose ps                → db и backend healthy, frontend Up
+   ./scripts/smoke.sh --after       → «Smoke-проверка пройдена»
+   docker compose run --rm -T --no-deps backend node dist/scripts/check-integrity.js → «Целостность в порядке»
+   SQL из шага 1                    → числа не уменьшились
+   «Дежурство SOC»: графики на месте. Настенный монитор листает слайды.
+   Открытые до выкладки вкладки портала — обновить (F5).
+
+4. ОТКАТ на 1.19.0 — образы backend и frontend, база НЕ откатывается
+   ./scripts/backup.sh. Нет копии — стоп.
+   sed -i 's/^VERSION=.*/VERSION=1.19.0/' .env && docker compose up -d backend frontend
+        БЕЗ migrate и БЕЗ restore.sh.
+   ./scripts/smoke.sh --after
+   После отката замены не видны, портал показывает дежурных по графику. Данные сохраняются до следующего обновления.
+   Образы прежней версии не удалять минимум неделю.
+
+5. СТОП и сообщить разработчику: sha256 не совпал; копия не создалась; migrate с ошибкой; backend не стал healthy;
+   любой «✗» в smoke; «Целостность» с ошибками; графики дежурств пропали или изменились.
+
+6. В журнал выкладок: дата, версия 1.20.0 (и с какой), кто, имя копии и место хранения, результат migrate,
+   числа из шага 1 до и после.

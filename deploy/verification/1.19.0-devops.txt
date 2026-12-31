@@ -7,7 +7,7 @@
 
 0. ПРОВЕРКА ИСТОЧНИКА
    На сервер переносятся два файла: ibportal-1.19.0.tar.gz и ibportal-1.19.0.tar.gz.sha256 — в /srv/ibportal/releases.
-     sha256 ibportal-1.19.0.tar.gz = <ЗАПОЛНЯЕТСЯ ПРИ ВЫПУСКЕ>
+     sha256 ibportal-1.19.0.tar.gz = c25260f19eda906907624e851fd16cd745e7b2304922edf218285b0a1d9d247f
      cd /srv/ibportal/releases && sha256sum -c ibportal-1.19.0.tar.gz.sha256           → OK
      tar -xzf ibportal-1.19.0.tar.gz && cd ibportal-1.19.0 && sha256sum -c SHA256SUMS → все OK
      docker load -i ibportal-images-1.19.0.tar.gz
