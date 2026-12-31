@@ -73282,6 +73282,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -73574,6 +73582,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -73867,6 +73883,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -74701,6 +74725,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -75516,6 +75548,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -75819,6 +75859,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -76130,6 +76178,14 @@ export interface paths {
                                     id: string;
                                     versionNo: number;
                                 } | null;
+                                amended: {
+                                    reason: string;
+                                    signedVersion: {
+                                        id: string;
+                                        versionNo: number;
+                                    } | null;
+                                } | null;
+                                canAmend: boolean;
                                 substitutions: {
                                     id: string;
                                     date: string;
@@ -76432,6 +76488,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -76738,6 +76802,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -77046,6 +77118,14 @@ export interface paths {
                                     id: string;
                                     versionNo: number;
                                 } | null;
+                                amended: {
+                                    reason: string;
+                                    signedVersion: {
+                                        id: string;
+                                        versionNo: number;
+                                    } | null;
+                                } | null;
+                                canAmend: boolean;
                                 substitutions: {
                                     id: string;
                                     date: string;
@@ -77631,6 +77711,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -77931,6 +78019,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -78364,6 +78460,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -78665,6 +78769,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -78969,6 +79081,326 @@ export interface paths {
                                     id: string;
                                     versionNo: number;
                                 } | null;
+                                amended: {
+                                    reason: string;
+                                    signedVersion: {
+                                        id: string;
+                                        versionNo: number;
+                                    } | null;
+                                } | null;
+                                canAmend: boolean;
+                                substitutions: {
+                                    id: string;
+                                    date: string;
+                                    shiftId: string;
+                                    label: string;
+                                    fromUserId: string;
+                                    fromName: string;
+                                    toUserId: string;
+                                    toName: string;
+                                    comment: string;
+                                    restHours: number | null;
+                                    createdBy: string;
+                                    createdAt: string;
+                                    late: boolean;
+                                    cancelledAt: string | null;
+                                    cancelledBy: string | null;
+                                    cancelReason: string | null;
+                                }[];
+                                factTotals: {
+                                    userId: string;
+                                    shifts: number;
+                                    hours: number;
+                                    nightHours: number;
+                                }[] | null;
+                                canSubstitute: boolean;
+                                canEdit: boolean;
+                                canManage: boolean;
+                                myAck: {
+                                    at: string | null;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                details?: {
+                                    [key: string]: unknown;
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/schedules/{id}/amend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Применить без новой подписи»: черновик изменения сразу становится действующей версией; причина обязательна, пробелы — 409 COVERAGE_GAPS */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            warnings: string[];
+                            schedule: {
+                                id: string;
+                                seriesId: string;
+                                team: string;
+                                periodStart: string;
+                                periodEnd: string;
+                                label: string;
+                                monthLabel: string;
+                                /** @enum {string} */
+                                status: "draft" | "pending" | "approved" | "superseded";
+                                statusLabel: string;
+                                versionNo: number;
+                                previousId: string | null;
+                                imported: boolean;
+                                template: {
+                                    id: string;
+                                    name: string;
+                                    steps: (string | null)[];
+                                } | null;
+                                approverTitle: string;
+                                approverName: string;
+                                preparedByName: string;
+                                comment: string;
+                                submittedAt: string | null;
+                                submittedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                approvedOn: string | null;
+                                approvedMarkedBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                scanFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                sourceFile: {
+                                    id: string;
+                                    name: string;
+                                    mime: string;
+                                    size: number;
+                                } | null;
+                                createdBy: {
+                                    id: string;
+                                    fullName: string;
+                                } | null;
+                                createdAt: string;
+                                updatedAt: string;
+                                version: number;
+                                members: {
+                                    userId: string;
+                                    fullName: string;
+                                    shortName: string;
+                                    active: boolean;
+                                    sortOrder: number;
+                                    formName: string;
+                                    formPosition: string;
+                                    cyclePhase: number | null;
+                                    acknowledgedAt: string | null;
+                                }[];
+                                cells: {
+                                    date: string;
+                                    userId: string;
+                                    shiftId: string;
+                                    /** @enum {string} */
+                                    source: "auto" | "manual";
+                                }[];
+                                absences: {
+                                    id: string;
+                                    userId: string;
+                                    dateFrom: string;
+                                    dateTo: string;
+                                    kind: {
+                                        id: string;
+                                        value: string;
+                                    };
+                                    comment: string;
+                                }[];
+                                shifts: {
+                                    id: string;
+                                    code: string;
+                                    letter: string;
+                                    name: string;
+                                    startsAt: string;
+                                    endsAt: string;
+                                    required: boolean;
+                                }[];
+                                days: {
+                                    date: string;
+                                    weekday: number;
+                                    working: boolean;
+                                    holiday: boolean;
+                                    title: string | null;
+                                }[];
+                                checks: {
+                                    issues: {
+                                        /** @enum {string} */
+                                        kind: "gap" | "double" | "rest" | "absence_conflict";
+                                        date: string;
+                                        shiftId: string | null;
+                                        userIds: string[];
+                                        hours: number | null;
+                                        blocking: boolean;
+                                        message: string;
+                                    }[];
+                                    coverage: {
+                                        date: string;
+                                        shifts: {
+                                            shiftId: string;
+                                            userIds: string[];
+                                        }[];
+                                    }[];
+                                    totals: {
+                                        userId: string;
+                                        shifts: number;
+                                        hours: number;
+                                        nightHours: number;
+                                    }[];
+                                    blocking: number;
+                                    warnings: number;
+                                    gapDays: number;
+                                    normHours: number;
+                                    lastNightNote: boolean;
+                                };
+                                previous: {
+                                    id: string;
+                                    label: string;
+                                    versionNo: number;
+                                } | null;
+                                newer: {
+                                    id: string;
+                                    versionNo: number;
+                                    status: string;
+                                } | null;
+                                effective: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                                amended: {
+                                    reason: string;
+                                    signedVersion: {
+                                        id: string;
+                                        versionNo: number;
+                                    } | null;
+                                } | null;
+                                canAmend: boolean;
                                 substitutions: {
                                     id: string;
                                     date: string;
@@ -79272,6 +79704,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;
@@ -79407,7 +79847,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** «Создать изменение»: черновик версии N+1 из действующей */
+        /** «Изменить график»: черновик версии N+1 из действующей */
         post: {
             parameters: {
                 query?: never;
@@ -79572,6 +80012,14 @@ export interface paths {
                                 id: string;
                                 versionNo: number;
                             } | null;
+                            amended: {
+                                reason: string;
+                                signedVersion: {
+                                    id: string;
+                                    versionNo: number;
+                                } | null;
+                            } | null;
+                            canAmend: boolean;
                             substitutions: {
                                 id: string;
                                 date: string;

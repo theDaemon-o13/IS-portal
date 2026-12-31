@@ -283,6 +283,7 @@ describe('Дежурство SOC по HTTP: права', () => {
       const cell = { date: '2027-03-05', userId: c5.userId, shiftId: null, version: d.version };
       expect((await app.inject({ method: 'PUT', url: `/api/v1/duty/schedules/${d.id}/cells`, headers: S, payload: cell })).statusCode).toBe(403);
       expect((await app.inject({ method: 'POST', url: `/api/v1/duty/schedules/${d.id}/submit`, headers: S, payload: { version: d.version } })).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: `/api/v1/duty/schedules/${d.id}/amend`, headers: S, payload: { version: d.version, reason: 'x' } })).statusCode).toBe(403);
       expect((await app.inject({ url: '/api/v1/duty/wizard', headers: S })).statusCode).toBe(403);
       // Замены ставит и отменяет только ведущий график; у черновика замен нет.
       const slot = { date: '2027-03-05', shiftId: c5.shiftId, fromUserId: c5.userId };
@@ -318,5 +319,68 @@ describe('Дежурство SOC по HTTP: права', () => {
       const sub = await app.inject({ method: 'POST', url: `/api/v1/duty/schedules/${d.id}/submit`, headers: H, payload: { version: put.json().version, comment: 'x' } });
       expect([sub.statusCode, sub.json().error.code]).toEqual([409, 'COVERAGE_GAPS']);
       await expectCode(svc.assertWorkUsers(tx, [service.id]), 'NOT_WORK_USER');
+    }));
+});
+
+describe('Дежурство SOC: правка утверждённого без новой подписи (1.20.0, ADR-0063)', () => {
+  it('новая версия действует сразу, с причиной; подписанная прежняя цела; ознакомление заново — только у кого изменилось', () =>
+    inTx(async (tx) => {
+      const c = await setup(tx);
+      const first = await svc.createSchedule(tx, c.actor, createInput(c, '2026-12-21', '2026-12-31'));
+      expect(first.canAmend).toBe(false);
+      await expectCode(wf.amend(tx, c.actor, first.id, { version: first.version, reason: 'сразу' }), 'NOT_REVISION');
+      const p1 = await wf.submit(tx, c.actor, first.id, { version: first.version, comment: '' });
+      const scan = await makeFileRow(tx, c.head.id, { name: 'scan.pdf', mime: 'application/pdf' });
+      const v1 = (await wf.approve(tx, c.actor, first.id, { version: p1.version, approvedOn: todayIso(), scanFileId: scan.id })).schedule;
+      for (const p of c.people) await wf.acknowledge(tx, await actorFor(tx, p.id), v1.id);
+      const ackAt = new Map((await svc.scheduleDetail(tx, c.actor, v1.id)).members.map((m) => [m.userId, m.acknowledgedAt]));
+
+      const v2 = await wf.revise(tx, c.actor, v1.id, { version: v1.version });
+      expect(v2).toMatchObject({ canAmend: true, amended: null });
+      await expectCode(wf.amend(tx, c.actor, v2.id, { version: v2.version, reason: ' ' }), 'REASON_REQUIRED');
+      await expectCode(wf.amend(tx, c.actor, v2.id, { version: v2.version, reason: 'ничего' }), 'NO_CHANGES');
+      const a = must(v2.cells.find((x) => x.date === '2026-12-28' && x.shiftId === c.day.id));
+      const b = must(v2.cells.find((x) => x.date === '2026-12-28' && x.shiftId === c.night.id));
+      const gap = await svc.setCell(tx, c.actor, v2.id, { date: '2026-12-28', userId: a.userId, shiftId: null, version: v2.version });
+      await expectCode(wf.amend(tx, c.actor, v2.id, { version: gap.version, reason: 'больничный' }), 'COVERAGE_GAPS');
+      let s = await svc.setCell(tx, c.actor, v2.id, { date: '2026-12-28', userId: b.userId, shiftId: c.day.id, version: gap.version });
+      s = await svc.setCell(tx, c.actor, v2.id, { date: '2026-12-28', userId: a.userId, shiftId: c.night.id, version: s.version });
+      await expectCode(wf.amend(tx, c.actor, v2.id, { version: gap.version, reason: 'больничный' }), 'VERSION_CONFLICT');
+
+      // Возвращённый с утверждения черновик применяется так же; прежняя отправка к версии не относится.
+      const sent = await wf.submit(tx, c.actor, v2.id, { version: s.version, comment: 'обмен' });
+      await expectCode(wf.amend(tx, c.actor, v2.id, { version: sent.version, reason: 'обмен' }), 'SCHEDULE_STATE');
+      const back = await wf.returnToDraft(tx, c.actor, v2.id, { version: sent.version, comment: 'без подписи' });
+      const r = await wf.amend(tx, c.actor, v2.id, { version: back.version, reason: ' Обмен сменами 28.12 ' });
+      expect(r.warnings).toEqual([]);
+      expect(r.schedule).toMatchObject({
+        status: 'approved', statusLabel: 'Утверждён', versionNo: 2, approvedOn: todayIso(), submittedAt: null, scanFile: null, canAmend: false,
+        amended: { reason: 'Обмен сменами 28.12', signedVersion: { id: v1.id, versionNo: 1 } },
+      });
+      const old = await svc.scheduleDetail(tx, c.actor, v1.id);
+      expect(old).toMatchObject({ status: 'superseded', amended: null, scanFile: { id: scan.id } });
+      expect(old.cells).toEqual(v1.cells);
+
+      // Отметка перенесена с прежней датой у тех, чьи смены прежние; у двоих — заново.
+      for (const m of r.schedule.members) expect(m.acknowledgedAt).toBe(m.userId === a.userId || m.userId === b.userId ? null : ackAt.get(m.userId));
+      expect((await mySchedule(tx, a.userId)).pendingAck.map((x) => x.id)).toEqual([v2.id]);
+      const calm = must(c.people.find((p) => p.id !== a.userId && p.id !== b.userId));
+      expect((await mySchedule(tx, calm.id)).pendingAck).toEqual([]);
+      expect((await dutyNow(tx, new Date('2026-12-28T08:00:00Z'))).current.map((x) => x.userId)).toEqual([b.userId]);
+      expect(await tx.auditLog.count({ where: { entityId: v2.id, action: 'duty.schedule.amended' } })).toBe(1);
+
+      // Причина не меняется; у черновика и без текста её быть не может.
+      expect(await rawError(tx, `UPDATE duty_schedules SET amend_reason = 'x' WHERE id = '${v2.id}'`)).toMatch(/only supersede/);
+      expect(await rawError(tx, `UPDATE duty_schedules SET amend_reason = 'x' WHERE id = '${v1.id}'`)).toMatch(/only supersede/);
+
+      // Вторая правка подряд ссылается на ту же подписанную версию; скан к применённой прикладывается позже.
+      const v3 = await wf.revise(tx, c.actor, v2.id, { version: r.schedule.version });
+      expect(await rawError(tx, `UPDATE duty_schedules SET amend_reason = 'x' WHERE id = '${v3.id}'`)).toMatch(/amend_check/);
+      let t = await svc.setCell(tx, c.actor, v3.id, { date: '2026-12-28', userId: a.userId, shiftId: c.day.id, version: v3.version });
+      t = await svc.setCell(tx, c.actor, v3.id, { date: '2026-12-28', userId: b.userId, shiftId: c.night.id, version: t.version });
+      const r3 = await wf.amend(tx, c.actor, v3.id, { version: t.version, reason: 'вернули как было' });
+      expect(r3.schedule.amended?.signedVersion?.versionNo).toBe(1);
+      const scan2 = await makeFileRow(tx, c.head.id, { name: 'scan2.pdf', mime: 'application/pdf' });
+      expect((await wf.attachScan(tx, c.actor, v3.id, { version: r3.schedule.version, fileId: scan2.id })).scanFile?.id).toBe(scan2.id);
     }));
 });

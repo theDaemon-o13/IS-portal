@@ -198,6 +198,8 @@ describe('Замены в утверждённом графике', () => {
       let s = await svc.setCell(tx, c.actor, v2.id, { date: d2, userId: who(c, d2, c.day.id), shiftId: null, version: v2.version });
       s = await svc.setCell(tx, c.actor, v2.id, { date: d2, userId: free(c, d2, 1), shiftId: c.day.id, version: s.version });
       s = (await svc.addAbsence(tx, c.actor, v2.id, { userId: free(c, d1), dateFrom: d1, dateTo: d1, kindId: must(kinds[0]).id, comment: '', version: s.version })).schedule;
+      // Применить без новой подписи — те же правила замен.
+      await expectCode(wf.amend(tx, c.actor, v2.id, { version: s.version, reason: 'отпуск' }), 'SUBSTITUTION_CONFLICT');
       let p = await wf.submit(tx, c.actor, v2.id, { version: s.version, comment: 'правка' });
       await expectCode(wf.approve(tx, c.actor, v2.id, { version: p.version, approvedOn: todayIso(), scanFileId: null }), 'SUBSTITUTION_CONFLICT');
       // Отказ ничего не изменил: действует версия 1 с обеими заменами.

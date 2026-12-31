@@ -146,3 +146,29 @@ it('раздел «Дежурство SOC»: обе темы, 1440 и 375 px', a
     }
   }
 });
+
+it('правка утверждённого без новой подписи: окно «Что изменится» и отметка на версии', async () => {
+  const s = await api('GET', `/api/v1/duty/schedules/${ids.cur}`);
+  let v = await api('POST', `/api/v1/duty/schedules/${ids.cur}/revise`, { version: s.version });
+  const last = v.periodEnd;
+  const cells = v.cells.filter((x) => x.date === last);
+  v = await api('PUT', `/api/v1/duty/schedules/${v.id}/cells`, { date: last, userId: cells[0].userId, shiftId: cells[1].shiftId, version: v.version });
+  v = await api('PUT', `/api/v1/duty/schedules/${v.id}/cells`, { date: last, userId: cells[1].userId, shiftId: cells[0].shiftId, version: v.version });
+  for (const [th, width] of [['light', 1440], ['dark', 1440], ['light', 375]]) {
+    await ui.viewport(width, width < 500 ? 812 : 1000);
+    await theme(th);
+    await open(`/duty?s=${v.id}`, `[...document.querySelectorAll('.duty-status button')].some((b) => b.textContent === 'Применить без новой подписи')`, 'черновик изменения');
+    await ui.click(`[...document.querySelectorAll('.duty-status button')].find((b) => b.textContent === 'Применить без новой подписи')`, 'окно');
+    await ui.waitFor(`document.querySelectorAll('.modal [data-testid=duty-diff] tbody tr').length > 0`, 'что изменится');
+    await ui.type(`document.querySelector('[aria-label="Причина изменения"]')`, 'Обмен сменами по просьбе дежурных');
+    await sleep(300);
+    await shot('amend-dialog', th, width);
+  }
+  await api('POST', `/api/v1/duty/schedules/${v.id}/amend`, { version: v.version, reason: 'Обмен сменами по просьбе дежурных' });
+  for (const [th, width] of [['light', 1440], ['light', 375]]) {
+    await ui.viewport(width, width < 500 ? 812 : 1000);
+    await theme(th);
+    await open(`/duty?s=${v.id}`, `document.querySelector('.duty-status')?.textContent.includes('Изменён без новой подписи')`, 'отметка');
+    await shot('amended', th, width);
+  }
+});

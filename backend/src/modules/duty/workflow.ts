@@ -1,5 +1,6 @@
 // Статусы и версии графика (docs/specs/duty.md, п. 5–6): черновик → на утверждении → утверждён → заменён;
-// «Создать изменение» — версия N+1 в черновике; разница версий; ознакомление дежурных с действующей версией.
+// «Изменить график» — версия N+1 в черновике, она утверждается тем же путём или применяется без новой подписи (ADR-0063);
+// разница версий; ознакомление дежурных с действующей версией.
 import type { Prisma } from '../../generated/prisma/client.js';
 import { withTx, type Db } from '../../lib/db.js';
 import { badRequest, conflict, notFound, versionConflict } from '../../lib/errors.js';
@@ -23,17 +24,37 @@ async function lockAny(tx: Prisma.TransactionClient, id: string, version: number
   return loadSchedule(tx, id);
 }
 
+type Row = Awaited<ReturnType<typeof loadSchedule>>;
+
+/** Проверки перед отправкой и перед применением: без дежурных и с пробелами дальше нельзя. */
+async function checkReady(tx: Prisma.TransactionClient, s: Row, verb: string) {
+  if (!s.members.length) throw badRequest('NO_MEMBERS', 'В графике нет дежурных');
+  const checks = checkSchedule((await snapshotOf(tx, s)).input);
+  if (checks.blocking > 0) {
+    const first = checks.issues.filter((i) => i.blocking).slice(0, 3).map((i) => i.message).join('; ');
+    throw conflict('COVERAGE_GAPS', `Нельзя ${verb}: ${checks.blocking} ${plural(checks.blocking, 'проблема', 'проблемы', 'проблем')} покрытия — ${first}`);
+  }
+  return checks;
+}
+
+/** Прежняя действующая версия серии — «Заменён». */
+async function supersede(tx: Prisma.TransactionClient, actor: DutyActor, s: Row) {
+  const old = await tx.dutySchedule.findFirst({ where: { seriesId: s.seriesId, status: 'approved' }, select: { id: true, versionNo: true } });
+  if (!old) return;
+  await tx.dutySchedule.update({ where: { id: old.id }, data: { status: 'superseded', version: { increment: 1 }, updatedBy: actor.id } });
+  await auditSettings(tx, actor, {
+    action: 'duty.schedule.superseded', entity, entityId: old.id,
+    summary: `График ${periodLabel(iso(s.periodStart), iso(s.periodEnd))}, версия ${old.versionNo}: заменён версией ${s.versionNo}`,
+    after: { status: 'superseded', by: s.id },
+  });
+}
+
 /** «Отправить на утверждение»: пробелы, двойные смены и смены в даты отсутствия блокируют; отдых — с комментарием. */
 export async function submit(db: Db, actor: DutyActor, id: string, input: { version: number; comment: string }) {
   await withTx(db, async (tx) => {
     const s = await lockAny(tx, id, input.version);
     if (s.status !== 'draft') throw scheduleLocked();
-    if (!s.members.length) throw badRequest('NO_MEMBERS', 'В графике нет дежурных');
-    const checks = checkSchedule((await snapshotOf(tx, s)).input);
-    if (checks.blocking > 0) {
-      const first = checks.issues.filter((i) => i.blocking).slice(0, 3).map((i) => i.message).join('; ');
-      throw conflict('COVERAGE_GAPS', `Нельзя отправить: ${checks.blocking} ${plural(checks.blocking, 'проблема', 'проблемы', 'проблем')} покрытия — ${first}`);
-    }
+    const checks = await checkReady(tx, s, 'отправить');
     const comment = input.comment.trim();
     if (checks.warnings > 0 && !comment) {
       throw badRequest('REST_COMMENT_REQUIRED', `Отдых меньше нормы в ${checks.warnings} ${plural(checks.warnings, 'месте', 'местах', 'местах')} — напишите комментарий, почему так`);
@@ -88,15 +109,7 @@ export async function approve(db: Db, actor: DutyActor, id: string, input: { ver
     if (input.approvedOn > todayIso()) throw badRequest('BAD_APPROVED_ON', 'Дата утверждения позже сегодняшней');
     const scan = input.scanFileId ? await checkScan(tx, actor, input.scanFileId) : null;
     if (!scan) warnings.push('Скан подписанного графика не приложен — его можно приложить позже');
-    const old = await tx.dutySchedule.findFirst({ where: { seriesId: s.seriesId, status: 'approved' }, select: { id: true, versionNo: true } });
-    if (old) {
-      await tx.dutySchedule.update({ where: { id: old.id }, data: { status: 'superseded', version: { increment: 1 }, updatedBy: actor.id } });
-      await auditSettings(tx, actor, {
-        action: 'duty.schedule.superseded', entity, entityId: old.id,
-        summary: `График ${periodLabel(iso(s.periodStart), iso(s.periodEnd))}, версия ${old.versionNo}: заменён версией ${s.versionNo}`,
-        after: { status: 'superseded', by: id },
-      });
-    }
+    await supersede(tx, actor, s);
     await tx.dutySchedule.update({
       where: { id },
       data: { status: 'approved', approvedOn: dateOf(input.approvedOn), approvedMarkedBy: actor.id, scanFileId: scan?.id ?? null, version: { increment: 1 }, updatedBy: actor.id },
@@ -107,6 +120,49 @@ export async function approve(db: Db, actor: DutyActor, id: string, input: { ver
       action: 'duty.schedule.approved', entity, entityId: id,
       summary: `График ${periodLabel(iso(s.periodStart), iso(s.periodEnd))}, версия ${s.versionNo}: утверждён ${input.approvedOn.split('-').reverse().join('.')}${scan ? `, скан «${scan.originalName}»` : ', без скана'}`,
       after: { status: 'approved', approvedOn: input.approvedOn, scanFileId: scan?.id ?? null },
+    });
+  });
+  return { warnings, schedule: await scheduleDetail(db, actor, id) };
+}
+
+/**
+ * «Применить без новой подписи» (ADR-0063): черновик изменения сразу становится действующей версией, с причиной.
+ * Подписанная форма и скан остаются у прежней версии. Ознакомление переносится у тех, у кого ничего не изменилось.
+ */
+export async function amend(db: Db, actor: DutyActor, id: string, input: { version: number; reason: string }) {
+  const reason = input.reason.trim();
+  if (!reason) throw badRequest('REASON_REQUIRED', 'Напишите, почему график меняется');
+  const warnings: string[] = [];
+  await withTx(db, async (tx) => {
+    const s = await lockAny(tx, id, input.version);
+    if (s.status !== 'draft') throw conflict('SCHEDULE_STATE', 'Применить можно только черновик');
+    if (!s.previousId) throw conflict('NOT_REVISION', 'Первую версию графика нужно утвердить — отправьте её на утверждение');
+    await checkReady(tx, s, 'применить');
+    const d = await diff(tx, id);
+    if (!d.cells.length && !d.members.added.length && !d.members.removed.length) {
+      throw conflict('NO_CHANGES', 'Смены, отсутствия и состав дежурных не изменились — применять нечего');
+    }
+    await supersede(tx, actor, s);
+    await tx.dutySchedule.update({
+      where: { id },
+      data: {
+        status: 'approved', amendReason: reason, approvedOn: dateOf(todayIso()), approvedMarkedBy: actor.id,
+        // Черновик мог быть возвращён с утверждения: эта отправка к применённой версии не относится.
+        submittedAt: null, submittedBy: null, comment: '', version: { increment: 1 }, updatedBy: actor.id,
+      },
+    });
+    const dropped = await reconcileSubstitutions(tx, actor, id);
+    if (dropped.length) warnings.push(`Отменены замены, которых нет в новой версии: ${dropped.join('; ')}`);
+
+    const changed = new Set([...d.cells.map((c) => c.userId), ...d.members.added.map((m) => m.userId)]);
+    const acks = await tx.dutyAcknowledgement.findMany({ where: { scheduleId: s.previousId } });
+    const keep = acks.filter((a) => !changed.has(a.userId) && s.members.some((m) => m.userId === a.userId));
+    if (keep.length) await tx.dutyAcknowledgement.createMany({ data: keep.map((a) => ({ scheduleId: id, userId: a.userId, at: a.at })) });
+
+    await auditSettings(tx, actor, {
+      action: 'duty.schedule.amended', entity, entityId: id,
+      summary: `График ${periodLabel(iso(s.periodStart), iso(s.periodEnd))}, версия ${s.versionNo}: изменён без новой подписи — ${reason}`,
+      after: { status: 'approved', reason, cells: d.cells, members: d.members, acknowledgementsKept: keep.length },
     });
   });
   return { warnings, schedule: await scheduleDetail(db, actor, id) };
@@ -129,7 +185,7 @@ export async function attachScan(db: Db, actor: DutyActor, id: string, input: { 
   return scheduleDetail(db, actor, id);
 }
 
-/** «Создать изменение»: копия действующей версии в черновик N+1 — дежурные, назначения, отсутствия, подписи. */
+/** «Изменить график»: копия действующей версии в черновик N+1 — дежурные, назначения, отсутствия, подписи. */
 export async function revise(db: Db, actor: DutyActor, id: string, input: { version: number }) {
   const newId = await withTx(db, async (tx) => {
     const s = await lockAny(tx, id, input.version);
