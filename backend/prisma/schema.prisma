@@ -2387,6 +2387,8 @@ model DutySchedule {
   scanFileId       String?   @map("scan_file_id") @db.Uuid
   sourceFileId     String?   @map("source_file_id") @db.Uuid
   comment          String    @default("")
+  /// Применена без новой подписи (1.20.0, ADR-0063): причина; NULL — обычная версия. После применения не меняется.
+  amendReason      String?   @map("amend_reason")
   createdBy        String?   @map("created_by") @db.Uuid
   updatedBy        String?   @map("updated_by") @db.Uuid
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

@@ -155,12 +155,17 @@ export async function scheduleDetail(db: Db, actor: DutyActor, id: string) {
   const checks = checkSchedule(snap.input);
   const start = iso(s.periodStart);
   const end = iso(s.periodEnd);
-  const [cal, calRows, prev, newer, effective] = await Promise.all([
+  const [cal, calRows, prev, newer, effective, signed] = await Promise.all([
     loadWorkCalendar(db, dateOf(start), dateOf(addDaysIso(end, 1))),
     db.workCalendarDay.findMany({ where: { deletedAt: null, day: { gte: dateOf(start), lte: dateOf(end) } }, select: { day: true, kind: true, title: true } }),
     previousEffective(db, start, s.seriesId),
     db.dutySchedule.findFirst({ where: { seriesId: s.seriesId, versionNo: { gt: s.versionNo }, archivedAt: null }, orderBy: { versionNo: 'desc' }, select: { id: true, versionNo: true, status: true } }),
     effectiveOf(db, s.seriesId),
+    // Последняя версия, утверждённая обычным путём: её подписанная форма остаётся основанием.
+    s.amendReason === null ? null : db.dutySchedule.findFirst({
+      where: { seriesId: s.seriesId, versionNo: { lt: s.versionNo }, amendReason: null, status: 'superseded' },
+      orderBy: { versionNo: 'desc' }, select: { id: true, versionNo: true },
+    }),
   ]);
   const titles = new Map(calRows.map((r) => [iso(r.day), r]));
   const norm = normHours(snap.dates, cal);
@@ -204,6 +209,8 @@ export async function scheduleDetail(db: Db, actor: DutyActor, id: string) {
     factTotals: active.size ? checkSchedule({ ...snap.input, cells: factCells, prevCells: [] }).totals : null,
     canSubstitute: manage && s.status === 'approved',
     canEdit: manage && s.status === 'draft',
+    canAmend: manage && s.status === 'draft' && s.previousId !== null,
+    amended: s.amendReason === null ? null : { reason: s.amendReason, signedVersion: signed },
     canManage: manage,
     myAck: s.status === 'approved' && isMember ? { at: ack.get(actor.id)?.toISOString() ?? null } : null,
   };
@@ -245,7 +252,7 @@ export async function listSeries(db: Db) {
 // ---------------------------------------------------------------- общие проверки правки
 
 export function scheduleLocked() {
-  return conflict('SCHEDULE_LOCKED', 'График не черновик — создайте изменение');
+  return conflict('SCHEDULE_LOCKED', 'График не черновик — нажмите «Изменить график» в действующей версии');
 }
 
 /** Черновик с нужной версией под блокировкой строки; иначе 409 (SCHEDULE_LOCKED или VERSION_CONFLICT). */

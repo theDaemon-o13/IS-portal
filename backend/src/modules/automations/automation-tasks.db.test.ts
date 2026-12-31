@@ -92,6 +92,8 @@ describe('журнал запусков', () => {
       expect(manual.finishedAt).not.toBeNull();
       expect(mine.find((r) => r.trigger === 'schedule')).toMatchObject({ eventsCreated: 1, tasksCreated: 1 });
 
+      // Прогоны выше идут с датой DEC_1; для журнала они «сегодняшние», иначе тест зависит от дня запуска.
+      await tx.automationRun.updateMany({ where: { registerId: x.reg.id }, data: { startedAt: new Date() } });
       // Старая строка (40 дней назад) и свежие: «старше 30 дней» удаляет только старую.
       await tx.automationRun.create({ data: { registerId: x.reg.id, trigger: 'schedule', startedAt: new Date(Date.now() - 40 * 86_400_000) } });
       const old = await svc.clearRuns(tx, x.actor, x.reg.id, 30);

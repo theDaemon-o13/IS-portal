@@ -78,6 +78,8 @@ export const dutyApi = {
   returnToDraft: (id: string, version: number, comment: string) => request<Schedule>('POST', `${base}/schedules/${id}/return`, { version, comment }),
   approve: (id: string, body: Body<'/api/v1/duty/schedules/{id}/approve', 'post'>) =>
     request<Res<'/api/v1/duty/schedules/{id}/approve', 'post'>>('POST', `${base}/schedules/${id}/approve`, body),
+  amend: (id: string, version: number, reason: string) =>
+    request<Res<'/api/v1/duty/schedules/{id}/amend', 'post'>>('POST', `${base}/schedules/${id}/amend`, { version, reason }),
   scan: (id: string, version: number, fileId: string) => request<Schedule>('POST', `${base}/schedules/${id}/scan`, { version, fileId }),
   revise: (id: string, version: number) => request<Schedule>('POST', `${base}/schedules/${id}/revise`, { version }),
   importPreview: (fileId: string) => request<ImportPreview>('POST', `${base}/import/preview`, { fileId }),

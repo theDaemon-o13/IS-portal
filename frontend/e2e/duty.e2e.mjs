@@ -245,7 +245,7 @@ describe('Дежурство SOC', () => {
     await ui.waitFor(`!${issues}.textContent.includes('Две и больше смены')`, 'двойная снята');
   });
 
-  it('статусы: отправить → утвердить со сканом → «Создать изменение» → версия 2 заменяет 1, «Что изменилось»', async () => {
+  it('статусы: отправить → утвердить со сканом → «Изменить график» → версия 2 заменяет 1, «Что изменилось»', async () => {
     await ui.click($.button('Отправить на утверждение', status), 'отправить');
     await ui.type(`document.querySelector('[aria-label="Комментарий к отправке"]')`, 'Проверено, пробелов нет');
     await ui.click($.button('Отправить', `document.querySelector('.modal')`), 'отправить в окне');
@@ -266,7 +266,7 @@ describe('Дежурство SOC', () => {
     await ui.waitFor(`${status}.textContent.includes('Утверждён') && ${status}.textContent.includes('Скан подписанного')`, 'утверждён со сканом');
     await ui.waitFor(`${status}.textContent.includes('Ознакомление: 0 из 4')`, 'ознакомление ждём');
 
-    await ui.click($.button('Создать изменение', status), 'создать изменение');
+    await ui.click($.button('Изменить график', status), 'изменить график');
     const mark = ui.mark();
     await ui.click($.button('Создать черновик', `document.querySelector('.modal')`), 'создать черновик версии 2');
     const req = await ui.request(mark, 'POST', '/revise');
@@ -302,12 +302,36 @@ describe('Дежурство SOC', () => {
     assert.equal(old.status, 'superseded');
   });
 
+  it('правка утверждённого без новой подписи: отпуск снят → «Что изменится» и причина → версия 3 действует сразу', async () => {
+    const v2 = scheduleId;
+    await ui.click($.button('Изменить график', status), 'изменить график');
+    let mark = ui.mark();
+    await ui.click($.button('Создать черновик', `document.querySelector('.modal')`), 'черновик версии 3');
+    scheduleId = (await ui.response(await ui.request(mark, 'POST', '/revise'))).id;
+    await ui.waitFor(`${status}.textContent.includes('Версия 3')`, 'черновик версии 3');
+    mark = ui.mark();
+    await ui.click($.button('Снять'), 'снять отсутствие');
+    await ui.request(mark, 'POST', '/remove');
+    await ui.waitFor(`!document.querySelector('td.dg-half.abs')`, 'отсутствия нет');
+    await ui.click($.button('Применить без новой подписи', status), 'применить');
+    const modal = `document.querySelector('.modal')`;
+    await ui.waitFor(`${modal}.querySelectorAll('[data-testid=duty-diff] tbody tr').length === 1 && ${modal}.textContent.includes('Отсутствие')`, 'что изменится');
+    assert.equal(await ui.evaluate(`${modal}.querySelector('.btn.primary').disabled`), true, 'без причины нельзя');
+    await ui.type(`document.querySelector('[aria-label="Причина изменения"]')`, 'Отпуск перенесён');
+    mark = ui.mark();
+    await ui.click($.button('Применить', modal), 'применить в окне');
+    assert.equal((await ui.request(mark, 'POST', '/amend')).status, 200);
+    await ui.waitFor(`${status}.textContent.includes('Изменён без новой подписи') && ${status}.textContent.includes('Причина: Отпуск перенесён') && ${status}.textContent.includes('у версии 2')`, 'отметка и причина');
+    assert.equal((await api('GET', `/api/v1/duty/schedules/${v2}`)).status, 'superseded');
+    assert.equal((await api('GET', `/api/v1/duty/schedules/${scheduleId}`)).status, 'approved');
+  });
+
   it('ознакомление: дежурный видит плашку и «Мои дежурства», «Ознакомлен» убирает плашку', async () => {
     const u = users[0];
     u.password = await loginAs(u.login, u.password);
     await ui.goto(`/duty?n=${++navSeq}`);
     // Открыт декабрь (сегодняшний месяц), а плашки — вверху раздела на любой вкладке: и декабрь (импортирован), и январь.
-    const jan = `[...document.querySelectorAll('.duty-ack')].find((x) => x.textContent.includes('Ознакомьтесь с графиком на январь 2027 (версия 2)'))`;
+    const jan = `[...document.querySelectorAll('.duty-ack')].find((x) => x.textContent.includes('Ознакомьтесь с графиком на январь 2027 (версия 3)'))`;
     await ui.waitFor(`!!${jan} && [...document.querySelectorAll('.duty-ack')].some((x) => x.textContent.includes('на декабрь 2026'))`, 'плашки ознакомления');
     await ui.waitFor(`!!document.querySelector('section[aria-label="Мои дежурства"] li')`, 'мои дежурства');
     assert.equal(await ui.evaluate(`!!document.querySelector('.duty-status .ds-actions')`), false, 'у дежурного нет действий графика');

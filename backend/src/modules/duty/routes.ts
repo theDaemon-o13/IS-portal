@@ -66,6 +66,9 @@ export const Schedule = z.object({
   previous: z.object({ id: z.string(), label: z.string(), versionNo: z.number().int() }).nullable(),
   newer: z.object({ id: z.string(), versionNo: z.number().int(), status: z.string() }).nullable(),
   effective: z.object({ id: z.string(), versionNo: z.number().int() }).nullable(),
+  /** Изменён без новой подписи (1.20.0, ADR-0063): причина и последняя версия, утверждённая обычным путём. */
+  amended: z.object({ reason: z.string(), signedVersion: z.object({ id: z.string(), versionNo: z.number().int() }).nullable() }).nullable(),
+  canAmend: z.boolean(),
   /** Замены (1.20.0): только у действующей версии; отменённые — в конце. */
   substitutions: z.array(z.object({
     id: z.string(), date: z.string(), shiftId: z.string(), label: z.string(), fromUserId: z.string(), fromName: z.string(), toUserId: z.string(), toName: z.string(),
@@ -418,6 +421,15 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }> = a
     },
   }, async (request) => wf.approve(db, actor(request), request.params.id, request.body));
 
+  app.post('/duty/schedules/:id/amend', {
+    preHandler: manage,
+    schema: {
+      tags, summary: '«Применить без новой подписи»: черновик изменения сразу становится действующей версией; причина обязательна, пробелы — 409 COVERAGE_GAPS',
+      params: IdParams, body: z.object({ version: Version, reason: z.string().max(1000) }),
+      response: { 200: z.object({ warnings: z.array(z.string()), schedule: Schedule }), ...errors },
+    },
+  }, async (request) => wf.amend(db, actor(request), request.params.id, request.body));
+
   app.post('/duty/schedules/:id/scan', {
     preHandler: manage,
     schema: { tags, summary: 'Приложить скан к утверждённой версии — один раз', params: IdParams, body: z.object({ version: Version, fileId: z.string().uuid() }), response: { 200: Schedule, ...errors } },
@@ -425,7 +437,7 @@ export const dutyRoutes: FastifyPluginAsyncZod<{ db: Db; store: FileStore }> = a
 
   app.post('/duty/schedules/:id/revise', {
     preHandler: manage,
-    schema: { tags, summary: '«Создать изменение»: черновик версии N+1 из действующей', params: IdParams, body: z.object({ version: Version }), response: { 201: Schedule, ...errors } },
+    schema: { tags, summary: '«Изменить график»: черновик версии N+1 из действующей', params: IdParams, body: z.object({ version: Version }), response: { 201: Schedule, ...errors } },
   }, async (request, reply) => reply.status(201).send(await wf.revise(db, actor(request), request.params.id, request.body)));
 
   // ---------------------------------------------------------------- настройки раздела
